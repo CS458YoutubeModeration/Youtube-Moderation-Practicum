@@ -1,0 +1,6 @@
+*.xml
+*.iml
+.env
+.DB/data/
+*.db
+*.pyc
