@@ -9,6 +9,14 @@ Create a virtual environment for python.
 - Run `venv\Scripts\activate.bat`
 - Or use an inbuilt IDE method to create a virtual environment.
 
+Create an `.env` file in the outermost dir like /Youtube-Moderation-Practicum/.env where the API and Web Folders are located.
+
+Add the following into the file:
+```
+DATABASE_URL=postgresql+psycopg://username:password@localhost:5432/nameofdatabase
+YOUTUBE_API_KEY=[your own api key here]
+```
+
 Run the following command to install the python libraries: `pip install -r requirements.txt`
 
 If you add another library to the python portion of the project ALWAYS RUN `pip freeze > requirements.txt`
