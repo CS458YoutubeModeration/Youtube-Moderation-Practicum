@@ -12,6 +12,20 @@ Create a virtual environment for python.
 Run the following command to install the python libraries: `pip install -r requirements.txt`
 
 If you add another library to the python portion of the project ALWAYS RUN `pip freeze > requirements.txt`
+
+Install PgAdmin onto your computer `https://www.enterprisedb.com/downloads/postgres-postgresql-downloads`
+
+Set a password on installation, put this password in the .env file where `password` is in DATABASE_URL.
+
+You can uncheck StackBuilder on installation.
+
+On the PgAdmin main page expand Servers, Expand PostgresSQL 18 and right click on the databases folder.
+
+Create a new database and name it `Youtube` or something like that, you don't have to change any of the other settings.
+
+In the DATABASE_URL in the .env file, replace `username` with the owner of the database, by default the owner is postgres.
+
+To run FastAPI be sure to `cd` your scope into the /Api/ folder
 ## Web Setup
 Install node.js
  - I suggest using this script (run with Git Bash): `https://github.com/nvm-sh/nvm/blob/v0.40.8/install.sh`
