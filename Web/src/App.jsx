@@ -1,0 +1,36 @@
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import Navbar from './components/Navbar'
+import "./styles/style.css";
+
+import AppLayout from './layouts/AppLayout'
+
+import Dashboard from './pages/Dashboard'
+import Login from './pages/Login'
+import Comments from './pages/Comments'
+import Channels from './pages/UserChannels'
+import UserProfile from './pages/UserProfile'
+import Users from './pages/UserManagement'
+import Videos from './pages/VideoManagement'
+
+function App() {
+    return (
+        <BrowserRouter>
+            <Routes>
+                {/* Pages without the application navbar */}
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/login" element={<Login />} />
+
+                {/* Pages using the application layout */}
+                <Route element={<AppLayout />}>
+                    <Route path="/comments" element={<Comments />} />
+                    <Route path="/channels" element={<Channels />} />
+                    <Route path="/profile" element={<UserProfile />} />
+                    <Route path="/users" element={<Users />} />
+                    <Route path="/videos" element={<Videos />} />
+                </Route>
+            </Routes>
+        </BrowserRouter>
+    )
+}
+
+export default App
