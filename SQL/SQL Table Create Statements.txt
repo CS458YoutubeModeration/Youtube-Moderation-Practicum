@@ -1,0 +1,70 @@
+CREATE TABLE Channels (
+  channelId integer PRIMARY KEY NOT NULL,
+  channelName varchar(255) NOT NULL,
+  channelUrl varchar(255) NOT NULL,
+  profilePic varchar(255),
+  videoCount integer NOT NULL,
+  totalViews integer,
+  subCount integer NOT NULL,
+  dateCreated datetime NOT NULL,
+  isBot boolean NOT NULL
+);
+
+CREATE TABLE Moderators (
+  moderatorId integer PRIMARY KEY NOT NULL AUTO_INCREMENT,
+  modName varchar(255) NOT NULL,
+  email varchar(255) NOT NULL,
+  username varchar(255) NOT NULL,
+  password varchar(255) NOT NULL,
+  channelId integer NOT NULL,
+  dateCreated datetime NOT NULL,
+  isOwner boolean NOT NULL
+);
+
+CREATE TABLE Videos (
+  VideoId integer PRIMARY KEY NOT NULL,
+  videoName varchar(100) NOT NULL,
+  videoUrl varchar(255) NOT NULL,
+  channelId integer NOT NULL,
+  viewCount integer NOT NULL,
+  likeCount integer,
+  dateUploaded datetime NOT NULL
+);
+
+CREATE TABLE Comments (
+  commentId integer PRIMARY KEY NOT NULL,
+  commentText varchar(10000),
+  dateCommented datetime NOT NULL,
+  commenterId integer NOT NULL,
+  likeCount integer,
+  contentId integer NOT NULL,
+  parentComment boolean NOT NULL,
+  parentId integer,
+  isReviewed boolean NOT NULL,
+  reviewerId integer
+);
+
+CREATE TABLE Posts (
+  postId integer PRIMARY KEY NOT NULL,
+  postContent varchar(10000),
+  likeCount integer,
+  channelId integer NOT NULL,
+  postUrl integer NOT NULL,
+  dateCreated datetime NOT NULL
+);
+
+CREATE TABLE Accounts (
+  accountID integer PRIMARY KEY NOT NULL AUTO_INCREMENT,
+  username varchar(255) NOT NULL,
+  email varchar(255) NOT NULL,
+  password varchar(255) NOT NULL,
+  firstName varchar(255) NOT NULL,
+  lastName varchar(255) NOT NULL,
+  dateCreated datetime NOT NULL
+);
+
+CREATE TABLE modLogs(
+  logID integer PRIMARY KEY NOT NULL AUTO_INCREMENT,
+  logContent varchar(10000),
+  dateChanged datetime NOT NULL
+);
