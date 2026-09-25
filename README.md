@@ -33,12 +33,12 @@ Create a new database and name it `Youtube` or something like that, you don't ha
 
 In the DATABASE_URL in the .env file, replace `username` with the owner of the database, by default the owner is postgres.
 
-To run FastAPI be sure to `cd` your scope into the /Api/ folder
+To run FastAPI cd into the /API/ folder while in the terminal.
 ## Web Setup
 Install node.js
  - I suggest using this script (run with Git Bash): `https://github.com/nvm-sh/nvm/blob/v0.40.8/install.sh`
 
-Open the folder /Web/ in your IDE
+cd into the /Web/ scope of your terminal and then run these commands:
 
 Run `npm install`
 
