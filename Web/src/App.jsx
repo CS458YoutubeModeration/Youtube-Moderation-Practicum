@@ -17,11 +17,12 @@ function App() {
         <BrowserRouter>
             <Routes>
                 {/* Pages without the application navbar */}
-                <Route path="/" element={<Dashboard />} />
+                
                 <Route path="/login" element={<Login />} />
 
                 {/* Pages using the application layout */}
                 <Route element={<AppLayout />}>
+                    <Route path="/" element={<Dashboard />} />
                     <Route path="/comments" element={<Comments />} />
                     <Route path="/channels" element={<Channels />} />
                     <Route path="/profile" element={<UserProfile />} />
