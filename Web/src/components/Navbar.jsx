@@ -17,6 +17,10 @@ function Navbar() {
                 <button className="allComments-button" type="button">All Comments</button>
             </div>
 
+            <div className="navbar-midRight">
+                <button className="moderators-button" type="button">Channel Moderators</button>
+            </div>
+
             <div className="navbar-right">
                 <button className="profile-button" type="button">
                     <span className="profile-icon">U</span>

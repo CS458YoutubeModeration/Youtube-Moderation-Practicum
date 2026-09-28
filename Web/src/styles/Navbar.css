@@ -21,6 +21,21 @@
     padding: 0 10px;
     margin-right: auto;
 }
+.navbar-midRight {
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+}
+
+.moderators-button {
+    padding: 8px 12px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background-color: #fff;
+    color: black;
+    font-size: 14px;
+    cursor: pointer;
+}
 
 .allComments-button {
     padding: 8px 12px;
