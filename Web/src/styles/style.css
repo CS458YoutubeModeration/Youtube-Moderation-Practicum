@@ -1,0 +1,111 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f4f4f5;
+  color: #222;
+}
+
+.container {
+  width: min(700px, 92%);
+  margin: 0px auto;
+}
+
+h1 {
+  margin-bottom: 8px;
+}
+
+.subtitle,
+.muted,
+.status {
+  color: #666;
+}
+
+.panel {
+  background: white;
+  padding: 20px;
+  margin-top: 0px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+}
+
+label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: bold;
+}
+
+.input-row {
+  display: flex;
+  gap: 8px;
+}
+
+input {
+  flex: 1;
+  padding: 10px;
+  border: 1px solid #bbb;
+  border-radius: 5px;
+}
+
+button {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 5px;
+  background: #222;
+  color: white;
+  cursor: pointer;
+}
+
+.comment {
+  border-top: 1px solid #ddd;
+  padding: 14px 0;
+}
+
+.comment p {
+  margin: 8px 0;
+}
+
+.small-button {
+  font-size: 12px;
+  padding: 7px 10px;
+}
+
+.dashboard {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 60px 30px;
+}
+
+.dashboard-hero {
+    text-align: center;
+    padding: 60px 20px;
+}
+
+.dashboard-hero h1 {
+    margin-bottom: 20px;
+    font-size: 42px;
+}
+
+.dashboard-hero p {
+    max-width: 700px;
+    margin: 0 auto;
+    font-size: 18px;
+    line-height: 1.6;
+}
+
+.dashboard-content {
+    max-width: 800px;
+    margin: 40px auto;
+}
+
+.dashboard-content h2 {
+    margin-bottom: 20px;
+}
+
+.dashboard-content p {
+    margin-bottom: 16px;
+    line-height: 1.6;
+}
