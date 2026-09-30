@@ -26,6 +26,17 @@
     align-items: center;
     padding: 0 20px;
 }
+.moderators-button:hover {
+    background-color: #c30027;
+    color: white;
+    transition: ease 1s;
+}
+
+.allComments-button:hover {
+    background-color: #FF0000;
+    color: white;
+    transition: ease 1s;
+}
 
 .moderators-button {
     padding: 8px 12px;
