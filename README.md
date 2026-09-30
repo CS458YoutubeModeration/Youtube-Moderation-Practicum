@@ -1,8 +1,6 @@
 # YouTube Moderation Practicum
-After the first sprint please create a branch of this repo and make changes in that branch.
-
-Then, you can create a pull request to have it reviewed by someone else on the team **before** merging into main.
-## Backend Setup
+<details/>
+<Summary>Backend Setup</Summary>
 Be sure you have python installed. You can do so at https://www.python.org/downloads/
 
 Create a virtual environment for python.
@@ -38,7 +36,9 @@ To run FastAPI `cd` into the /API/ folder while in the terminal.
 So the terminal line when running fastAPI should look like:
 
 `C:/dir_to_the_repo/YouTube-Moderation-Porject/API/> uv run fastapi dev`
-## Web Setup
+</details>
+<details/>
+ <Summary>Frontend Setup</Summary>
 Install node.js
  - I suggest using this script (run with Git Bash): `https://github.com/nvm-sh/nvm/blob/v0.40.8/install.sh`
 
@@ -47,3 +47,4 @@ Install node.js
 Run `npm install`
 
 Run `npm run dev` to run the frontend
+</details>
