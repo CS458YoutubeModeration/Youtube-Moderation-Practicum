@@ -1,4 +1,5 @@
 import axios from "../AxiosConfig.jsx"
+import { getVideo } from "../api/videos.js"
 
 // Page for testing features
 
@@ -21,6 +22,17 @@ function TestPage() {
                     });
             }}>
                 API Health Call
+            </button>
+            <input type="text" placeholder="Enter Video ID" id="videoIdInput" />
+            <button onClick={async () => {
+                try {
+                    const videoData = await getVideo(document.getElementById('videoIdInput').value);
+                    console.log(videoData);
+                } catch (error) {
+                    console.error(error);
+                }
+            }}>
+                Get Video
             </button>
         </>
     )
