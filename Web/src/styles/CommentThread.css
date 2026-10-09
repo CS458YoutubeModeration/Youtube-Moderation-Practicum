@@ -1,0 +1,36 @@
+/* Web/src/components/CommentThread.css */
+
+.comment-thread {
+    padding: 0 16px;
+    border-bottom: 1px solid var(--comment-divider, #e5e5e5);
+}
+
+.comment-thread__replies {
+    margin-left: 20px;
+    padding-left: 16px;
+    border-left: 2px solid var(--comment-divider, #e5e5e5);
+}
+
+.comment-thread__toggle {
+    margin: 0 0 4px;
+    padding: 6px 0;
+    border: none;
+    background: transparent;
+    color: var(--comment-link, #2768a6);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.comment-thread__toggle:hover {
+    text-decoration: underline;
+}
+
+.comment-thread__reply-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.comment-card--reply {
+    padding: 10px 0;
+}
