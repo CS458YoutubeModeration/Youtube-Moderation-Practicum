@@ -6,6 +6,8 @@
   Be sure to run: `uv run alembic upgrade head` regularly
   
   To alter the database, you must make a migration: `alembic revision --autogenerate -m "create account table"`
+
+  Using --autogenerate should automatically add your schema changes in a migration, which should in turn update other people's databases when they run `uv run alembic upgrade head`
  </details>
 <details/>
 <Summary>Backend Setup</Summary>
