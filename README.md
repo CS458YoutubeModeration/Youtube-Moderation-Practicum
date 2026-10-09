@@ -1,4 +1,12 @@
 # YouTube Moderation Practicum
+ <details/>
+<Summary>New! - Alembic Setup</Summary>
+  Alembic manages the database, updating it to keep up with other people's changes.
+  
+  Be sure to run: `uv run alembic upgrade head` regularly
+  
+  To alter the database, you must make a migration: `alembic revision --autogenerate -m "create account table"`
+ </details>
 <details/>
 <Summary>Backend Setup</Summary>
 Be sure you have python installed. You can do so at https://www.python.org/downloads/
