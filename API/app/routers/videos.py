@@ -13,10 +13,10 @@ router = APIRouter(
 def get_videos(db: Session = Depends(get_db)):
     return []
 
-@router.get("/{video_id}")
+@router.get("/?v={video_id}")
 def get_video(video_id: str, db: Session = Depends(get_db)):
     return []
 
-@router.get("/{channel_id}")
+@router.get("/?ch={channel_id}")
 def get_videos_by_channel(channel_id: str, db: Session = Depends(get_db)):
     return []

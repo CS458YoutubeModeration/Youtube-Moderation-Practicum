@@ -11,6 +11,7 @@ import Channels from './pages/UserChannels'
 import UserProfile from './pages/UserProfile'
 import Users from './pages/UserManagement'
 import Videos from './pages/VideoManagement'
+import TestPage from './pages/TestPage'
 
 function App() {
     return (
@@ -28,6 +29,7 @@ function App() {
                     <Route path="/profile" element={<UserProfile />} />
                     <Route path="/users" element={<Users />} />
                     <Route path="/videos" element={<Videos />} />
+                    <Route path="/test" element={<TestPage />} />
                 </Route>
             </Routes>
         </BrowserRouter>

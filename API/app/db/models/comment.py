@@ -1,35 +1,69 @@
-from sqlalchemy import String, Integer, Text, ForeignKey, DateTime, Boolean
-from sqlalchemy.orm import Mapped, mapped_column, relationship
 from datetime import datetime
-from DB.db import Base
+
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.database import Base
+
 
 class Comment(Base):
     __tablename__ = "comments"
 
+    # YouTube comment ID
     id: Mapped[str] = mapped_column(String, primary_key=True)
-    kind: Mapped[str | None] = mapped_column(String, nullable=True)
-    etag: Mapped[str | None] = mapped_column(String, nullable=True)
 
-    video_id: Mapped[str] = mapped_column(ForeignKey("videos.id"), nullable=False, index=True)
-    channel_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
-    parent_id: Mapped[str | None] = mapped_column(ForeignKey("comments.id"), nullable=True, index=True)
+    video_id: Mapped[str] = mapped_column(
+        ForeignKey("videos.id"),
+        nullable=False,
+        index=True,
+    )
+    channel_id: Mapped[str | None] = mapped_column(
+        String,
+        nullable=True,
+        index=True,
+    )
+    parent_id: Mapped[str | None] = mapped_column(
+        ForeignKey("comments.id"),
+        nullable=True,
+        index=True,
+    )
 
     author_display_name: Mapped[str | None] = mapped_column(String, nullable=True)
     author_profile_image_url: Mapped[str | None] = mapped_column(String, nullable=True)
     author_channel_url: Mapped[str | None] = mapped_column(String, nullable=True)
-    author_channel_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    author_channel_id: Mapped[str | None] = mapped_column(
+        String,
+        nullable=True,
+        index=True,
+    )
 
     text_display: Mapped[str | None] = mapped_column(Text, nullable=True)
     text_original: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    like_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
     can_rate: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     viewer_rating: Mapped[str | None] = mapped_column(String, nullable=True)
-    like_count: Mapped[int] = mapped_column(Integer, default=0)
     moderation_status: Mapped[str | None] = mapped_column(String, nullable=True)
 
     published_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
+    # Local moderation tracking
+    is_reviewed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    reviewer_id: Mapped[int | None] = mapped_column(
+        ForeignKey("moderators.moderator_id"),
+        nullable=True,
+    )
+
     video = relationship("Video", back_populates="comments")
-    parent = relationship("Comment", remote_side=[id], back_populates="replies")
-    replies = relationship("Comment", back_populates="parent", cascade="all, delete-orphan")
+    parent = relationship("Comment", remote_side="Comment.id", back_populates="replies")
+    replies = relationship("Comment", back_populates="parent")
+    reviewer = relationship("Moderator", back_populates="reviewed_comments")
