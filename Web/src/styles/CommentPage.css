@@ -1,0 +1,299 @@
+/* Web/src/styles/CommentsPage.css */
+
+.comments-page {
+    --comments-border: var(--comment-divider, #dedede);
+    --comments-muted: var(--comment-muted, #737373);
+    --comments-surface: var(--comment-background, #ffffff);
+    --comments-text: var(--comment-text, #242424);
+    --comments-accent: var(--comment-link, #2768a6);
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 28px 24px 48px;
+    box-sizing: border-box;
+    color: var(--comments-text);
+}
+
+.comments-page *,
+.comments-page *::before,
+.comments-page *::after {
+    box-sizing: border-box;
+}
+
+.comments-page__header {
+    margin-bottom: 24px;
+}
+
+.comments-page__header h1 {
+    margin: 0;
+    font-size: 27px;
+    font-weight: 650;
+    letter-spacing: -0.5px;
+}
+
+.comments-page__header p {
+    margin: 8px 0 0;
+    color: var(--comments-muted);
+    font-size: 14px;
+}
+
+/* Search panel */
+
+.comments-search {
+    padding: 20px;
+    border: 1px solid var(--comments-border);
+    border-radius: 10px;
+    background: var(--comments-surface);
+}
+
+.comments-search__primary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.comments-search__quick-filters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 18px;
+}
+
+/* Consistent field layout */
+
+.comments-search__field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.comments-search__field > span {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/*
+ * Apply identical dimensions to text inputs, number inputs,
+ * search inputs, and dropdowns.
+ */
+.comments-search__field input:not([type="checkbox"]),
+.comments-search__field select {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 42px;
+    min-height: 42px;
+    margin: 0;
+    padding: 0 12px;
+    border: 1px solid var(--comments-border);
+    border-radius: 6px;
+    background-color: var(--comments-surface);
+    color: var(--comments-text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: normal;
+    box-sizing: border-box;
+}
+
+.comments-search__field select {
+    cursor: pointer;
+}
+
+.comments-search__field input:not([type="checkbox"])::placeholder {
+    color: var(--comments-muted);
+    opacity: 1;
+}
+
+.comments-search__field input:not([type="checkbox"]):focus,
+.comments-search__field select:focus {
+    border-color: var(--comments-accent);
+    outline: 2px solid color-mix( in srgb, var(--comments-accent) 18%, transparent );
+    outline-offset: 1px;
+}
+
+/* Advanced filters */
+
+.comments-search__advanced-toggle {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 20px;
+    padding: 12px 0;
+    border: none;
+    border-top: 1px solid var(--comments-border);
+    background: transparent;
+    color: var(--comments-accent);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.comments-search__advanced-toggle span {
+    font-size: 20px;
+}
+
+.comments-search__advanced {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px 16px;
+    padding: 8px 0 18px;
+}
+
+.comments-search__checkbox {
+    display: flex;
+    align-items: center;
+    align-self: end;
+    gap: 9px;
+    min-height: 42px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.comments-search__checkbox input {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--comments-accent);
+}
+
+/* Filter actions */
+
+.comments-search__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--comments-border);
+    color: var(--comments-muted);
+    font-size: 12px;
+}
+
+.comments-search__clear {
+    min-height: 36px;
+    padding: 7px 12px;
+    border: 1px solid var(--comments-border);
+    border-radius: 5px;
+    background: transparent;
+    color: var(--comments-text);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.comments-search__clear:hover {
+    background: var(--comment-hover, #eeeeee);
+}
+
+/* Results */
+
+.comments-results {
+    margin-top: 30px;
+}
+
+.comments-results__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.comments-results__header h2 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 650;
+}
+
+.comments-results__header p {
+    margin: 5px 0 0;
+    color: var(--comments-muted);
+    font-size: 12px;
+}
+
+.comments-results__list {
+    overflow: visible;
+    border: 1px solid var(--comments-border);
+    border-radius: 9px;
+    background: var(--comments-surface);
+}
+
+.comments-results__list > .comment-card {
+    border-bottom: 1px solid var(--comments-border);
+}
+
+.comments-results__list > .comment-card:last-child {
+    border-bottom: none;
+}
+
+.comments-results__empty {
+    padding: 48px 20px;
+    border: 1px dashed var(--comments-border);
+    border-radius: 9px;
+    text-align: center;
+}
+
+.comments-results__empty h3 {
+    margin: 0;
+    font-size: 16px;
+}
+
+.comments-results__empty p {
+    margin: 9px 0 18px;
+    color: var(--comments-muted);
+    font-size: 13px;
+}
+
+.comments-results__empty button {
+    min-height: 38px;
+    padding: 9px 13px;
+    border: 1px solid var(--comments-border);
+    border-radius: 5px;
+    background: var(--comments-surface);
+    color: var(--comments-text);
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.comments-results__empty button:hover {
+    background: var(--comment-hover, #eeeeee);
+}
+
+/* Responsive layout */
+
+@media (max-width: 760px) {
+    .comments-page {
+        padding: 20px 14px 36px;
+    }
+
+    .comments-search {
+        padding: 15px;
+    }
+
+    .comments-search__primary {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .comments-search__quick-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .comments-search__advanced {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 460px) {
+    .comments-search__quick-filters,
+    .comments-search__advanced {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .comments-page__header h1 {
+        font-size: 23px;
+    }
+}

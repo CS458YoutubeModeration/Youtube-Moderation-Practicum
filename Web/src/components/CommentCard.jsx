@@ -10,7 +10,7 @@
 // > if it's hidden
 // > time last collected
 
-// Web/src/components/comments/CommentCard.jsx
+// Web/src/components/CommentCard.jsx
 
 import { useState } from "react";
 import "../styles/CommentCard.css";

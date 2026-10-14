@@ -14,7 +14,9 @@ function Navbar() {
             </div>
 
             <div className="navbar-midLeft">
-                <button className="allComments-button" type="button">All Comments</button>
+                <button className="allComments-button" type="button" onClick={() => { window.location.href = '/comments' }}>
+                    All Comments
+                </button>
             </div>
 
             <div className="navbar-midRight">
@@ -27,6 +29,7 @@ function Navbar() {
                 </button>
             </div>
         </nav>
+
     )
 }
 
