@@ -1,4 +1,4 @@
-3import axios from "../AxiosConfig.jsx"
+import axios from "../AxiosConfig.jsx"
 import { getVideo } from "../api/videos.js"
 
 // Page for testing features
