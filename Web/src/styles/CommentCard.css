@@ -24,6 +24,7 @@
     border-radius: 50%;
     background: var(--comment-avatar-background, #dedede);
     color: var(--comment-text, #242424);
+    font-family: 'Roboto', sans-serif;
     font-size: 16px;
     font-weight: 600;
 }
@@ -48,6 +49,7 @@
 }
 
 .comment-card__author {
+    font-family: 'Roboto', sans-serif;
     font-size: 13px;
     font-weight: 600;
 }
@@ -55,11 +57,13 @@
 .comment-card__timestamp,
 .comment-card__edited {
     color: var(--comment-muted, #777);
+    font-family: 'Roboto', sans-serif;
     font-size: 12px;
 }
 
 .comment-card__text {
     font-size: 14px;
+    font-family: 'Roboto', sans-serif;
     line-height: 1.5;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -71,6 +75,7 @@
     gap: 14px;
     margin-top: 10px;
     color: var(--comment-muted, #777);
+    font-family: 'Roboto', sans-serif;
     font-size: 12px;
 }
 
@@ -86,6 +91,7 @@
     align-items: center;
     padding: 3px 7px;
     border-radius: 4px;
+    font-family: 'Roboto', sans-serif;
     font-size: 11px;
     font-weight: 600;
 }
@@ -115,6 +121,7 @@
     border-radius: 50%;
     background: transparent;
     color: var(--comment-muted, #666);
+    font-family: 'Roboto', sans-serif;
     font-size: 23px;
     line-height: 1;
     cursor: pointer;
@@ -151,6 +158,7 @@
     border-radius: 4px;
     background: transparent;
     color: var(--comment-text, #242424);
+    font-family: 'Roboto', sans-serif;
     font-size: 13px;
     text-align: left;
     cursor: pointer;

@@ -17,6 +17,7 @@
     border: none;
     background: transparent;
     color: var(--comment-link, #2768a6);
+    font-family: 'Roboto', sans-serif;
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;

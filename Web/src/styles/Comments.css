@@ -35,6 +35,7 @@
 .comments-page__header p {
     margin: 8px 0 0;
     color: var(--comments-muted);
+    font-family: 'Roboto', sans-serif;
     font-size: 14px;
 }
 
@@ -69,6 +70,7 @@
 
 .comments-search__field > span {
     font-size: 12px;
+    font-family: 'Roboto', sans-serif;
     font-weight: 600;
 }
 
@@ -82,6 +84,7 @@
     border-radius: 6px;
     background: var(--comments-surface);
     color: var(--comments-text);
+    font-family: 'Roboto', sans-serif;
     font: inherit;
     font-size: 13px;
 }
@@ -110,7 +113,7 @@
     border-top: 1px solid var(--comments-border);
     background: transparent;
     color: var(--comments-accent);
-    font: inherit;
+    font-family: 'Roboto', sans-serif;
     font-size: 13px;
     font-weight: 600;
     text-align: left;
@@ -154,6 +157,7 @@
     padding-top: 14px;
     border-top: 1px solid var(--comments-border);
     color: var(--comments-muted);
+    font-family: 'Roboto', sans-serif;
     font-size: 12px;
 }
 
@@ -163,7 +167,7 @@
     border-radius: 5px;
     background: transparent;
     color: var(--comments-text);
-    font: inherit;
+    font-family: 'Roboto', sans-serif;
     cursor: pointer;
 }
 
@@ -186,6 +190,7 @@
 
 .comments-results__header h2 {
     margin: 0;
+    font-family: 'Roboto', sans-serif;
     font-size: 19px;
     font-weight: 650;
 }

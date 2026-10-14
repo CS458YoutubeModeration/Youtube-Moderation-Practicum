@@ -4,7 +4,7 @@
 
 body {
   margin: 0;
-  font-family: Arial, sans-serif;
+  font-family: 'Roboto', sans-serif;
   background: #f4f4f5;
   color: #222;
 }
@@ -81,28 +81,33 @@ button {
 
 .dashboard-hero {
     text-align: center;
+    font-family: 'Roboto', sans-serif;
     padding: 60px 20px;
 }
 
 .dashboard-hero h1 {
     margin-bottom: 20px;
     font-size: 42px;
+    font-family: 'Roboto', sans-serif;
 }
 
 .dashboard-hero p {
     max-width: 700px;
     margin: 0 auto;
+    font-family: 'Roboto', sans-serif;
     font-size: 18px;
     line-height: 1.6;
 }
 
 .dashboard-content {
     max-width: 800px;
+    font-family: 'Roboto', sans-serif;
     margin: 40px auto;
 }
 
 .dashboard-content h2 {
     margin-bottom: 20px;
+    font-family: 'Roboto', sans-serif;
 }
 
 .dashboard-content p {
