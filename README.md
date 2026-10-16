@@ -1,6 +1,8 @@
 # YouTube Moderation Practicum
  <details/>
 <Summary>New! - Alembic Setup</Summary>
+  Do this after setting up the SQL db of your choice, there are instructions in the Backend Setup section.
+  
   Alembic manages the database, updating it to keep up with other people's changes.
   
   Be sure to run: `uv run alembic upgrade head` regularly
