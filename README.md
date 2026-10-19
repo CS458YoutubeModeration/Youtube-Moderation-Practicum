@@ -33,7 +33,7 @@ If you add another library to the python portion of the project ALWAYS RUN `pip 
 
 Install PgAdmin onto your computer `https://www.enterprisedb.com/downloads/postgres-postgresql-downloads`
 
-Set a password on installation, put this password in the .env file where `password` is in DATABASE_URL.
+Set a password on installation, replace where `password` is in DATABASE_URL with the password you set.
 
 You can uncheck StackBuilder on installation.
 
@@ -48,6 +48,8 @@ To run FastAPI `cd` into the /API/ folder while in the terminal.
 So the terminal line when running fastAPI should look like:
 
 `C:/dir_to_the_repo/YouTube-Moderation-Porject/API/> uv run fastapi dev`
+
+You might need to run `pip install uv` if this doesn't work
 </details>
 <details/>
  <Summary>Frontend Setup</Summary>
