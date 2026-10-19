@@ -29,6 +29,8 @@ YOUTUBE_API_KEY=[your own api key here]
 
 Run the following command to install the python libraries: `pip install -r requirements.txt`
 
+You could also run the following if you have uv installed: `uv add -r requirements.txt`
+
 If you add another library to the python portion of the project ALWAYS RUN `pip freeze > requirements.txt`
 
 Install PgAdmin onto your computer `https://www.enterprisedb.com/downloads/postgres-postgresql-downloads`
