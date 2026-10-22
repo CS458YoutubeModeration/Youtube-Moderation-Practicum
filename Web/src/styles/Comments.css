@@ -25,12 +25,12 @@
     margin-bottom: 24px;
 }
 
-    .comments-page__header h1 {
-        margin: 0;
-        font-size: 27px;
-        font-weight: 650;
-        letter-spacing: -0.5px;
-    }
+.comments-page__header h1 {
+    margin: 0;
+    font-size: 27px;
+    font-weight: 650;
+    letter-spacing: -0.5px;
+}
 
 .comments-page__header p {
     margin: 8px 0 0;

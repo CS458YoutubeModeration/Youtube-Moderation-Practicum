@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import CommentCard from "../components/CommentCard";
 import '../styles/Comments.css';
-import '../styles/CommentPage.css';
+import '../styles/ManagementPage.css';
 
 // Temporary data until the FastAPI endpoint is available.
 // publishedAt and lastCollectedAt are ISO timestamps for filtering.

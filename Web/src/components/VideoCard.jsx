@@ -20,142 +20,177 @@
 import { useState } from "react";
 import "../styles/VideoCard.css";
 
-function getInitial(name) {
-    return name?.trim()?.charAt(0)?.toUpperCase() || "?";
+function formatCount(value) {
+    if (value == null) return "Unknown";
+    return new Intl.NumberFormat("en", {
+        notation: "compact",
+        maximumFractionDigits: 1,
+    }).format(value);
+}
+
+function formatUploadDate(value) {
+    if (!value) return "Unknown";
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "Unknown";
+
+    return date.toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+    });
 }
 
 function VideoCard({
     video,
-    onMarkForReview,
     onToggleHidden,
-    onOpenOnYouTube,
+    onRename,
+    onDeleteYoutube,
+    onViewComments,
+    onRescanComments,
+    onRemoveFromApp,
 }) {
     const [menuOpen, setMenuOpen] = useState(false);
 
-    const {
-        authorName,
-        authorHandle,
-        avatarUrl,
-        timestamp,
-        isEdited,
-        text,
-        likeCount,
-        markedForReview,
-        isHidden,
-        lastCollectedAt,
-    } = comment;
+    if (!video) return null;
 
-    const author = authorHandle || authorName || "Unknown user";
+    const youtubeUrl = video.youtubeVideoId
+        ? `https://www.youtube.com/watch?v=${encodeURIComponent(
+            video.youtubeVideoId
+        )}`
+        : null;
 
-    function runAction(action) {
+    function runAction(callback) {
         setMenuOpen(false);
-        action?.(comment);
+        callback?.(video);
     }
 
     return (
-        <article className={`video-card${isHidden ? " video-card--hidden" : ""}`}>
-            <div className="video-card__avatar">
-                {avatarUrl ? (
-                    <img src={avatarUrl} alt="" />
+        <article className={`video-card${video.isHidden ? " video-card--hidden" : ""}`}>
+            <div className="video-card__thumbnail">
+                {youtubeUrl ? (
+                    <a
+                        href={youtubeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open ${video.title} on YouTube in a new tab`}
+                    >
+                        <img
+                            src={video.thumbnailUrl}
+                            alt={`Thumbnail for ${video.title}`}
+                            loading="lazy"
+                        />
+                    </a>
                 ) : (
-                    <span aria-hidden="true">
-                        {getInitial(authorName || author)}
+                    <img
+                        src={video.thumbnailUrl}
+                        alt={`Thumbnail for ${video.title}`}
+                        loading="lazy"
+                    />
+                )}
+
+                {video.isHidden && (
+                    <span className="video-card__hidden-badge">
+                        Hidden
                     </span>
                 )}
             </div>
 
-            <div className="video-card__body">
-                <header className="video-card__header">
-                    <span className="video-card__author">
-                        {author}
-                    </span>
+            <div className="video-card__content">
+                <div className="video-card__heading">
+                    <h3 className="video-card__title">
+                        {video.title || "Untitled video"}
+                    </h3>
 
-                    {timestamp && (
-                        <span className="video-card__timestamp">
-                            {timestamp}
-                        </span>
-                    )}
+                    <div className="video-card__menu-container">
+                        <button
+                            type="button"
+                            className="video-card__menu-button"
+                            aria-label="Video actions"
+                            aria-expanded={menuOpen}
+                            onClick={() => setMenuOpen((open) => !open)}
+                        >
+                            ⋮
+                        </button>
 
-                    {isEdited && (
-                        <span className="video-card__edited">
-                            (edited)
-                        </span>
-                    )}
-                </header>
+                        {menuOpen && (
+                            <div className="video-card__menu" role="menu">
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => runAction(onToggleHidden)}
+                                >
+                                    {video.isHidden ? "Unhide video" : "Hide video"}
+                                </button>
 
-                <div className="video-card__text">
-                    {text}
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => runAction(onRename)}
+                                >
+                                    Rename video
+                                </button>
+
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => runAction(onRescanComments)}
+                                >
+                                    Re-scan comments
+                                </button>
+
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => runAction(onRemoveFromApp)}
+                                >
+                                    Remove video and comments from app
+                                </button>
+
+                                {onDeleteYoutube && (
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        className="video-card__menu-danger"
+                                        onClick={() => runAction(onDeleteYoutube)}
+                                    >
+                                        Delete video on YouTube
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                    </div>
                 </div>
 
                 <div className="video-card__metadata">
                     <span>
-                        <span aria-hidden="true">♥</span>{" "}
-                        {likeCount ?? 0} likes
+                        Uploaded {formatUploadDate(video.uploadedAt)}
                     </span>
-
-                    {lastCollectedAt && (
-                        <span>
-                            Last collected: {lastCollectedAt}
-                        </span>
-                    )}
+                    <span>{formatCount(video.viewCount)} views</span>
+                    <span>{formatCount(video.likeCount)} likes</span>
                 </div>
 
-                <div className="video-card__statuses">
-                    {markedForReview && (
-                        <span className="video-card__status video-card__status--review">
-                            Marked for review
-                        </span>
-                    )}
+                <div className="video-card__actions">
+                    <button
+                        type="button"
+                        className="video-card__comments-button"
+                        onClick={() => onViewComments?.(video)}
+                    >
+                        View comments
+                    </button>
 
-                    {isHidden && (
-                        <span className="video-card__status video-card__status--hidden">
-                            Hidden
-                        </span>
+                    {youtubeUrl && (
+                        <a
+                            className="video-card__youtube-link"
+                            href={youtubeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            Open on YouTube
+                        </a>
                     )}
                 </div>
-            </div>
-
-            <div className="video-card__menu-container">
-                <button
-                    type="button"
-                    className="video-card__menu-button"
-                    aria-label={`Moderation actions for ${author}'s comment`}
-                    aria-haspopup="menu"
-                    aria-expanded={menuOpen}
-                    onClick={() => setMenuOpen((open) => !open)}
-                >
-                    <span aria-hidden="true">⋮</span>
-                </button>
-
-                {menuOpen && (
-                    <div className="video-card__menu" role="menu">
-                        {onMarkForReview && (
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() =>
-                                    runAction(onMarkForReview)
-                                }
-                            >
-                                {markedForReview
-                                    ? "Remove review flag"
-                                    : "Mark for review"}
-                            </button>
-                        )}                        
-
-                        {onOpenOnYouTube && (
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() =>
-                                    runAction(onOpenOnYouTube)
-                                }
-                            >
-                                Open on YouTube
-                            </button>
-                        )}
-                    </div>
-                )}
             </div>
         </article>
     );
