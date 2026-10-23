@@ -5,7 +5,9 @@
   
   Alembic manages the database, updating it to keep up with other people's changes.
   
-  Be sure to run: `uv run alembic upgrade head` regularly
+  Be sure to run the following command in /API/: `uv run alembic upgrade head` 
+
+  Run that command regularly, it updates you database to any changes that another person may have made and pushed to the github.
   
   To alter the database, you must make a migration: `alembic revision --autogenerate -m "create account table"`
 
