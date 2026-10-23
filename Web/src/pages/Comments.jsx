@@ -4,7 +4,6 @@
 
 import { useMemo, useState } from "react";
 import CommentCard from "../components/CommentCard";
-import '../styles/Comments.css';
 import '../styles/ManagementPage.css';
 
 // Temporary data until the FastAPI endpoint is available.
@@ -172,10 +171,6 @@ function Comments() {
                 const textQuery = filters.text.trim().toLowerCase();
                 const commentText = (comment.text || "").toLowerCase();
 
-                if (textQuery && filters.exactText) {
-                    // Reserved for future exact-phrase support.
-                }
-
                 if (textQuery && !commentText.includes(textQuery)) {
                     return false;
                 }
@@ -294,8 +289,8 @@ function Comments() {
     ].filter(Boolean).length;
 
     return (
-        <main className="comments-page">
-            <header className="comments-page__header">
+        <main className="management-page">
+            <header className="management-page__header">
                 <div>
                     <h1>Comment Search</h1>
                     <p>
@@ -304,10 +299,10 @@ function Comments() {
                 </div>
             </header>
 
-            <section className="comments-search">
-                <div className="comments-search__primary">
+            <section className="management-filters">
+                <div className="management-filters__primary">
                     <label
-                        className="comments-search__field comments-search__text-field"
+                        className="management-field management-field"
                         htmlFor="comment-search-text"
                     >
                         <span>Comment text</span>
@@ -323,7 +318,7 @@ function Comments() {
                     </label>
 
                     <label
-                        className="comments-search__field"
+                        className="management-field"
                         htmlFor="comment-search-handle"
                     >
                         <span>Author handle</span>
@@ -339,8 +334,8 @@ function Comments() {
                     </label>
                 </div>
 
-                <div className="comments-search__quick-filters">
-                    <label className="comments-search__field">
+                <div className="management-filters__controls">
+                    <label className="management-field">
                         <span>Sort by</span>
                         <select
                             value={filters.sort}
@@ -358,7 +353,7 @@ function Comments() {
                         </select>
                     </label>
 
-                    <label className="comments-search__field">
+                    <label className="management-field">
                         <span>Moderation status</span>
                         <select
                             value={filters.status}
@@ -372,7 +367,7 @@ function Comments() {
                         </select>
                     </label>
 
-                    <label className="comments-search__field">
+                    <label className="management-field">
                         <span>Posted within</span>
                         <select
                             value={filters.dateRange}
@@ -391,7 +386,7 @@ function Comments() {
 
                 <button
                     type="button"
-                    className="comments-search__advanced-toggle"
+                    className="management-filters__toggle"
                     aria-expanded={advancedOpen}
                     onClick={() => setAdvancedOpen((open) => !open)}
                 >
@@ -402,8 +397,8 @@ function Comments() {
                 </button>
 
                 {advancedOpen && (
-                    <div className="comments-search__advanced">
-                        <label className="comments-search__field">
+                    <div className="management-filters__advanced">
+                        <label className="management-field">
                             <span>Minimum likes</span>
                             <input
                                 type="number"
@@ -416,7 +411,7 @@ function Comments() {
                             />
                         </label>
 
-                        <label className="comments-search__field">
+                        <label className="management-field">
                             <span>Maximum likes</span>
                             <input
                                 type="number"
@@ -429,7 +424,7 @@ function Comments() {
                             />
                         </label>
 
-                        <label className="comments-search__field">
+                        <label className="management-field">
                             <span>Edited status</span>
                             <select
                                 value={filters.edited}
@@ -443,7 +438,7 @@ function Comments() {
                             </select>
                         </label>
 
-                        <label className="comments-search__field">
+                        <label className="management-field">
                             <span>Visibility</span>
                             <select
                                 value={filters.visibility}
@@ -457,7 +452,7 @@ function Comments() {
                             </select>
                         </label>
 
-                        <label className="comments-search__field">
+                        <label className="management-field">
                             <span>Collected within</span>
                             <select
                                 value={filters.collectedWithin}
@@ -476,7 +471,7 @@ function Comments() {
                             </select>
                         </label>
 
-                        <label className="comments-search__checkbox">
+                        <label className="management-field__checkbox">
                             <input
                                 type="checkbox"
                                 checked={filters.exactHandle}
@@ -490,7 +485,7 @@ function Comments() {
                             Match exact handle
                         </label>
 
-                        <label className="comments-search__checkbox">
+                        <label className="management-field__checkbox">
                             <input
                                 type="checkbox"
                                 checked={showHidden}
@@ -503,7 +498,7 @@ function Comments() {
                     </div>
                 )}
 
-                <div className="comments-search__footer">
+                <div className="management-filters__footer">
                     <span>
                         {activeFilterCount} active{" "}
                         {activeFilterCount === 1 ? "filter" : "filters"}
@@ -511,7 +506,7 @@ function Comments() {
 
                     <button
                         type="button"
-                        className="comments-search__clear"
+                        className="management-button"
                         onClick={clearFilters}
                     >
                         Clear filters
@@ -519,8 +514,8 @@ function Comments() {
                 </div>
             </section>
 
-            <section className="comments-results">
-                <header className="comments-results__header">
+            <section className="management-results">
+                <header className="management-results__header">
                     <div>
                         <h2>Results</h2>
                         <p>
@@ -534,7 +529,7 @@ function Comments() {
                 </header>
 
                 {filteredComments.length > 0 ? (
-                    <div className="comments-results__list">
+                    <div className="management-results__list">
                         {filteredComments.map((comment) => (
                             <CommentCard
                                 key={comment.id}
@@ -558,7 +553,7 @@ function Comments() {
                         ))}
                     </div>
                 ) : (
-                    <div className="comments-results__empty">
+                    <div className="management-empty">
                         <h3>No comments found</h3>
                         <p>
                             Try changing your search terms or removing some

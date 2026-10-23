@@ -1,27 +1,11 @@
-// Card for displaying video information
-// might be changed to media for channel posts?
 
-// Basic card for a Video
-// should show:
-// > title
-// > thumbnail
-// > timestamp
-// > like count
-// > view count
-// > comment count
-// > author (optional?)
-// > description (optional?)
-
-// It should also have a context menu for management of the video
-// clicking on the video card should open the video's comment page in the application
-
-// Web/src/components/VideoCard.jsx
-
-import { useState } from "react";
+import { useMemo } from "react";
+import ContextMenu from "./ContextMenu";
 import "../styles/VideoCard.css";
 
 function formatCount(value) {
     if (value == null) return "Unknown";
+
     return new Intl.NumberFormat("en", {
         notation: "compact",
         maximumFractionDigits: 1,
@@ -51,7 +35,44 @@ function VideoCard({
     onRescanComments,
     onRemoveFromApp,
 }) {
-    const [menuOpen, setMenuOpen] = useState(false);
+    const menuItems = useMemo(() => {
+        const items = [
+            {
+                label: video?.isHidden ? "Unhide video" : "Hide video",
+                onClick: () => onToggleHidden?.(video),
+            },
+            {
+                label: "Rename video",
+                onClick: () => onRename?.(video),
+            },
+            {
+                label: "Re-scan comments",
+                onClick: () => onRescanComments?.(video),
+            },
+            {
+                label: "Remove video and comments from app",
+                onClick: () => onRemoveFromApp?.(video),
+                variant: "danger",
+            },
+        ];
+
+        if (onDeleteYoutube) {
+            items.push({
+                label: "Delete video on YouTube",
+                onClick: () => onDeleteYoutube(video),
+                variant: "danger",
+            });
+        }
+
+        return items;
+    }, [
+        video,
+        onToggleHidden,
+        onRename,
+        onRescanComments,
+        onRemoveFromApp,
+        onDeleteYoutube,
+    ]);
 
     if (!video) return null;
 
@@ -61,31 +82,32 @@ function VideoCard({
         )}`
         : null;
 
-    function runAction(callback) {
-        setMenuOpen(false);
-        callback?.(video);
-    }
-
     return (
-        <article className={`video-card${video.isHidden ? " video-card--hidden" : ""}`}>
+        <article
+            className={`video-card${video.isHidden ? " video-card--hidden" : ""
+                }`}
+        >
             <div className="video-card__thumbnail">
                 {youtubeUrl ? (
                     <a
                         href={youtubeUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        aria-label={`Open ${video.title} on YouTube in a new tab`}
+                        aria-label={`Open ${video.title || "video"
+                            } on YouTube in a new tab`}
                     >
                         <img
                             src={video.thumbnailUrl}
-                            alt={`Thumbnail for ${video.title}`}
+                            alt={`Thumbnail for ${video.title || "video"
+                                }`}
                             loading="lazy"
                         />
                     </a>
                 ) : (
                     <img
                         src={video.thumbnailUrl}
-                        alt={`Thumbnail for ${video.title}`}
+                        alt={`Thumbnail for ${video.title || "video"
+                            }`}
                         loading="lazy"
                     />
                 )}
@@ -103,72 +125,28 @@ function VideoCard({
                         {video.title || "Untitled video"}
                     </h3>
 
-                    <div className="video-card__menu-container">
-                        <button
-                            type="button"
-                            className="video-card__menu-button"
-                            aria-label="Video actions"
-                            aria-expanded={menuOpen}
-                            onClick={() => setMenuOpen((open) => !open)}
-                        >
-                            ⋮
-                        </button>
-
-                        {menuOpen && (
-                            <div className="video-card__menu" role="menu">
-                                <button
-                                    type="button"
-                                    role="menuitem"
-                                    onClick={() => runAction(onToggleHidden)}
-                                >
-                                    {video.isHidden ? "Unhide video" : "Hide video"}
-                                </button>
-
-                                <button
-                                    type="button"
-                                    role="menuitem"
-                                    onClick={() => runAction(onRename)}
-                                >
-                                    Rename video
-                                </button>
-
-                                <button
-                                    type="button"
-                                    role="menuitem"
-                                    onClick={() => runAction(onRescanComments)}
-                                >
-                                    Re-scan comments
-                                </button>
-
-                                <button
-                                    type="button"
-                                    role="menuitem"
-                                    onClick={() => runAction(onRemoveFromApp)}
-                                >
-                                    Remove video and comments from app
-                                </button>
-
-                                {onDeleteYoutube && (
-                                    <button
-                                        type="button"
-                                        role="menuitem"
-                                        className="video-card__menu-danger"
-                                        onClick={() => runAction(onDeleteYoutube)}
-                                    >
-                                        Delete video on YouTube
-                                    </button>
-                                )}
-                            </div>
-                        )}
-                    </div>
+                    <ContextMenu
+                        label="Video actions"
+                        items={menuItems}
+                    />
                 </div>
 
                 <div className="video-card__metadata">
                     <span>
                         Uploaded {formatUploadDate(video.uploadedAt)}
                     </span>
-                    <span>{formatCount(video.viewCount)} views</span>
-                    <span>{formatCount(video.likeCount)} likes</span>
+
+                    <span>
+                        {formatCount(video.viewCount)} views
+                    </span>
+
+                    <span>
+                        {formatCount(video.likeCount)} likes
+                    </span>
+
+                    <span>
+                        {formatCount(video.commentCount)} comments
+                    </span>
                 </div>
 
                 <div className="video-card__actions">

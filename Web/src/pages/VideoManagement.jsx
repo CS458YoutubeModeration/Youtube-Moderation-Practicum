@@ -1,7 +1,3 @@
-// Page for managing a certain channel's videos
-// video deletion, renaming, viewing comment count, etc.
-
-
 import { useMemo, useState } from "react";
 import VideoCard from "../components/VideoCard";
 import "../styles/ManagementPage.css";
@@ -112,7 +108,10 @@ function Videos() {
     }
 
     function renameVideo(video) {
-        const newTitle = window.prompt("Enter the new video title:", video.title);
+        const newTitle = window.prompt(
+            "Enter the new video title:",
+            video.title
+        );
 
         if (newTitle === null || !newTitle.trim()) return;
 
@@ -151,36 +150,51 @@ function Videos() {
         window.location.href = `/comments?${params.toString()}`;
     }
 
+    function clearFilters() {
+        setFilters({ ...DEFAULT_FILTERS });
+    }
+
     return (
-        <main className="videos-page">
-            <header className="videos-page__header">
+        <main className="management-page">
+            <header className="management-page__header">
                 <div>
                     <h1>Videos</h1>
                     <p>Search and manage videos from the selected channel.</p>
                 </div>
 
-                <span className="videos-page__count">
+                <span className="management-page__count">
                     {filteredVideos.length} videos
                 </span>
             </header>
 
-            <section className="videos-filters" aria-label="Video filters">
-                <div className="videos-filters__search">
-                    <label htmlFor="video-title-search">Search by title</label>
-                    <input
-                        id="video-title-search"
-                        type="search"
-                        placeholder="Enter a video title..."
-                        value={filters.title}
-                        onChange={(event) =>
-                            updateFilter("title", event.target.value)
-                        }
-                    />
+            <section
+                className="management-filters"
+                aria-label="Video filters"
+            >
+                <div className="management-filters__primary management-filters__primary--single">
+                    <label
+                        className="management-field"
+                        htmlFor="video-title-search"
+                    >
+                        <span>Search by title</span>
+                        <input
+                            id="video-title-search"
+                            type="search"
+                            placeholder="Enter a video title..."
+                            value={filters.title}
+                            onChange={(event) =>
+                                updateFilter("title", event.target.value)
+                            }
+                        />
+                    </label>
                 </div>
 
-                <div className="videos-filters__controls">
-                    <div className="videos-filters__field">
-                        <label htmlFor="video-sort">Sort by</label>
+                <div className="management-filters__controls">
+                    <label
+                        className="management-field"
+                        htmlFor="video-sort"
+                    >
+                        <span>Sort by</span>
                         <select
                             id="video-sort"
                             value={filters.sort}
@@ -193,10 +207,13 @@ function Videos() {
                             <option value="views">Most views</option>
                             <option value="likes">Most likes</option>
                         </select>
-                    </div>
+                    </label>
 
-                    <div className="videos-filters__field">
-                        <label htmlFor="video-visibility">Visibility</label>
+                    <label
+                        className="management-field"
+                        htmlFor="video-visibility"
+                    >
+                        <span>Visibility</span>
                         <select
                             id="video-visibility"
                             value={filters.visibility}
@@ -208,35 +225,58 @@ function Videos() {
                             <option value="visible">Visible only</option>
                             <option value="hidden">Hidden only</option>
                         </select>
-                    </div>
+                    </label>
 
                     <button
                         type="button"
-                        className="videos-filters__reset"
-                        onClick={() => setFilters(DEFAULT_FILTERS)}
+                        className="management-button management-button--filter"
+                        onClick={clearFilters}
                     >
                         Reset filters
                     </button>
                 </div>
             </section>
 
-            <section className="videos-list" aria-label="Videos">
+            <section
+                className="management-results"
+                aria-label="Videos"
+            >
+                <header className="management-results__header">
+                    <div>
+                        <h2>Results</h2>
+                        <p>
+                            {filteredVideos.length}{" "}
+                            {filteredVideos.length === 1 ? "video" : "videos"}{" "}
+                            found
+                        </p>
+                    </div>
+                </header>
+
                 {filteredVideos.length > 0 ? (
-                    filteredVideos.map((video) => (
-                        <VideoCard
-                            key={video.id}
-                            video={video}
-                            onToggleHidden={toggleHidden}
-                            onRename={renameVideo}
-                            onViewComments={viewComments}
-                            onRescanComments={rescanComments}
-                            onRemoveFromApp={removeVideo}
-                        />
-                    ))
+                    <div className="management-results__list">
+                        {filteredVideos.map((video) => (
+                            <VideoCard
+                                key={video.id}
+                                video={video}
+                                onToggleHidden={toggleHidden}
+                                onRename={renameVideo}
+                                onViewComments={viewComments}
+                                onRescanComments={rescanComments}
+                                onRemoveFromApp={removeVideo}
+                            />
+                        ))}
+                    </div>
                 ) : (
-                    <div className="videos-empty">
-                        <h2>No videos found</h2>
+                    <div className="management-empty">
+                        <h3>No videos found</h3>
                         <p>Try changing your search or filters.</p>
+                        <button
+                            type="button"
+                            className="management-button"
+                            onClick={clearFilters}
+                        >
+                            Reset filters
+                        </button>
                     </div>
                 )}
             </section>

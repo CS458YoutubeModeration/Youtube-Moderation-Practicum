@@ -12,7 +12,8 @@
 
 // Web/src/components/CommentCard.jsx
 
-import { useState } from "react";
+import { useMemo } from "react";
+import ContextMenu from "./ContextMenu";
 import "../styles/CommentCard.css";
 
 function getInitial(name) {
@@ -25,8 +26,6 @@ function CommentCard({
     onToggleHidden,
     onOpenOnYouTube,
 }) {
-    const [menuOpen, setMenuOpen] = useState(false);
-
     const {
         authorName,
         authorHandle,
@@ -42,13 +41,47 @@ function CommentCard({
 
     const author = authorHandle || authorName || "Unknown user";
 
-    function runAction(action) {
-        setMenuOpen(false);
-        action?.(comment);
-    }
+    const menuItems = useMemo(() => {
+        const items = [];
+
+        if (onMarkForReview) {
+            items.push({
+                label: markedForReview
+                    ? "Remove review flag"
+                    : "Mark for review",
+                onClick: () => onMarkForReview(comment),
+            });
+        }
+
+        if (onToggleHidden) {
+            items.push({
+                label: isHidden ? "Unhide comment" : "Hide comment",
+                onClick: () => onToggleHidden(comment),
+            });
+        }
+
+        if (onOpenOnYouTube) {
+            items.push({
+                label: "Open on YouTube",
+                onClick: () => onOpenOnYouTube(comment),
+            });
+        }
+
+        return items;
+    }, [
+        comment,
+        markedForReview,
+        isHidden,
+        onMarkForReview,
+        onToggleHidden,
+        onOpenOnYouTube,
+    ]);
 
     return (
-        <article className={`comment-card${isHidden ? " comment-card--hidden" : ""}`}>
+        <article
+            className={`comment-card${isHidden ? " comment-card--hidden" : ""
+                }`}
+        >
             <div className="comment-card__avatar">
                 {avatarUrl ? (
                     <img src={avatarUrl} alt="" />
@@ -110,62 +143,14 @@ function CommentCard({
                 </div>
             </div>
 
-            <div className="comment-card__menu-container">
-                <button
-                    type="button"
-                    className="comment-card__menu-button"
-                    aria-label={`Moderation actions for ${author}'s comment`}
-                    aria-haspopup="menu"
-                    aria-expanded={menuOpen}
-                    onClick={() => setMenuOpen((open) => !open)}
-                >
-                    <span aria-hidden="true">⋮</span>
-                </button>
-
-                {menuOpen && (
-                    <div className="comment-card__menu" role="menu">
-                        {onMarkForReview && (
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() =>
-                                    runAction(onMarkForReview)
-                                }
-                            >
-                                {markedForReview
-                                    ? "Remove review flag"
-                                    : "Mark for review"}
-                            </button>
-                        )}
-
-                        {onToggleHidden && (
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() =>
-                                    runAction(onToggleHidden)
-                                }
-                            >
-                                {isHidden
-                                    ? "Unhide comment"
-                                    : "Hide comment"}
-                            </button>
-                        )}
-
-                        {onOpenOnYouTube && (
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() =>
-                                    runAction(onOpenOnYouTube)
-                                }
-                            >
-                                Open on YouTube
-                            </button>
-                        )}
-                    </div>
-                )}
-            </div>
+            {menuItems.length > 0 && (
+                <div className="comment-card__menu-container">
+                    <ContextMenu
+                        label={`Moderation actions for ${author}'s comment`}
+                        items={menuItems}
+                    />
+                </div>
+            )}
         </article>
     );
 }
