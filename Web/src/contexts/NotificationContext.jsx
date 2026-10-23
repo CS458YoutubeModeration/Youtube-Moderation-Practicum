@@ -4,7 +4,8 @@ import {
     useCallback,
     useState,
     useRef,
-    useEffect
+    useEffect,
+    useLayoutEffect
 } from "react";
 import { Alert, Box, Stack } from "@mui/material";
 
@@ -12,6 +13,7 @@ export const NotificationContext = createContext(null);
 
 export function NotificationProvider({ children }) {
     const [notifications, setNotifications] = useState([]);
+    const [isScrollable, setIsScrollable] = useState(false);
     const nextId = useRef(0);
     const scrollRef = useRef(null);
 
@@ -75,6 +77,35 @@ export function NotificationProvider({ children }) {
         container.scrollTop = container.scrollHeight;
     }, [notifications]);
 
+    useLayoutEffect(() => {
+        const container = scrollRef.current;
+        if (!container) return;
+
+        const checkOverflow = () => {
+            setIsScrollable(
+                container.scrollHeight > container.clientHeight + 1
+            );
+        };
+
+        checkOverflow();
+
+        const observer = new ResizeObserver(checkOverflow);
+        observer.observe(container);
+
+        // Detect changes to notification content and count.
+        const mutationObserver = new MutationObserver(checkOverflow);
+        mutationObserver.observe(container, {
+            childList: true,
+            subtree: true,
+            characterData: true
+        });
+
+        return () => {
+            observer.disconnect();
+            mutationObserver.disconnect();
+        };
+    }, [notifications]);
+
 
     return (
         <NotificationContext.Provider value={{ notify }}>
@@ -114,10 +145,13 @@ export function NotificationProvider({ children }) {
                         },
 
                         // Fade notifications near the top.
-                        maskImage:
-                            "linear-gradient(to bottom, transparent 0%, black 22%)",
-                        WebkitMaskImage:
-                            "linear-gradient(to bottom, transparent 0%, black 22%)",
+                        maskImage: isScrollable
+                            ? "linear-gradient(to bottom, transparent 0%, black 22%)"
+                            : "none",
+
+                        WebkitMaskImage: isScrollable
+                            ? "linear-gradient(to bottom, transparent 0%, black 22%)"
+                            : "none",
 
                         // Only the actual notification area receives pointer events.
                         pointerEvents: "auto"
