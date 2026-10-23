@@ -88,8 +88,7 @@ export function NotificationProvider({ children }) {
                     zIndex: 9999,
                     width: 360,
                     maxWidth: "calc(100vw - 32px)",
-                    height: "33vh",
-                    maxHeight: 400,
+                    maxHeight: "min(33vh, 400px)",
                     minHeight: 0,
                     pointerEvents: "none"
                 }}
@@ -99,29 +98,28 @@ export function NotificationProvider({ children }) {
                     spacing={1}
                     sx={{
                         width: "100%",
-                        height: "100%",
+                        maxHeight: "min(33vh, 400px)",
                         overflowY: "auto",
                         overflowX: "hidden",
                         display: "flex",
-                        justifyContent: "flex-end",
                         flexDirection: "column",
                         alignItems: "stretch",
                         boxSizing: "border-box",
 
-                        // Hide the scrollbar while retaining scrolling.
+                        // Hide the scrollbar without disabling scrolling.
                         scrollbarWidth: "none",
                         msOverflowStyle: "none",
                         "&::-webkit-scrollbar": {
                             display: "none"
                         },
 
-                        // Fade notifications as they approach the top.
+                        // Fade notifications near the top.
                         maskImage:
                             "linear-gradient(to bottom, transparent 0%, black 22%)",
                         WebkitMaskImage:
                             "linear-gradient(to bottom, transparent 0%, black 22%)",
 
-                        // Allow interaction with notifications in the tray.
+                        // Only the actual notification area receives pointer events.
                         pointerEvents: "auto"
                     }}
                 >
