@@ -1,116 +1,351 @@
+/*
+  ChannelSide Style Guide
+
+  Typography:
+  - Font: Roboto
+  - Body: 14px
+  - Use the defined heading sizes and font weights.
+
+  Colors:
+  - Use CSS variables instead of hardcoded colors.
+  - Follow the existing light/dark theme variables.
+  - Brand red: #c30027
+
+  Spacing:
+  - Use the --space-* variables.
+  - Avoid arbitrary spacing values when a token fits.
+
+  Components:
+  - Reuse existing button, form, card, and table styles.
+  - Keep border radii and component heights consistent.
+
+  Accessibility:
+  - Preserve visible keyboard focus indicators.
+  - Ensure text has sufficient contrast.
+  - Respect reduced-motion preferences.
+*/
+
+/* 1. Typography */
+:root {
+  font-family: "Roboto", sans-serif;
+
+  --font-body: 14px;
+  --font-small: 12px;
+  --font-large: 16px;
+
+  --text-h1: 28px;
+  --text-h2: 20px;
+  --text-h3: 16px;
+
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --line-height-body: 1.5;
+  --line-height-heading: 1.25;
+
+  /* 2. Brand colors */
+  --brand-red: #c30027;
+  --brand-red-hover: #a90022;
+  --brand-red-soft: #fde8ed;
+
+  /* 3. Shared UI tokens */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --border-width: 1px;
+  --transition-speed: 150ms;
+}
+
+/* 4. Dark theme */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-primary: #121212;
+  --bg-secondary: #252525;
+  --bg-tertiary: #383838;
+
+  --text-primary: #f5f5f5;
+  --text-secondary: #b8b8b8;
+  --text-muted: #909090;
+
+  --border-color: #444444;
+  --accent: var(--brand-red);
+  --accent-hover: var(--brand-red-hover);
+  --accent-soft: #491c29;
+
+  --button-secondary-bg: #383838;
+  --button-secondary-text: #ffffff;
+
+  --status-success: #4ade80;
+  --status-warning: #fbbf24;
+  --status-danger: #f87171;
+
+  --focus-ring: #ff6b85;
+
+  --comment-link: #82b7f5;
+  --comment-hover: #383838;
+
+  --management-hover: #383838;
+  --management-border: #444444;
+  --management-focus: #82b7f5;
+  --management-surface: #252525;
+  --management-text: #f5f5f5;
+  --management-danger: #ff7777;
+  --management-danger-hover: #492528;
+
+  --comment-divider: #444444;
+  --comment-muted: #b8b8b8;
+  --comment-background: #252525;
+  --comment-text: #f5f5f5;
+  --comment-link: #82b7f5;
+  --comment-hover: #383838;
+}
+
+/* 5. Light theme */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-primary: #ffffff;
+  --bg-secondary: #f4f4f5;
+  --bg-tertiary: #e4e4e7;
+
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+
+  --border-color: #d4d4d8;
+  --accent: var(--brand-red);
+  --accent-hover: var(--brand-red-hover);
+  --accent-soft: var(--brand-red-soft);
+
+  --button-secondary-bg: #e4e4e7;
+  --button-secondary-text: #18181b;
+
+  --status-success: #166534;
+  --status-warning: #92400e;
+  --status-danger: #b91c1c;
+
+  --focus-ring: #c30027;
+
+  --comment-link: #2768a6;
+  --comment-hover: #eeeeee;
+
+  --management-hover: #eeeeee;
+  --management-border: #e9e9ee;
+  --management-focus: #3978c5;
+  --management-surface: #ffffff;
+  --management-text: #25252b;
+  --management-danger: #c62828;
+  --management-danger-hover: #fff0f0;
+
+  --comment-divider: #dedede;
+  --comment-muted: #777777;
+  --comment-background: #ffffff;
+  --comment-text: #242424;
+  --comment-link: #2768a6;
+  --comment-hover: #eeeeee;
+}
+
+/* 6. Global defaults */
 * {
   box-sizing: border-box;
 }
 
-body {
-  margin: 0;
-  font-family: 'Roboto', sans-serif;
-  background: #f4f4f5;
-  color: #222;
+html {
+  font-family: "Roboto", sans-serif;
+  font-size: var(--font-body);
 }
 
-.container {
-  width: min(700px, 92%);
-  margin: 0px auto;
+body {
+  margin: 0;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: var(--font-body);
+  font-weight: var(--weight-normal);
+  line-height: var(--line-height-body);
+  transition:
+    background-color var(--transition-speed) ease,
+    color var(--transition-speed) ease;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+/* 7. Headings */
+h1, h2, h3, h4, h5, h6 {
+  color: var(--text-primary);
+  line-height: var(--line-height-heading);
+  margin-top: 0;
 }
 
 h1 {
-  margin-bottom: 8px;
+  font-size: var(--text-h1);
+  font-weight: var(--weight-bold);
 }
 
-.subtitle,
-.muted,
-.status {
-  color: #666;
+h2 {
+  font-size: var(--text-h2);
+  font-weight: var(--weight-semibold);
 }
 
-.panel {
-  background: white;
-  padding: 20px;
-  margin-top: 0px;
-  border: 1px solid #ddd;
-  border-radius: 8px;
+h3 {
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
 }
 
-label {
-  display: block;
-  margin-bottom: 8px;
-  font-weight: bold;
+p {
+  margin-top: 0;
 }
 
-.input-row {
-  display: flex;
-  gap: 8px;
+small,
+.text-secondary {
+  color: var(--text-secondary);
 }
 
-input {
-  flex: 1;
-  padding: 10px;
-  border: 1px solid #bbb;
-  border-radius: 5px;
+/* 8. Links */
+a {
+  color: var(--accent);
+  text-decoration: none;
 }
 
+
+/* 9. Buttons */
 button {
-  padding: 10px 16px;
-  border: 0;
-  border-radius: 5px;
-  background: #222;
-  color: white;
   cursor: pointer;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-4);
+  font-weight: var(--weight-medium);
+  transition:
+    background-color var(--transition-speed) ease,
+    border-color var(--transition-speed) ease;
 }
 
-.comment {
-  border-top: 1px solid #ddd;
-  padding: 14px 0;
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
-.comment p {
-  margin: 8px 0;
+.button-primary {
+  background: var(--accent);
+  color: #ffffff;
 }
 
-.small-button {
-  font-size: 12px;
-  padding: 7px 10px;
+.button-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
 }
 
-.dashboard {
-    max-width: 1100px;
-    margin: 0 auto;
-    padding: 60px 30px;
+.button-secondary {
+  background: var(--button-secondary-bg);
+  color: var(--button-secondary-text);
+  border-color: var(--border-color);
 }
 
-.dashboard-hero {
-    text-align: center;
-    font-family: 'Roboto', sans-serif;
-    padding: 60px 20px;
+/* 10. Form controls */
+input,
+select,
+textarea {
+  width: 100%;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
 }
 
-.dashboard-hero h1 {
-    margin-bottom: 20px;
-    font-size: 42px;
-    font-family: 'Roboto', sans-serif;
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted);
 }
 
-.dashboard-hero p {
-    max-width: 700px;
-    margin: 0 auto;
-    font-family: 'Roboto', sans-serif;
-    font-size: 18px;
-    line-height: 1.6;
+/* 11. Cards and containers */
+.card {
+  background: var(--bg-secondary);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
 }
 
-.dashboard-content {
-    max-width: 800px;
-    font-family: 'Roboto', sans-serif;
-    margin: 40px auto;
+.divider {
+  border: 0;
+  border-top: var(--border-width) solid var(--border-color);
 }
 
-.dashboard-content h2 {
-    margin-bottom: 20px;
-    font-family: 'Roboto', sans-serif;
+/* 12. Keyboard accessibility */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
-.dashboard-content p {
-    margin-bottom: 16px;
-    line-height: 1.6;
+/* 13. Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  border-bottom: var(--border-width) solid var(--border-color);
+}
+
+th {
+  font-weight: var(--weight-semibold);
+}
+
+/* 14. Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* Automatically follow browser theme */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg-primary: #121212;
+    --bg-secondary: #252525;
+    --bg-tertiary: #383838;
+    --text-primary: #f5f5f5;
+    --text-secondary: #b8b8b8;
+    --border-color: #444444;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg-primary: #ffffff;
+    --bg-secondary: #f4f4f5;
+    --bg-tertiary: #e4e4e7;
+    --text-primary: #18181b;
+    --text-secondary: #52525b;
+    --border-color: #d4d4d8;
+  }
+}
+
+
+.video-card .video-card__comments-button:hover,
+.video-card .video-card__youtube-link:hover {
+    color: #242424 !important;
+    -webkit-text-fill-color: #242424 !important;
+    background-color: #eeeeee !important;
 }

@@ -191,7 +191,7 @@
 }
 
 .addremovebut:hover {
-    background: #1d527f;
+    background: var(--brand-red-dark);
 }
 
 .addremovebut:focus-visible {

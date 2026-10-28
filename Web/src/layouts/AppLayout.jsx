@@ -1,15 +1,29 @@
+import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 
-
 function AppLayout() {
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+
+    function toggleSidebar() {
+        setSidebarCollapsed((previous) => !previous)
+    }
+
     return (
-        <>
-            <Navbar />
-            <main>
+        <div
+            className={`app-shell ${
+                sidebarCollapsed ? 'sidebar-collapsed' : ''
+            }`}
+        >
+            <Navbar
+                sidebarCollapsed={sidebarCollapsed}
+                toggleSidebar={toggleSidebar}
+            />
+
+            <main className="page-content">
                 <Outlet />
             </main>
-        </>
+        </div>
     )
 }
 

@@ -7,6 +7,8 @@
     --comments-surface: var(--comment-background, #ffffff);
     --comments-text: var(--comment-text, #242424);
     --comments-accent: var(--comment-link, #2768a6);
+    --comments-hover: var(--comment-hover, #eeeeee);
+
     width: 100%;
     max-width: 1200px;
     margin: 0 auto;
@@ -172,7 +174,7 @@
 }
 
 .comments-search__clear:hover {
-    background: var(--comment-hover, #eeeeee);
+    background: var(--comments-hover);
 }
 
 /* Results */
@@ -244,7 +246,7 @@
 }
 
 .comments-results__empty button:hover {
-    background: var(--comment-hover, #eeeeee);
+    background: var(--comments-hover);
 }
 
 /* Responsive layout */

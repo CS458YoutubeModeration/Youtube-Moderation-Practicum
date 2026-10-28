@@ -1,3 +1,22 @@
+:root {
+    --comment-divider: #dedede;
+    --comment-text: #242424;
+    --comment-background: #ffffff;
+    --comment-hidden-background: #f7f3f3;
+    --comment-avatar-background: #dedede;
+    --comment-muted: #777777;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --comment-divider: #444444;
+        --comment-text: #f5f5f5;
+        --comment-background: #252525;
+        --comment-hidden-background: #35282a;
+        --comment-avatar-background: #444444;
+        --comment-muted: #b8b8b8;
+    }
+}
 .comment-card {
     position: relative;
     display: flex;

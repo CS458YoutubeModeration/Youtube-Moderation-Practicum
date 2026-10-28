@@ -6,8 +6,9 @@
     padding: 16px;
     border: 1px solid var(--comments-border, #d5d5d5);
     border-radius: 8px;
-    background: var(--comments-surface, #fff);
-    color: var(--comments-text, #222);
+    background: var(--comment-background, #ffffff);
+    color: var(--comment-text, #242424);
+    border-color: var(--comment-divider, #dedede);
     box-sizing: border-box;
 }
 
@@ -27,7 +28,7 @@
     aspect-ratio: 16 / 9;
     overflow: hidden;
     border-radius: 6px;
-    background: #e8e8e8;
+    background: var(--comments-hover, #eeeeee);
 }
 
 .video-card__thumbnail a,
@@ -47,8 +48,8 @@
     bottom: 8px;
     padding: 4px 8px;
     border-radius: 4px;
-    background: #333;
-    color: #fff;
+    background: #333333;
+    color: #ffffff;
     font-size: 12px;
 }
 
@@ -110,7 +111,8 @@
 
 .video-card__comments-button:hover,
 .video-card__youtube-link:hover {
-    background: var(--comments-hover, #f0f0f0);
+    background: var(--comment-hover, #eeeeee);
+    color: var(--comment-text, #242424);
 }
 
 @media (max-width: 600px) {

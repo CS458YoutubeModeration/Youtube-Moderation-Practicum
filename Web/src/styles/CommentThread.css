@@ -2,13 +2,13 @@
 
 .comment-thread {
     padding: 0 16px;
-    border-bottom: 1px solid var(--comment-divider, #e5e5e5);
+    border-bottom: 1px solid var(--comment-divider, #dedede)
 }
 
 .comment-thread__replies {
     margin-left: 20px;
     padding-left: 16px;
-    border-left: 2px solid var(--comment-divider, #e5e5e5);
+    border-left: 2px solid var(--comment-divider, #dedede)
 }
 
 .comment-thread__toggle {
