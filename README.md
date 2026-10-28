@@ -21,7 +21,9 @@ Create a virtual environment for python.
 - Run `venv\Scripts\activate.bat`
 - Or use an inbuilt IDE method to create a virtual environment.
 
-Create an `.env` file in the outermost dir like /Youtube-Moderation-Practicum/.env where the API and Web Folders are located.
+Rename .env.example to just .env
+
+Then fill out the .env file to have valid contents.
 
 Add the following into the file:
 ```
