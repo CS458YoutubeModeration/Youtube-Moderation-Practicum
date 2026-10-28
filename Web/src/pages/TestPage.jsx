@@ -1,6 +1,7 @@
 import axios from "../AxiosConfig.jsx"
 import { getVideo } from "../api/videos.js"
 import { useNotification } from "../hooks/useNotification";
+import { getHealth } from "../api/health";
 
 // Page for testing features
 
@@ -14,14 +15,10 @@ function TestPage() {
                 <h1>Test Page</h1>
                 <p>This is a simple test page for verifying functionality.</p>
             </div>
-            <button onClick={() => {
-                axios.get('/health')
-                    .then(response => {
-                        console.log(response.data);
-                    })
-                    .catch(error => {
-                        console.error(error);
-                    });
+            <button onClick={async () => {
+                const data = await getHealth();
+                notify(`API Health: ${data.status}`, "info", 2000);
+                console.log(data);
             }}>
                 API Health Call
             </button>
@@ -30,6 +27,7 @@ function TestPage() {
                 try {
                     const videoData = await getVideo(document.getElementById('videoIdInput').value);
                     console.log(videoData);
+                    notify(`Video Title: ${videoData.title}`, "info", 2000);
                 } catch (error) {
                     console.error(error);
                 }
