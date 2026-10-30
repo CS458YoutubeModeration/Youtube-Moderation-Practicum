@@ -63,7 +63,10 @@ class Comment(Base):
         nullable=True,
     )
 
-    video = relationship("Video", back_populates="comments")
+    video_id: Mapped[int] = mapped_column(
+        ForeignKey("videos.id", ondelete="CASCADE"),
+        nullable=False,
+    )
     parent = relationship("Comment", remote_side="Comment.id", back_populates="replies")
     replies = relationship("Comment", back_populates="parent")
     reviewer = relationship("Moderator", back_populates="reviewed_comments")

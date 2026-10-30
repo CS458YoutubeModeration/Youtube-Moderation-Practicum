@@ -36,9 +36,11 @@ class Video(Base):
     )
     completed_scrape: Mapped[bool] = mapped_column(default=False, nullable=False)
 
-    channel = relationship("Channel", back_populates="videos")
-    comments = relationship(
-        "Comment",
-        back_populates="video",
-        cascade="all, delete-orphan",
+    channel_id: Mapped[str] = mapped_column(
+        ForeignKey("channels.channel_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    channel = relationship(
+        "Channel",
+        back_populates="videos",
     )
