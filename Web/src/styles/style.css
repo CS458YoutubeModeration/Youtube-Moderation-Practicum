@@ -86,16 +86,12 @@
   --button-secondary-bg: #383838;
   --button-secondary-text: #ffffff;
 
-  --status-success: #4ade80;
-  --status-warning: #fbbf24;
-  --status-danger: #f87171;
-
   --focus-ring: #ff6b85;
 
   --comment-link: #82b7f5;
   --comment-hover: #383838;
 
-  --management-hover: #383838;
+  --button-hover: #383838;
   --management-border: #444444;
   --management-focus: #82b7f5;
   --management-surface: #252525;
@@ -130,10 +126,6 @@
 
   --button-secondary-bg: #e4e4e7;
   --button-secondary-text: #18181b;
-
-  --status-success: #166534;
-  --status-warning: #92400e;
-  --status-danger: #b91c1c;
 
   --focus-ring: #c30027;
 
@@ -321,31 +313,83 @@ th {
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
+
     --bg-primary: #121212;
     --bg-secondary: #252525;
     --bg-tertiary: #383838;
+
     --text-primary: #f5f5f5;
     --text-secondary: #b8b8b8;
+    --text-muted: #909090;
+
     --border-color: #444444;
+    --accent: var(--brand-red);
+    --accent-hover: var(--brand-red-hover);
+    --accent-soft: #491c29;
+
+    --button-secondary-bg: #383838;
+    --button-secondary-text: #ffffff;
+
+    --focus-ring: #ff6b85;
+
+    --comment-link: #82b7f5;
+    --comment-hover: #383838;
+
+    --button-hover: #383838;
+    --management-border: #444444;
+    --management-focus: #82b7f5;
+    --management-surface: #252525;
+    --management-text: #f5f5f5;
+    --management-danger: #ff7777;
+    --management-danger-hover: #492528;
+
+    --comment-divider: #444444;
+    --comment-muted: #b8b8b8;
+    --comment-background: #252525;
+    --comment-text: #f5f5f5;
+    --comment-link: #82b7f5;
+    --comment-hover: #383838;
   }
 }
 
 @media (prefers-color-scheme: light) {
   :root {
     color-scheme: light;
+
     --bg-primary: #ffffff;
     --bg-secondary: #f4f4f5;
     --bg-tertiary: #e4e4e7;
+
     --text-primary: #18181b;
     --text-secondary: #52525b;
+    --text-muted: #71717a;
+
     --border-color: #d4d4d8;
+    --accent: var(--brand-red);
+    --accent-hover: var(--brand-red-hover);
+    --accent-soft: var(--brand-red-soft);
+
+    --button-secondary-bg: #e4e4e7;
+    --button-secondary-text: #18181b;
+
+    --focus-ring: #c30027;
+
+    --comment-link: #2768a6;
+    --comment-hover: #eeeeee;
+
+    --management-hover: #eeeeee;
+    --management-border: #e9e9ee;
+    --management-focus: #3978c5;
+    --management-surface: #ffffff;
+    --management-text: #25252b;
+    --management-danger: #c62828;
+    --management-danger-hover: #fff0f0;
+
+    --comment-divider: #dedede;
+    --comment-muted: #777777;
+    --comment-background: #ffffff;
+    --comment-text: #242424;
+    --comment-link: #2768a6;
+    --comment-hover: #eeeeee;
   }
-}
-
-
-.video-card .video-card__comments-button:hover,
-.video-card .video-card__youtube-link:hover {
-    color: #242424 !important;
-    -webkit-text-fill-color: #242424 !important;
-    background-color: #eeeeee !important;
 }

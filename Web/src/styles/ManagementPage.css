@@ -211,6 +211,7 @@
 
     .management-button:hover {
         background: var(--management-hover);
+        color: var(--management-text);
     }
 
     .management-button--filter {
