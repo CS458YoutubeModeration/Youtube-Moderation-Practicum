@@ -1,0 +1,163 @@
+
+/* =========================================
+   Shared modal surface and typography
+   ========================================= */
+
+.modal-dialog .MuiPaper-root {
+    background-color: var(--bg-primary, #ffffff);
+    color: var(--text-primary, #242424);
+    border: var(--border-width, 1px) solid var(--border-color, #dedede);
+    border-radius: var(--radius-lg, 12px);
+    background-image: none;
+}
+
+.modal-dialog .MuiDialogTitle-root {
+    color: var(--text-primary, #242424);
+    font-family: inherit;
+    font-size: var(--text-h2, 20px);
+    font-weight: var(--weight-semibold, 600);
+    line-height: var(--line-height-heading, 1.25);
+    padding: var(--space-5, 24px) var(--space-5, 24px) var(--space-3, 12px);
+}
+
+.modal-dialog .MuiDialogContent-root {
+    color: var(--text-primary, #242424);
+    padding: var(--space-3, 12px) var(--space-5, 24px);
+}
+
+.modal-dialog .MuiDialogActions-root {
+    gap: var(--space-2, 8px);
+    padding: var(--space-3, 12px) var(--space-5, 24px) var(--space-5, 24px);
+}
+
+/* =========================================
+   Shared buttons
+   ========================================= */
+
+.modal-dialog .modal-button {
+    font-family: inherit;
+    font-weight: var(--weight-medium, 500);
+    text-transform: none;
+}
+
+.modal-dialog .modal-button--cancel {
+    color: var(--text-primary, #242424);
+}
+
+    .modal-dialog .modal-button--cancel:hover {
+        background-color: var(--bg-tertiary, #eeeeee);
+    }
+
+.modal-dialog .modal-button--primary {
+    background-color: var(--brand-red, #c30027);
+    color: #ffffff;
+    box-shadow: none;
+}
+
+    .modal-dialog .modal-button--primary:hover {
+        background-color: var(--brand-red-hover, #a90022);
+        box-shadow: none;
+    }
+
+.modal-dialog .modal-button--danger {
+    background-color: #d32f2f;
+    color: #ffffff;
+    box-shadow: none;
+}
+
+    .modal-dialog .modal-button--danger:hover {
+        background-color: #b71c1c;
+        box-shadow: none;
+    }
+
+.modal-dialog .MuiButton-root:focus-visible {
+    outline: 2px solid var(--focus-ring, #c30027);
+    outline-offset: 2px;
+}
+
+.modal-dialog .MuiButton-root.Mui-disabled {
+    opacity: 0.55;
+}
+
+/* =========================================
+   Add channel modal
+   ========================================= */
+
+.add-channel-dialog .add-channel-description {
+    color: var(--text-secondary, #666666);
+    font-family: inherit;
+    font-size: var(--font-body, 14px);
+    line-height: var(--line-height-body, 1.5);
+}
+
+/* Text field */
+
+.add-channel-dialog .MuiInputLabel-root {
+    color: var(--text-secondary, #666666);
+    font-family: inherit;
+}
+
+.add-channel-dialog .MuiOutlinedInput-root {
+    color: var(--text-primary, #242424);
+    background-color: var(--bg-secondary, #f7f7f7);
+    font-family: inherit;
+}
+
+.add-channel-dialog .MuiOutlinedInput-notchedOutline {
+    border-color: var(--border-color, #dedede);
+}
+
+.add-channel-dialog .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline {
+    border-color: var(--text-secondary, #666666);
+}
+
+.add-channel-dialog .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
+    border-color: var(--brand-red, #c30027);
+    border-width: 2px;
+}
+
+.add-channel-dialog .MuiInputLabel-root.Mui-focused {
+    color: var(--brand-red, #c30027);
+}
+
+.add-channel-dialog .MuiFormHelperText-root {
+    color: var(--text-muted, #737373);
+    font-family: inherit;
+    font-size: var(--font-small, 12px);
+    line-height: var(--line-height-body, 1.5);
+    margin-left: 0;
+}
+
+/* =========================================
+   Remove channel modal
+   ========================================= */
+
+.remove-channel-dialog .remove-channel-warning {
+    color: var(--text-primary, #242424);
+    font-size: var(--font-body, 14px);
+    line-height: var(--line-height-body, 1.5);
+}
+
+.remove-channel-dialog .remove-channel-warning-detail {
+    color: var(--text-secondary, #666666);
+    font-size: var(--font-body, 14px);
+    line-height: var(--line-height-body, 1.5);
+    margin-top: var(--space-3, 12px);
+}
+
+/* =========================================
+   Backdrop and accessibility
+   ========================================= */
+
+.modal-dialog .MuiBackdrop-root {
+    background-color: rgb(0 0 0 / 55%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .modal-dialog *,
+    .modal-dialog *::before,
+    .modal-dialog *::after {
+        transition-duration: 0ms !important;
+        animation-duration: 0ms !important;
+    }
+}

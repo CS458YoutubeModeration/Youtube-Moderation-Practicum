@@ -60,10 +60,9 @@ function ChannelCard({
                     <img
                         className="channel-card__avatar"
                         src={channel.avatar}
-                        alt=""
-                        loading="lazy"
+                        alt={`${channel.name} avatar`}
                         onError={(event) => {
-                            event.currentTarget.style.visibility = 'hidden';
+                            event.currentTarget.style.display = "none";
                         }}
                     />
 

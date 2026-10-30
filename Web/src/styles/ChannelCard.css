@@ -35,13 +35,11 @@
 
 .channel-card__avatar {
     display: block;
-    flex-shrink: 0;
     width: 64px;
     height: 64px;
-    border: var(--border-width) solid var(--border-color);
-    border-radius: 50%;
-    background: var(--bg-tertiary);
     object-fit: cover;
+    border-radius: 50%;
+    flex-shrink: 0;
 }
 
 .channel-card__identity {
