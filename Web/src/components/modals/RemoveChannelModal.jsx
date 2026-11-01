@@ -9,7 +9,7 @@ import {
     Typography,
 } from "@mui/material";
 
-import "../styles/Modal.css";
+import "../../styles/Modal.css";
 
 export default function RemoveChannelDialog({
     open,

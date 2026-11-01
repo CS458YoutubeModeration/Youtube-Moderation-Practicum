@@ -46,6 +46,19 @@
 }
 
 
+.channels-page__actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+    .channels-page__actions button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+
+
 /* Combined statistics */
 
 .channels-overview {

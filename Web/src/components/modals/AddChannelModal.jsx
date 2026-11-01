@@ -13,8 +13,9 @@ import {
     Typography,
 } from "@mui/material";
 
-import { addChannel } from "../api/channels.js";
-import "../styles/Modal.css";
+import { useNotification } from "../../hooks/useNotification";
+import { addChannel } from "../../api/channels.js";
+import "../../styles/Modal.css";
 
 export default function AddChannelModal({
     open,
@@ -24,6 +25,8 @@ export default function AddChannelModal({
     const [channelInput, setChannelInput] = useState("");
     const [error, setError] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const { notify } = useNotification();
 
     // Read the application's active theme, not the browser preference.
     const theme =
@@ -61,7 +64,7 @@ export default function AddChannelModal({
             const channel = await addChannel(input);
 
             onChannelAdded(channel);
-
+            notify(`Channel "${channel.name}" added successfully.`, "success", 3000);
             setChannelInput("");
             onClose();
         } catch (requestError) {

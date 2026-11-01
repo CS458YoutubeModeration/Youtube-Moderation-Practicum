@@ -1,22 +1,53 @@
 
-import { useMemo, useState, useEffect } from 'react';
-import AddChannelModal from "../components/AddChannelModal";
-import RemoveChannelModal from "../components/RemoveChannelModal";
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getChannels, deleteChannel } from "../api/channels.js";
+import { useNotification } from "../hooks/useNotification";
+import AddChannelModal from "../components/modals/AddChannelModal";
+import RemoveChannelModal from "../components/modals/RemoveChannelModal";
+import ScanSelectionModal from "../components/modals/ScanSelectionModal";
 import ChannelCard from '../components/ChannelCard';
+import { getChannels, deleteChannel } from "../api/channels.js";
 import '../styles/ManagementPage.css';
 import '../styles/ChannelsPage.css';
+import {
+    startChannelScan,
+    startAllChannelsScan,
+} from "../api/scans";
+
+import { waitForScan } from "../api/scanPolling";
 
 
 const formatCount = (value) =>
-    new Intl.NumberFormat('en-US').format(value);
+    new Intl.NumberFormat('en-US').format(value ?? 0);
 
 const formatCompactCount = (value) =>
     new Intl.NumberFormat('en-US', {
         notation: 'compact',
         maximumFractionDigits: 1,
-    }).format(value);
+    }).format(value ?? 0);
+
+
+const channelScanOptions = [
+    {
+        id: "channel_info",
+        label: "Channel information",
+        description:
+            "Refresh subscriber count, view count, video count, and channel metadata.",
+    },
+    {
+        id: "video_info",
+        label: "Video information",
+        description:
+            "Refresh metadata for videos belonging to the channel.",
+    },
+    {
+        id: "comment_info",
+        label: "Comment information",
+        description:
+            "Fetch new comments and refresh locally stored comment information.",
+    },
+];
+
 
 function Channels() {
     const navigate = useNavigate();
@@ -26,7 +57,17 @@ function Channels() {
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [channelToRemove, setChannelToRemove] = useState(null);
     const [isRemoving, setIsRemoving] = useState(false);
+    const { notify } = useNotification();
 
+    // Scan modal state
+    const [scanDialogOpen, setScanDialogOpen] = useState(false);
+    const [scanTarget, setScanTarget] = useState(null);
+    const [initialScanSelection, setInitialScanSelection] = useState([]);
+    const [isScanning, setIsScanning] = useState(false);
+    const [activeScan, setActiveScan] = useState(null);
+    const [scanError, setScanError] = useState(null);
+
+    // Add channel
     function handleChannelAdded(channel) {
         setChannels((currentChannels) => {
             const alreadyExists = currentChannels.some(
@@ -41,6 +82,8 @@ function Channels() {
         });
     }
 
+
+    // Load channels
     useEffect(() => {
         let cancelled = false;
 
@@ -75,38 +118,119 @@ function Channels() {
         };
     }, []);
 
-    const totalVideos = channels.reduce(
-        (total, channel) => total + channel.videoCount,
-        0
-    );
 
-    const totalSubscribers = channels.reduce(
-        (total, channel) => total + channel.subscriberCount,
-        0
-    );
-
-    const totalViews = channels.reduce(
-        (total, channel) => total + channel.viewCount,
-        0
-    );
-
+    // Channel navigation
     const openVideos = (channel) => {
-        // Adjust this URL to match the application's existing videos route.
         navigate(`/videos?channelId=${encodeURIComponent(channel.id)}`);
     };
 
     const openModerators = (channel) => {
-        // Adjust this URL to match the application's moderator-management route.
         navigate(
-            `/channels/${encodeURIComponent(channel.id)}/moderators`,
+            `/channels/${encodeURIComponent(channel.id)}/moderators`
         );
     };
 
-    const rescanChannel = (channel) => {
-        // Placeholder until the backend implements channel rescanning.
-        window.alert(`Video rescan requested for "${channel.name}".`);
+
+    // Scan modal
+    function openChannelScan(channel) {
+        setScanTarget({
+            type: "channel",
+            channel,
+        });
+        console.log("Channel selected for scan:", channel);
+        // No categories selected by default for an individual channel
+        setInitialScanSelection([]);
+        setScanDialogOpen(true);
+    }
+
+    function openScanAll() {
+        setScanTarget({
+            type: "all",
+        });
+
+        // Preselect every available scan category
+        setInitialScanSelection(
+            channelScanOptions.map((option) => option.id)
+        );
+
+        setScanDialogOpen(true);
+    }
+
+    function handleScanClose() {
+        if (isScanning) return;
+
+        setScanDialogOpen(false);
+        setScanTarget(null);
+    }
+
+    const handleScanConfirm = async (selectedIds) => {
+        if (!scanTarget || selectedIds.length === 0) {
+            return;
+        }
+
+        setIsScanning(true);
+        setScanError(null);
+        setActiveScan({
+            status: "submitting",
+            message: "Submitting scan...",
+        });
+
+        try {
+            const scan = scanTarget.type === "channel"
+                ? await startChannelScan(
+                    scanTarget.channel.id,
+                    selectedIds
+                )
+                : await startAllChannelsScan(selectedIds);
+
+            setActiveScan({
+                scanId: scan.scan_id,
+                status: scan.status,
+                message: scan.message,
+            });
+
+            const result = await waitForScan(scan.scan_id, {
+                interval: 2000,
+                onUpdate: (updatedScan) => {
+                    setActiveScan({
+                        scanId: updatedScan.scan_id,
+                        status: updatedScan.status,
+                        results: updatedScan.results,
+                        error: updatedScan.error,
+                    });
+                },
+            });
+
+            if (result.status === "failed") {
+                throw new Error(
+                    result.error || "The scan failed."
+                );
+            }
+
+            setActiveScan({
+                scanId: result.scan_id,
+                status: result.status,
+                results: result.results,
+                error: result.error,
+            });
+
+            setScanDialogOpen(false);
+
+        } catch (error) {
+            console.error("Scan failed:", error);
+
+            setScanError(
+                error.response?.data?.detail ||
+                error.message ||
+                "An unexpected error occurred while scanning."
+            );
+        } finally {
+            setIsScanning(false);
+        }
     };
 
+
+    // Remove channel
     function handleRemoveRequest(channel) {
         setChannelToRemove(channel);
     }
@@ -123,7 +247,7 @@ function Channels() {
         setIsRemoving(true);
 
         try {
-            await deleteChannel(channelToRemove.id);
+            const deleted = await deleteChannel(channelToRemove.id);
 
             setChannels((currentChannels) =>
                 currentChannels.filter(
@@ -131,21 +255,38 @@ function Channels() {
                 )
             );
 
+            notify(`Removed channel: ${channelToRemove.name} successfully.`, "success", 3000);
+
             setChannelToRemove(null);
         } catch (error) {
             console.error("Failed to remove channel:", error);
 
-            // Replace this with your existing notification provider if available.
             const detail = error.response?.data?.detail;
-            alert(
-                typeof detail === "string"
-                    ? detail
-                    : "Failed to remove the channel. Please try again."
+
+            notify(
+                "Failed to remove the channel. Please try again.",
+                "error",
+                5000
             );
         } finally {
             setIsRemoving(false);
         }
     }
+
+    const totalVideos = channels.reduce(
+        (total, channel) => total + (channel.videoCount ?? 0),
+        0
+    );
+
+    const totalSubscribers = channels.reduce(
+        (total, channel) => total + (channel.subscriberCount ?? 0),
+        0
+    );
+
+    const totalViews = channels.reduce(
+        (total, channel) => total + (channel.viewCount ?? 0),
+        0
+    );
 
     return (
         <main className="management-page channels-page">
@@ -158,14 +299,26 @@ function Channels() {
                     </p>
                 </div>
 
-                <button
-                    type="button"
-                    className="channels-add-button"
-                    onClick={() => setIsAddModalOpen(true)}
-                >
-                    Add channel
-                </button>
+                <div className="channels-page__actions">
+                    <button
+                        type="button"
+                        className="channels-add-button"
+                        onClick={openScanAll}
+                        disabled={isLoading || channels.length === 0}
+                    >
+                        Scan all
+                    </button>
+
+                    <button
+                        type="button"
+                        className="channels-add-button"
+                        onClick={() => setIsAddModalOpen(true)}
+                    >
+                        Add channel
+                    </button>
+                </div>
             </header>
+
 
             <section
                 className="channels-overview"
@@ -175,15 +328,18 @@ function Channels() {
                     label="Total subscribers"
                     value={formatCount(totalSubscribers)}
                 />
+
                 <StatCard
                     label="Total videos"
                     value={formatCount(totalVideos)}
                 />
+
                 <StatCard
                     label="Total views"
                     value={formatCompactCount(totalViews)}
                 />
             </section>
+
 
             <section className="channels-list-section">
                 <div className="channels-list-section__header">
@@ -197,33 +353,52 @@ function Channels() {
                     </div>
                 </div>
 
-                {channels.length > 0 ? (
-                    <div className="channels-grid">
-                        {isLoading ? (
-                            <p>Loading channels...</p>
-                        ) : loadError ? (
-                            <p role="alert">{loadError}</p>
-                        ) : channels.length === 0 ? (
-                            <p>No channels have been added yet.</p>
-                        ) : (
-                            channels.map((channel) => (
-                                <ChannelCard
-                                    key={channel.id}
-                                    channel={channel}
-                                    onOpen={() => handleOpenChannel(channel)}
-                                    onManageModerators={() => handleManageModerators(channel)}
-                                    onRescan={() => handleRescanChannel(channel)}
-                                    onRemove={() => handleRemoveRequest(channel)}
-                                />
-                            ))
-                        )}
+                {isLoading ? (
+                    <p>Loading channels...</p>
+                ) : loadError ? (
+                    <p role="alert">{loadError}</p>
+                ) : channels.length === 0 ? (
+                    <div className="channels-empty card">
+                        <h3>No channels found</h3>
+                        <p>
+                            Either connection with the backend is severed
+                            or no channels have been added yet.
+                        </p>
                     </div>
                 ) : (
-                    <div className="channels-empty card">
-                        <h3>No channels Found</h3>
-                        <p>
-                            Either connection with the backend is severed or no channels have been added yet.
-                        </p>
+                    <div className="channels-grid">
+                        {channels.map((channel) => (
+                            <ChannelCard
+                                key={channel.id}
+                                channel={channel}
+                                onOpen={() => openVideos(channel)}
+                                onManageModerators={() => openModerators(channel)}
+                                onRescan={() => openChannelScan(channel)}
+                                onRemove={() => handleRemoveRequest(channel)}
+                            />
+                        ))}
+                    </div>
+                )}
+
+                {activeScan && (
+                    <div className="scan-status">
+                        <span>
+                            Scan status: {activeScan.status.replaceAll("_", " ")}
+                        </span>
+
+                        {activeScan.status === "running" && (
+                            <span>Refreshing channel information...</span>
+                        )}
+
+                        {activeScan.status === "partially_completed" && (
+                            <span>Some scan operations failed. Check the scan results.</span>
+                        )}
+                    </div>
+                )}
+
+                {scanError && (
+                    <div className="scan-error" role="alert">
+                        {scanError}
                     </div>
                 )}
             </section>
@@ -238,6 +413,21 @@ function Channels() {
                 isRemoving={isRemoving}
                 onClose={handleRemoveCancel}
                 onConfirm={handleRemoveConfirm}
+            />
+            <ScanSelectionModal
+                open={scanDialogOpen}
+                title={
+                    scanTarget?.type === "all"
+                        ? "Scan all channels"
+                        : "Rescan channel"
+                }
+                description="Select the information you want to refresh."
+                options={channelScanOptions}
+                initialSelected={initialScanSelection}
+                isSubmitting={isScanning}
+                confirmLabel="Start scan"
+                onConfirm={handleScanConfirm}
+                onClose={handleScanClose}
             />
         </main>
     );

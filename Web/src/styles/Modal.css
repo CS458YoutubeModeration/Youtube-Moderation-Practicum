@@ -161,3 +161,121 @@
         animation-duration: 0ms !important;
     }
 }
+
+/* =========================================
+   Scan selection modal
+   ========================================= */
+
+.scan-selection-dialog .scan-selection-description {
+    color: var(--text-secondary);
+    font-size: var(--font-body);
+    line-height: var(--line-height-body);
+    margin-bottom: var(--space-4);
+}
+
+/* Selection controls */
+
+.scan-selection-dialog .scan-selection-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+}
+
+    .scan-selection-dialog .scan-selection-controls .MuiTypography-root {
+        font-size: var(--font-small);
+    }
+
+.scan-selection-dialog .scan-selection-toggle {
+    min-width: 0;
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--font-small);
+    text-transform: none;
+}
+
+/* Option list */
+
+.scan-selection-dialog .scan-selection-options {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.scan-selection-dialog .scan-selection-option {
+    padding: 0;
+    transition: border-color var(--transition-speed) ease, background-color var(--transition-speed) ease;
+    /* Prevent highlighting option text when clicking or dragging. */
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+    .scan-selection-dialog .scan-selection-option:hover {
+        border-color: var(--text-muted);
+    }
+
+.scan-selection-dialog .scan-selection-option--selected {
+    border-color: var(--accent);
+}
+
+.scan-selection-dialog .scan-selection-option--disabled {
+    opacity: 0.55;
+}
+
+/* Option contents */
+
+.scan-selection-dialog .scan-selection-option-control {
+    width: 100%;
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    align-items: center;
+}
+
+    .scan-selection-dialog .scan-selection-option-control .MuiFormControlLabel-label {
+        flex: 1;
+    }
+
+.scan-selection-dialog .scan-selection-checkbox {
+    padding: var(--space-1);
+    margin-right: var(--space-2);
+    color: var(--text-muted);
+}
+
+    .scan-selection-dialog .scan-selection-checkbox.Mui-checked {
+        color: var(--accent);
+    }
+
+.scan-selection-dialog .scan-selection-option-label {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.scan-selection-dialog .scan-selection-option-title {
+    color: var(--text-primary);
+    font-size: var(--font-body);
+    font-weight: var(--weight-medium);
+    line-height: var(--line-height-heading);
+}
+
+.scan-selection-dialog .scan-selection-option-description {
+    color: var(--text-secondary);
+    font-size: var(--font-small);
+    line-height: var(--line-height-body);
+}
+
+/* Preserve visible keyboard focus */
+
+.scan-selection-dialog .scan-selection-checkbox.Mui-focusVisible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+}
+
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+    .scan-selection-dialog .scan-selection-option {
+        transition: none;
+    }
+}
