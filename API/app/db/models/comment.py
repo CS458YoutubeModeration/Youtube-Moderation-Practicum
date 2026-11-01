@@ -1,3 +1,5 @@
+# app/db/models/comment.py
+
 from datetime import datetime
 
 from sqlalchemy import (
@@ -5,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    BigInteger,
     String,
     Text,
 )
@@ -20,17 +23,19 @@ class Comment(Base):
     id: Mapped[str] = mapped_column(String, primary_key=True)
 
     video_id: Mapped[str] = mapped_column(
-        ForeignKey("videos.id"),
+        ForeignKey("videos.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
+
     channel_id: Mapped[str | None] = mapped_column(
         String,
         nullable=True,
         index=True,
     )
+
     parent_id: Mapped[str | None] = mapped_column(
-        ForeignKey("comments.id"),
+        ForeignKey("comments.id", ondelete="CASCADE"),
         nullable=True,
         index=True,
     )
@@ -47,7 +52,7 @@ class Comment(Base):
     text_display: Mapped[str | None] = mapped_column(Text, nullable=True)
     text_original: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    like_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    like_count: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
 
     can_rate: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     viewer_rating: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -57,16 +62,31 @@ class Comment(Base):
     updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     # Local moderation tracking
-    is_reviewed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_reviewed: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        nullable=False,
+    )
+
     reviewer_id: Mapped[int | None] = mapped_column(
         ForeignKey("moderators.moderator_id"),
         nullable=True,
     )
 
-    video_id: Mapped[int] = mapped_column(
-        ForeignKey("videos.id", ondelete="CASCADE"),
-        nullable=False,
+    parent = relationship(
+        "Comment",
+        remote_side="Comment.id",
+        back_populates="replies",
     )
-    parent = relationship("Comment", remote_side="Comment.id", back_populates="replies")
-    replies = relationship("Comment", back_populates="parent")
-    reviewer = relationship("Moderator", back_populates="reviewed_comments")
+
+    replies = relationship(
+        "Comment",
+        back_populates="parent",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    reviewer = relationship(
+        "Moderator",
+        back_populates="reviewed_comments",
+    )

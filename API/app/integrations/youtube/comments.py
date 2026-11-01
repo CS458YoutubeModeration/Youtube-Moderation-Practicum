@@ -1,3 +1,4 @@
+# app/integrations/youtube/comments.py
 from app.integrations.youtube.client import get_youtube_client
 
 
@@ -20,6 +21,29 @@ def get_youtube_comments(
     return (
         get_youtube_client()
         .commentThreads()
+        .list(**params)
+        .execute()
+    )
+
+
+def get_youtube_replies(
+    parent_id: str,
+    page_token: str | None = None,
+    max_results: int = 100,
+) -> dict:
+    params = {
+        "part": "snippet",
+        "parentId": parent_id,
+        "maxResults": max_results,
+        "textFormat": "plainText",
+    }
+
+    if page_token:
+        params["pageToken"] = page_token
+
+    return (
+        get_youtube_client()
+        .comments()
         .list(**params)
         .execute()
     )

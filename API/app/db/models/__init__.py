@@ -5,6 +5,7 @@ from .comment import Comment
 from .post import Post
 from .account import Account
 from .mod_log import ModLog
+from .scan_job import ScanJob
 
 __all__ = [
     "Channel",
@@ -14,4 +15,5 @@ __all__ = [
     "Post",
     "Account",
     "ModLog",
+    "ScanJob",
 ]
