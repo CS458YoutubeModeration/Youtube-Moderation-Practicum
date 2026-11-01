@@ -1,157 +1,129 @@
-import { useMemo, useState } from "react";
+// pages/VideoManagement.jsx
+import { useEffect, useState, useRef } from "react";
 import VideoCard from "../components/VideoCard";
+import { getVideos } from "../api/videos";
 import "../styles/ManagementPage.css";
 
 const DEFAULT_FILTERS = {
     title: "",
     sort: "newest",
     visibility: "all",
+    excluded: "all",
 };
 
-const MOCK_VIDEOS = [
-    {
-        id: 1,
-        youtubeVideoId: "abcdefghijk",
-        title: "Example Video: Network Security",
-        uploadedAt: "2026-10-12T14:30:00Z",
-        thumbnailUrl: "https://placehold.co/320x180?text=Video+1",
-        viewCount: 12500,
-        likeCount: 430,
-        commentCount: 86,
-        isHidden: false,
-    },
-    {
-        id: 2,
-        youtubeVideoId: "lmnopqrstuv",
-        title: "Introduction to Cybersecurity",
-        uploadedAt: "2026-09-20T10:00:00Z",
-        thumbnailUrl: "https://placehold.co/320x180?text=Video+2",
-        viewCount: 48200,
-        likeCount: 2100,
-        commentCount: 315,
-        isHidden: false,
-    },
-    {
-        id: 3,
-        youtubeVideoId: "wxyzabcdefg",
-        title: "Old Channel Update",
-        uploadedAt: "2025-12-05T18:00:00Z",
-        thumbnailUrl: "https://placehold.co/320x180?text=Video+3",
-        viewCount: 8300,
-        likeCount: 190,
-        commentCount: 42,
-        isHidden: true,
-    },
-];
+const DEFAULT_PAGE_SIZE = 24;
 
-function Videos() {
+function Videos({ channelId }) {
     const [filters, setFilters] = useState(DEFAULT_FILTERS);
-    const [videos, setVideos] = useState(MOCK_VIDEOS);
+    const [videos, setVideos] = useState([]);
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
-    const filteredVideos = useMemo(() => {
-        const titleQuery = filters.title.trim().toLowerCase();
+    const [total, setTotal] = useState(0);
+    const [totalPages, setTotalPages] = useState(0);
 
-        return videos
-            .filter((video) =>
-                (video.title || "").toLowerCase().includes(titleQuery)
-            )
-            .filter((video) => {
-                if (filters.visibility === "visible") {
-                    return !video.isHidden;
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState(null);
+
+    const resultsHeadingRef = useRef(null);
+
+    useEffect(() => {
+        const controller = new AbortController();
+
+        async function fetchVideos() {
+            setLoading(true);
+            setError(null);
+
+            try {
+                const result = await getVideos({
+                    ch: channelId || undefined,
+                    q: filters.title.trim() || undefined,
+                    sort: filters.sort,
+                    visibility: filters.visibility,
+                    excluded:
+                        filters.excluded === "all"
+                            ? undefined
+                            : filters.excluded === "excluded",
+                    page,
+                    page_size: pageSize,
+                    signal: controller.signal,
+                });
+
+                setVideos(result.items);
+                setTotal(result.total);
+                setTotalPages(result.total_pages);
+            } catch (err) {
+                if (err.name === "CanceledError") return;
+
+                setError(
+                    err.response?.data?.detail ||
+                    "Failed to retrieve videos."
+                );
+            } finally {
+                if (!controller.signal.aborted) {
+                    setLoading(false);
                 }
+            }
+        }
 
-                if (filters.visibility === "hidden") {
-                    return video.isHidden;
-                }
+        const timeout = setTimeout(fetchVideos, 300);
 
-                return true;
-            })
-            .sort((a, b) => {
-                switch (filters.sort) {
-                    case "views":
-                        return (b.viewCount ?? 0) - (a.viewCount ?? 0);
+        return () => {
+            clearTimeout(timeout);
+            controller.abort();
+        };
+    }, [channelId, filters, page, pageSize]);
 
-                    case "likes":
-                        return (b.likeCount ?? 0) - (a.likeCount ?? 0);
-
-                    case "oldest":
-                        return (
-                            new Date(a.uploadedAt || 0) -
-                            new Date(b.uploadedAt || 0)
-                        );
-
-                    case "newest":
-                    default:
-                        return (
-                            new Date(b.uploadedAt || 0) -
-                            new Date(a.uploadedAt || 0)
-                        );
-                }
-            });
-    }, [videos, filters]);
+    const scrollToResults = () => {
+        resultsHeadingRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+        });
+    };
 
     function updateFilter(name, value) {
-        setFilters((current) => ({
+        setFilters(current => ({
             ...current,
             [name]: value,
         }));
-    }
 
-    function toggleHidden(video) {
-        setVideos((current) =>
-            current.map((item) =>
-                item.id === video.id
-                    ? { ...item, isHidden: !item.isHidden }
-                    : item
-            )
-        );
-    }
-
-    function renameVideo(video) {
-        const newTitle = window.prompt(
-            "Enter the new video title:",
-            video.title
-        );
-
-        if (newTitle === null || !newTitle.trim()) return;
-
-        setVideos((current) =>
-            current.map((item) =>
-                item.id === video.id
-                    ? { ...item, title: newTitle.trim() }
-                    : item
-            )
-        );
-    }
-
-    function removeVideo(video) {
-        const confirmed = window.confirm(
-            `Remove "${video.title}" and its comments from this application? This does not delete the video from YouTube.`
-        );
-
-        if (!confirmed) return;
-
-        setVideos((current) =>
-            current.filter((item) => item.id !== video.id)
-        );
-    }
-
-    function rescanComments(video) {
-        // Replace with a FastAPI request when the endpoint is available.
-        console.log("Re-scan comments for video:", video.id);
-    }
-
-    function viewComments(video) {
-        // Replace with your application's actual comments route.
-        const params = new URLSearchParams({
-            videoId: String(video.id),
-        });
-
-        window.location.href = `/comments?${params.toString()}`;
+        setPage(1);
     }
 
     function clearFilters() {
         setFilters({ ...DEFAULT_FILTERS });
+        setPage(1);
+    }
+
+    function changePageSize(event) {
+        setPageSize(Number(event.target.value));
+        setPage(1);
+    }
+
+    function viewComments(video) {
+        const params = new URLSearchParams({
+            videoId: video.youtubeVideoId,
+        });
+
+        window.location.href = `/comments?${params}`;
+    }
+
+    function renameVideo(video) {
+        // Implement as an application-level title override.
+        console.log("Rename video:", video);
+    }
+
+    function toggleExcluded(video) {
+        // Connect to the PATCH endpoint when implemented.
+        console.log("Toggle exclusion:", video);
+    }
+
+    function rescanComments(video) {
+        console.log("Rescan comments:", video);
+    }
+
+    function removeVideo(video) {
+        console.log("Remove video from application:", video);
     }
 
     return (
@@ -159,11 +131,14 @@ function Videos() {
             <header className="management-page__header">
                 <div>
                     <h1>Videos</h1>
-                    <p>Search and manage videos from the selected channel.</p>
+                    <p>
+                        Search and manage videos
+                        {channelId ? " from the selected channel." : "."}
+                    </p>
                 </div>
 
                 <span className="management-page__count">
-                    {filteredVideos.length} videos
+                    {total.toLocaleString()} videos
                 </span>
             </header>
 
@@ -172,17 +147,13 @@ function Videos() {
                 aria-label="Video filters"
             >
                 <div className="management-filters__primary management-filters__primary--single">
-                    <label
-                        className="management-field"
-                        htmlFor="video-title-search"
-                    >
+                    <label className="management-field">
                         <span>Search by title</span>
                         <input
-                            id="video-title-search"
                             type="search"
                             placeholder="Enter a video title..."
                             value={filters.title}
-                            onChange={(event) =>
+                            onChange={event =>
                                 updateFilter("title", event.target.value)
                             }
                         />
@@ -190,15 +161,11 @@ function Videos() {
                 </div>
 
                 <div className="management-filters__controls">
-                    <label
-                        className="management-field"
-                        htmlFor="video-sort"
-                    >
+                    <label className="management-field">
                         <span>Sort by</span>
                         <select
-                            id="video-sort"
                             value={filters.sort}
-                            onChange={(event) =>
+                            onChange={event =>
                                 updateFilter("sort", event.target.value)
                             }
                         >
@@ -209,21 +176,33 @@ function Videos() {
                         </select>
                     </label>
 
-                    <label
-                        className="management-field"
-                        htmlFor="video-visibility"
-                    >
+                    <label className="management-field">
                         <span>Visibility</span>
                         <select
-                            id="video-visibility"
                             value={filters.visibility}
-                            onChange={(event) =>
+                            onChange={event =>
                                 updateFilter("visibility", event.target.value)
                             }
                         >
                             <option value="all">All videos</option>
-                            <option value="visible">Visible only</option>
-                            <option value="hidden">Hidden only</option>
+                            <option value="public">Public</option>
+                            <option value="unlisted">Unlisted</option>
+                            <option value="private">Private</option>
+                            <option value="unknown">Unknown</option>
+                        </select>
+                    </label>
+
+                    <label className="management-field">
+                        <span>Application status</span>
+                        <select
+                            value={filters.excluded}
+                            onChange={event =>
+                                updateFilter("excluded", event.target.value)
+                            }
+                        >
+                            <option value="all">All videos</option>
+                            <option value="included">Included</option>
+                            <option value="excluded">Excluded</option>
                         </select>
                     </label>
 
@@ -243,29 +222,113 @@ function Videos() {
             >
                 <header className="management-results__header">
                     <div>
-                        <h2>Results</h2>
+                        <h2 ref={resultsHeadingRef} className="results-heading">
+                            Results
+                        </h2>
                         <p>
-                            {filteredVideos.length}{" "}
-                            {filteredVideos.length === 1 ? "video" : "videos"}{" "}
-                            found
+                            {total.toLocaleString()} videos found
                         </p>
                     </div>
+
+                    <label className="management-field">
+                        <span>Per page</span>
+                        <select
+                            value={pageSize}
+                            onChange={changePageSize}
+                        >
+                            <option value={12}>12</option>
+                            <option value={24}>24</option>
+                            <option value={48}>48</option>
+                            <option value={100}>100</option>
+                        </select>
+                    </label>
                 </header>
 
-                {filteredVideos.length > 0 ? (
-                    <div className="management-results__list">
-                        {filteredVideos.map((video) => (
-                            <VideoCard
-                                key={video.id}
-                                video={video}
-                                onToggleHidden={toggleHidden}
-                                onRename={renameVideo}
-                                onViewComments={viewComments}
-                                onRescanComments={rescanComments}
-                                onRemoveFromApp={removeVideo}
-                            />
-                        ))}
+                {loading ? (
+                    <div className="management-empty">
+                        <p>Loading videos...</p>
                     </div>
+                ) : error ? (
+                    <div className="management-empty">
+                        <h3>Unable to load videos</h3>
+                        <p>{error}</p>
+                        <button
+                            type="button"
+                            className="management-button"
+                            onClick={() => setPage(current => current)}
+                        >
+                            Retry
+                        </button>
+                    </div>
+                ) : videos.length > 0 ? (
+                    <>
+                        <div className="management-results__list">
+                            {videos.map(video => (
+                                <VideoCard
+                                    key={video.youtubeVideoId}
+                                    video={video}
+                                    onToggleExcluded={toggleExcluded}
+                                    onRename={renameVideo}
+                                    onViewComments={viewComments}
+                                    onRescanComments={rescanComments}
+                                    onRemoveFromApp={removeVideo}
+                                />
+                            ))}
+                        </div>
+
+                        <nav
+                            className="video-pagination"
+                            aria-label="Video pages"
+                        >
+                            <button
+                                type="button"
+                                disabled={page <= 1}
+                                onClick={() => {
+                                    setPage(1);
+                                    scrollToResults();
+                                }}
+                            >
+                                First
+                            </button>
+
+                            <button
+                                type="button"
+                                disabled={page <= 1}
+                                onClick={() => {
+                                    setPage(p => p - 1);
+                                    scrollToResults();
+                                }}
+                            >
+                                Previous
+                            </button>
+
+                            <span>
+                                Page {page} of {totalPages}
+                            </span>
+
+                            <button
+                                type="button"
+                                disabled={page >= totalPages}
+                                onClick={() => {
+                                    setPage(p => p + 1);
+                                    scrollToResults();
+                                }}
+                            >
+                                Next
+                            </button>
+
+                            <button
+                                type="button"
+                                disabled={page >= totalPages}
+                                onClick={() => {
+                                    setPage(totalPages);
+                                    scrollToResults();
+                                }}
+                            >
+                                Last
+                            </button>
+                        </nav>
+                    </>
                 ) : (
                     <div className="management-empty">
                         <h3>No videos found</h3>

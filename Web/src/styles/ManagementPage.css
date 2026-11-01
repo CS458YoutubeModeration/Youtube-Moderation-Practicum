@@ -320,3 +320,35 @@
         align-items: flex-start;
     }
 }
+
+.results-heading {
+    scroll-margin-top: 80px;
+}
+
+.video-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 1.5rem 0;
+}
+
+    .video-pagination button {
+        padding: 0.5rem 0.85rem;
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        background: var(--surface-color);
+        color: var(--text-color);
+        cursor: pointer;
+    }
+
+        .video-pagination button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+    .video-pagination span {
+        font-size: 0.9rem;
+        color: var(--text-secondary);
+    }

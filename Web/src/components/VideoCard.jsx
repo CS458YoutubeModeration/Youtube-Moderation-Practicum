@@ -28,7 +28,7 @@ function formatUploadDate(value) {
 
 function VideoCard({
     video,
-    onToggleHidden,
+    onToggleExcluded,
     onRename,
     onDeleteYoutube,
     onViewComments,
@@ -38,8 +38,10 @@ function VideoCard({
     const menuItems = useMemo(() => {
         const items = [
             {
-                label: video?.isHidden ? "Unhide video" : "Hide video",
-                onClick: () => onToggleHidden?.(video),
+                label: video?.isExcluded
+                    ? "Include in application management"
+                    : "Exclude from application management",
+                onClick: () => onToggleExcluded?.(video),
             },
             {
                 label: "Rename video",
@@ -67,7 +69,7 @@ function VideoCard({
         return items;
     }, [
         video,
-        onToggleHidden,
+        onToggleExcluded,
         onRename,
         onRescanComments,
         onRemoveFromApp,
@@ -93,28 +95,26 @@ function VideoCard({
                         href={youtubeUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        aria-label={`Open ${video.title || "video"
-                            } on YouTube in a new tab`}
+                        aria-label={`Open ${video.title || "video"} on YouTube`}
                     >
                         <img
-                            src={video.thumbnailUrl}
-                            alt={`Thumbnail for ${video.title || "video"
-                                }`}
+                            src={video.thumbnailUrl || undefined}
+                            alt={`Thumbnail for ${video.title || "video"}`}
                             loading="lazy"
+                            decoding="async"
                         />
                     </a>
-                ) : (
-                    <img
-                        src={video.thumbnailUrl}
-                        alt={`Thumbnail for ${video.title || "video"
-                            }`}
-                        loading="lazy"
-                    />
+                ) : null}
+
+                {video.privacyStatus && (
+                    <span className="video-card__visibility-badge">
+                        {video.privacyStatus}
+                    </span>
                 )}
 
-                {video.isHidden && (
+                {video.isExcluded && (
                     <span className="video-card__hidden-badge">
-                        Hidden
+                        Excluded
                     </span>
                 )}
             </div>
