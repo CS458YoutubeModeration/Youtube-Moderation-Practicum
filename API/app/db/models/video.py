@@ -1,7 +1,7 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, BigInteger, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.database import Base
@@ -16,6 +16,7 @@ class Video(Base):
     url: Mapped[str] = mapped_column(String(255), nullable=False)
     title: Mapped[str | None] = mapped_column(String, nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    thumbnail_url: Mapped[str | None] = mapped_column(String, nullable=True)
 
     channel_id: Mapped[str] = mapped_column(
         ForeignKey("channels.channel_id", ondelete="CASCADE"),
@@ -36,9 +37,19 @@ class Video(Base):
         nullable=False,
     )
 
-    completed_scrape: Mapped[bool] = mapped_column(
-        default=False,
+    completed_scrape: Mapped[bool] = mapped_column(default=False, nullable=False)
+
+    privacy_status: Mapped[str | None] = mapped_column(
+        String(20),
+        nullable=True,
+        default=None,
+    )
+
+    is_excluded: Mapped[bool] = mapped_column(
+        Boolean,
         nullable=False,
+        default=False,
+        server_default="false",
     )
 
     channel = relationship(

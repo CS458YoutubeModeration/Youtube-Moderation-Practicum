@@ -114,6 +114,8 @@ def refresh_video_information(db: Session, channel_id: str) -> dict:
         video.url = f"https://www.youtube.com/watch?v={video_id}"
         video.title = snippet.get("title")
         video.description = snippet.get("description")
+        video.thumbnail_url = get_thumbnail_url(snippet.get("thumbnails", {}))
+
         video.channel_id = channel_id
         video.channel_title = snippet.get("channelTitle")
 
@@ -134,3 +136,13 @@ def refresh_video_information(db: Session, channel_id: str) -> dict:
     db.flush()
 
     return result
+
+
+def get_thumbnail_url(thumbnails: dict) -> str | None:
+    for quality in ("maxres", "standard", "high", "medium", "default"):
+        thumbnail = thumbnails.get(quality)
+
+        if thumbnail and thumbnail.get("url"):
+            return thumbnail["url"]
+
+    return None
