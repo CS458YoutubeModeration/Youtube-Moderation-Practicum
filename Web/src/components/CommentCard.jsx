@@ -1,17 +1,4 @@
-// Basic card for comments
-// should display the comment's:
-// > text
-// > author
-// > profile picture
-// > timestamp
-// > (edited)
-// > likes
-// > if it's marked for review
-// > if it's hidden
-// > time last collected
-
-// Web/src/components/CommentCard.jsx
-
+// src/components/CommentCard.jsx
 import { useMemo } from "react";
 import ContextMenu from "./ContextMenu";
 import "../styles/CommentCard.css";
@@ -22,8 +9,11 @@ function getInitial(name) {
 
 function CommentCard({
     comment,
-    onMarkForReview,
-    onToggleHidden,
+    isReply = false,
+    onToggleReviewed,
+    onRefresh,
+    onFilterByVideo,
+    onFilterByAuthor,
     onOpenOnYouTube,
 }) {
     const {
@@ -34,9 +24,8 @@ function CommentCard({
         isEdited,
         text,
         likeCount,
-        markedForReview,
+        isReviewed,
         isHidden,
-        lastCollectedAt,
     } = comment;
 
     const author = authorHandle || authorName || "Unknown user";
@@ -44,24 +33,33 @@ function CommentCard({
     const menuItems = useMemo(() => {
         const items = [];
 
-        if (onMarkForReview) {
+        if (onRefresh) {
             items.push({
-                label: markedForReview
-                    ? "Remove review flag"
-                    : "Mark for review",
-                onClick: () => onMarkForReview(comment),
+                id: "refresh",
+                label: "Refresh comment",
+                onClick: () => onRefresh(comment),
             });
         }
 
-        if (onToggleHidden) {
+        if (onFilterByVideo) {
             items.push({
-                label: isHidden ? "Unhide comment" : "Hide comment",
-                onClick: () => onToggleHidden(comment),
+                id: "filter-video",
+                label: "Filter by this video",
+                onClick: () => onFilterByVideo(comment),
+            });
+        }
+
+        if (onFilterByAuthor) {
+            items.push({
+                id: "filter-author",
+                label: "Filter by this author",
+                onClick: () => onFilterByAuthor(comment),
             });
         }
 
         if (onOpenOnYouTube) {
             items.push({
+                id: "open-youtube",
                 label: "Open on YouTube",
                 onClick: () => onOpenOnYouTube(comment),
             });
@@ -70,18 +68,35 @@ function CommentCard({
         return items;
     }, [
         comment,
-        markedForReview,
-        isHidden,
-        onMarkForReview,
-        onToggleHidden,
+        onRefresh,
+        onFilterByVideo,
+        onFilterByAuthor,
         onOpenOnYouTube,
     ]);
 
     return (
         <article
-            className={`comment-card${isHidden ? " comment-card--hidden" : ""
-                }`}
+            className={[
+                "comment-card",
+                isReply ? "comment-card--reply" : "",
+                isHidden ? "comment-card--hidden" : "",
+            ]
+                .filter(Boolean)
+                .join(" ")}
         >
+            <div className="comment-card__review-control">
+                <input
+                    type="checkbox"
+                    checked={!!isReviewed}
+                    onChange={(event) =>
+                        onToggleReviewed?.(comment, event.target.checked)
+                    }
+                    disabled={!onToggleReviewed}
+                    aria-label={`Mark comment by ${author} as reviewed`}
+                    title="Mark as reviewed"
+                />
+            </div>
+
             <div className="comment-card__avatar">
                 {avatarUrl ? (
                     <img src={avatarUrl} alt="" />
@@ -100,7 +115,7 @@ function CommentCard({
 
                     {timestamp && (
                         <span className="comment-card__timestamp">
-                            {timestamp}
+                            {new Date(timestamp).toLocaleString()}
                         </span>
                     )}
 
@@ -120,24 +135,18 @@ function CommentCard({
                         <span aria-hidden="true">♥</span>{" "}
                         {likeCount ?? 0} likes
                     </span>
-
-                    {lastCollectedAt && (
-                        <span>
-                            Last collected: {lastCollectedAt}
-                        </span>
-                    )}
                 </div>
 
                 <div className="comment-card__statuses">
-                    {markedForReview && (
-                        <span className="comment-card__status comment-card__status--review">
-                            Marked for review
+                    {isReviewed && (
+                        <span className="comment-card__status comment-card__status--reviewed">
+                            Reviewed
                         </span>
                     )}
 
                     {isHidden && (
                         <span className="comment-card__status comment-card__status--hidden">
-                            Hidden
+                            Hidden locally
                         </span>
                     )}
                 </div>
@@ -146,7 +155,7 @@ function CommentCard({
             {menuItems.length > 0 && (
                 <div className="comment-card__menu-container">
                     <ContextMenu
-                        label={`Moderation actions for ${author}'s comment`}
+                        label={`Actions for ${author}'s comment`}
                         items={menuItems}
                     />
                 </div>

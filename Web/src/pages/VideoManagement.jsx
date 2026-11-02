@@ -101,11 +101,16 @@ function Videos({ channelId }) {
     }
 
     function viewComments(video) {
+        if (!video?.youtubeVideoId) {
+            console.error("Cannot view comments: video ID is missing.", video);
+            return;
+        }
+
         const params = new URLSearchParams({
-            videoId: video.youtubeVideoId,
+            video_id: video.youtubeVideoId,
         });
 
-        window.location.href = `/comments?${params}`;
+        window.location.href = `/comments?${params.toString()}`;
     }
 
     function renameVideo(video) {

@@ -1,102 +1,20 @@
-// main querying page for comments
-// should have a maximally functional search bar with all the needed filters and options
+// src/pages/Comments.jsx
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useNotification } from "../hooks/useNotification";
 
-
-import { useMemo, useState } from "react";
 import CommentCard from "../components/CommentCard";
-import '../styles/ManagementPage.css';
-
-// Temporary data until the FastAPI endpoint is available.
-// publishedAt and lastCollectedAt are ISO timestamps for filtering.
-// timestamp is the human-readable label displayed by CommentCard.
-const MOCK_COMMENTS = [
-    {
-        id: "c001",
-        authorName: "Alex Morgan",
-        authorHandle: "@alexmorgan",
-        avatarUrl: null,
-        timestamp: "12 minutes ago",
-        publishedAt: "2026-10-09T18:20:00Z",
-        isEdited: false,
-        text: "This is a really useful explanation. The example at the end made the concept much easier to understand.",
-        likeCount: 142,
-        markedForReview: false,
-        isHidden: false,
-        lastCollectedAt: "2026-10-09T18:30:00Z",
-    },
-    {
-        id: "c002",
-        authorName: "Tech Reviewer",
-        authorHandle: "@techreviewer",
-        avatarUrl: null,
-        timestamp: "45 minutes ago",
-        publishedAt: "2026-10-09T17:47:00Z",
-        isEdited: true,
-        text: "I disagree with this part of the video. The documentation actually states something different.",
-        likeCount: 38,
-        markedForReview: true,
-        isHidden: false,
-        lastCollectedAt: "2026-10-09T18:25:00Z",
-    },
-    {
-        id: "c003",
-        authorName: "Alex Morgan",
-        authorHandle: "@alexmorgan",
-        avatarUrl: null,
-        timestamp: "3 hours ago",
-        publishedAt: "2026-10-09T15:30:00Z",
-        isEdited: false,
-        text: "Does anyone have a link to the source code mentioned here?",
-        likeCount: 7,
-        markedForReview: false,
-        isHidden: false,
-        lastCollectedAt: "2026-10-09T18:00:00Z",
-    },
-    {
-        id: "c004",
-        authorName: "Example Account",
-        authorHandle: "@exampleaccount",
-        avatarUrl: null,
-        timestamp: "Yesterday",
-        publishedAt: "2026-10-08T14:00:00Z",
-        isEdited: false,
-        text: "Repeated promotional comment. Please check the account's other comments.",
-        likeCount: 2,
-        markedForReview: true,
-        isHidden: true,
-        lastCollectedAt: "2026-10-09T16:10:00Z",
-    },
-    {
-        id: "c005",
-        authorName: "Jordan Lee",
-        authorHandle: "@jordanlee",
-        avatarUrl: null,
-        timestamp: "3 days ago",
-        publishedAt: "2026-10-06T12:00:00Z",
-        isEdited: false,
-        text: "I came back to this video after trying the method. It works exactly as described.",
-        likeCount: 96,
-        markedForReview: false,
-        isHidden: false,
-        lastCollectedAt: "2026-10-09T18:15:00Z",
-    },
-    {
-        id: "c006",
-        authorName: "Sam",
-        authorHandle: "@sam_codes",
-        avatarUrl: null,
-        timestamp: "2 weeks ago",
-        publishedAt: "2026-09-25T10:00:00Z",
-        isEdited: true,
-        text: "Could you explain why this approach is better than using a separate service?",
-        likeCount: 19,
-        markedForReview: false,
-        isHidden: false,
-        lastCollectedAt: "2026-10-08T09:00:00Z",
-    },
-];
+import "../styles/ManagementPage.css";
+import {
+    getComments,
+    getComment,
+    markCommentReviewed,
+} from "../api/comments";
 
 const DEFAULT_FILTERS = {
+    channel_id: "",
+    video_id: "",
+    author_channel_id: "",
     text: "",
     handle: "",
     exactHandle: false,
@@ -110,183 +28,211 @@ const DEFAULT_FILTERS = {
     collectedWithin: "any",
 };
 
-function formatRelativeTime(value) {
-    if (!value) return "Unknown";
-
-    const elapsed = Math.max(0, Date.now() - new Date(value).getTime());
-    const minutes = Math.floor(elapsed / 60000);
-
-    if (minutes < 1) return "Just now";
-    if (minutes < 60) return `${minutes} min ago`;
-
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours} hr ago`;
-
-    const days = Math.floor(hours / 24);
-    if (days < 30) return `${days} days ago`;
-
-    return new Date(value).toLocaleDateString();
-}
-
 function Comments() {
-    const [comments, setComments] = useState(MOCK_COMMENTS);
-    const [filters, setFilters] = useState(DEFAULT_FILTERS);
-    const [advancedOpen, setAdvancedOpen] = useState(true);
-    const [showHidden, setShowHidden] = useState(true);
+    const { notify } = useNotification();
+    const [searchParams, setSearchParams] = useSearchParams();
 
-    function updateFilter(name, value) {
+    const [filters, setFilters] = useState(() => ({
+        ...DEFAULT_FILTERS,
+        channel_id: searchParams.get("channel_id") ?? "",
+        author_channel_id: searchParams.get("author_channel_id") ?? "",
+        video_id: searchParams.get("video_id") ?? "",
+        text: searchParams.get("text") ?? "",
+        handle: searchParams.get("handle") ?? "",
+        sort: searchParams.get("sort") ?? "newest",
+        status: searchParams.get("status") ?? "all",
+    }));
+
+    const [advancedOpen, setAdvancedOpen] = useState(false);
+    const [pageSize, setPageSize] = useState(24);
+    const [page, setPage] = useState(1);
+    const [result, setResult] = useState({
+        items: [],
+        total: 0,
+        page: 1,
+        page_size: pageSize,
+    });
+
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+
+    const updateFilter = useCallback((name, value) => {
         setFilters((current) => ({
             ...current,
             [name]: value,
         }));
-    }
 
-    function clearFilters() {
+        setPage(1);
+    }, []);
+
+    const clearFilters = useCallback(() => {
         setFilters({ ...DEFAULT_FILTERS });
-        setShowHidden(true);
-    }
+        setPage(1);
+        setSearchParams({});
+    }, [setSearchParams]);
 
-    function updateComment(id, changes) {
-        setComments((current) =>
-            current.map((comment) =>
-                comment.id === id
-                    ? { ...comment, ...changes }
-                    : comment
-            )
-        );
-    }
-
-    const filteredComments = useMemo(() => {
-        const now = Date.now();
-
-        const dateCutoffs = {
-            day: 1,
-            week: 7,
-            month: 30,
-            year: 365,
+    useEffect(() => {
+        const params = {
+            page,
+            page_size: pageSize,
+            channel_id: filters.channel_id,
+            video_id: filters.video_id,
+            author_channel_id: filters.author_channel_id,
+            text: filters.text,
+            handle: filters.handle,
+            exact_handle: filters.exactHandle,
+            sort: filters.sort,
+            status: filters.status,
+            date_range: filters.dateRange,
+            min_likes: filters.minLikes,
+            max_likes: filters.maxLikes,
+            edited: filters.edited,
+            visibility: filters.visibility,
+            collected_within: filters.collectedWithin,
         };
 
-        return comments
-            .filter((comment) => {
-                const textQuery = filters.text.trim().toLowerCase();
-                const commentText = (comment.text || "").toLowerCase();
+        for (const [key, value] of Object.entries(params)) {
+            if (
+                value === "" ||
+                value === "all" ||
+                value === "any" ||
+                value === false ||
+                value == null
+            ) {
+                delete params[key];
+            }
+        }
 
-                if (textQuery && !commentText.includes(textQuery)) {
-                    return false;
+        params.page = page;
+        params.page_size = pageSize;
+
+        let cancelled = false;
+
+        async function fetchComments() {
+            setLoading(true);
+            setError(null);
+
+            try {
+                const data = await getComments(params);
+
+                if (!cancelled) {
+                    setResult(data);
                 }
-
-                const queryHandle = filters.handle
-                    .trim()
-                    .replace(/^@/, "")
-                    .toLowerCase();
-
-                const commentHandle = (comment.authorHandle || "")
-                    .replace(/^@/, "")
-                    .toLowerCase();
-
-                if (queryHandle) {
-                    const matchesHandle = filters.exactHandle
-                        ? commentHandle === queryHandle
-                        : commentHandle.includes(queryHandle);
-
-                    if (!matchesHandle) return false;
+            } catch (err) {
+                if (!cancelled) {
+                    setError(
+                        err.response?.data?.detail ??
+                        err.message ??
+                        "Failed to load comments."
+                    );
                 }
-
-                if (filters.status === "review" && !comment.markedForReview) {
-                    return false;
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
                 }
+            }
+        }
 
-                if (filters.status === "unreviewed" && comment.markedForReview) {
-                    return false;
-                }
+        fetchComments();
 
-                if (filters.visibility === "hidden" && !comment.isHidden) {
-                    return false;
-                }
+        return () => {
+            cancelled = true;
+        };
+    }, [filters, page, pageSize]);
 
-                if (filters.visibility === "visible" && comment.isHidden) {
-                    return false;
-                }
+    // Keep shareable URL parameters synchronized with filters.
+    useEffect(() => {
+        const params = new URLSearchParams();
 
-                if (filters.edited === "edited" && !comment.isEdited) {
-                    return false;
-                }
+        for (const key of [
+            "channel_id",
+            "video_id",
+            "text",
+            "handle",
+            "sort",
+            "status",
+        ]) {
+            const value = filters[key];
 
-                if (filters.edited === "unedited" && comment.isEdited) {
-                    return false;
-                }
+            if (value && value !== "all" && value !== "any") {
+                params.set(key, value);
+            }
+        }
 
-                if (!showHidden && comment.isHidden) {
-                    return false;
-                }
+        setSearchParams(params, { replace: true });
+    }, [filters, setSearchParams]);
 
-                const likes = Number(comment.likeCount ?? 0);
+    const totalPages = Math.max(
+        1,
+        Math.ceil(result.total / pageSize)
+    );
 
-                if (
-                    filters.minLikes !== "" &&
-                    likes < Number(filters.minLikes)
-                ) {
-                    return false;
-                }
+    const handleToggleReviewed = async (comment, reviewed) => {
+        try {
+            const updatedComment = await markCommentReviewed(
+                comment.id,
+                reviewed
+            );
+            notify(`Comment ${reviewed ? "marked as reviewed" : "marked as unreviewed"}.`, "success", 2000);
+            setResult((previous) => ({
+                ...previous,
+                items: previous.items.map((item) =>
+                    item.id === updatedComment.id
+                        ? updatedComment
+                        : item
+                ),
+            }));
+        } catch (error) {
+            console.error("Failed to update comment review status:", error);
+            setError("Failed to update comment review status.");
+        }
+    };
 
-                if (
-                    filters.maxLikes !== "" &&
-                    likes > Number(filters.maxLikes)
-                ) {
-                    return false;
-                }
+    const handleRefreshComment = useCallback(async (comment) => {
+        try {
+            const updated = await getComment(comment.id);
+            notify("Comment refreshed successfully.", "success", 2000);
+            setResult((current) => ({
+                ...current,
+                items: current.items.map((item) =>
+                    item.id === comment.id ? updated : item
+                ),
+            }));
+        } catch (err) {
+            setError(
+                err.response?.data?.detail ??
+                err.message ??
+                "Failed to refresh comment."
+            );
+        }
+    }, []);
 
-                if (filters.dateRange !== "any") {
-                    const days = dateCutoffs[filters.dateRange];
-                    const published = new Date(comment.publishedAt).getTime();
+    const handleFilterByVideo = useCallback(
+        (comment) => {
+            updateFilter("video_id", comment.video_id);
+        },
+        [updateFilter]
+    );
 
-                    if (!Number.isFinite(published)) return false;
-                    if (published < now - days * 86400000) return false;
-                }
+    const handleFilterByAuthor = useCallback(
+        (comment) => {
+            if (comment.author_channel_id) {
+                updateFilter(
+                    "author_channel_id",
+                    comment.author_channel_id
+                );
+            }
+        },
+        [updateFilter]
+    );
 
-                if (filters.collectedWithin !== "any") {
-                    const days = dateCutoffs[filters.collectedWithin];
-                    const collected = new Date(comment.lastCollectedAt).getTime();
+    const handleOpenOnYouTube = useCallback((comment) => {
+        const url = new URL("https://www.youtube.com/watch");
+        url.searchParams.set("v", comment.video_id);
+        url.searchParams.set("lc", comment.id);
 
-                    if (!Number.isFinite(collected)) return false;
-                    if (collected < now - days * 86400000) return false;
-                }
-
-                return true;
-            })
-            .sort((a, b) => {
-                switch (filters.sort) {
-                    case "oldest":
-                        return new Date(a.publishedAt) - new Date(b.publishedAt);
-
-                    case "mostLiked":
-                        return (b.likeCount ?? 0) - (a.likeCount ?? 0);
-
-                    case "leastLiked":
-                        return (a.likeCount ?? 0) - (b.likeCount ?? 0);
-
-                    case "recentlyCollected":
-                        return new Date(b.lastCollectedAt) - new Date(a.lastCollectedAt);
-
-                    case "newest":
-                    default:
-                        return new Date(b.publishedAt) - new Date(a.publishedAt);
-                }
-            });
-    }, [comments, filters, showHidden]);
-
-    const activeFilterCount = [
-        filters.text,
-        filters.handle,
-        filters.status !== "all",
-        filters.visibility !== "all",
-        filters.dateRange !== "any",
-        filters.minLikes !== "",
-        filters.maxLikes !== "",
-        filters.edited !== "all",
-        filters.collectedWithin !== "any",
-        filters.exactHandle,
-    ].filter(Boolean).length;
+        window.open(url.toString(), "_blank", "noopener,noreferrer");
+    }, []);
 
     return (
         <main className="management-page">
@@ -301,13 +247,9 @@ function Comments() {
 
             <section className="management-filters">
                 <div className="management-filters__primary">
-                    <label
-                        className="management-field management-field"
-                        htmlFor="comment-search-text"
-                    >
+                    <label className="management-field">
                         <span>Comment text</span>
                         <input
-                            id="comment-search-text"
                             type="search"
                             placeholder="Search words or phrases..."
                             value={filters.text}
@@ -317,13 +259,9 @@ function Comments() {
                         />
                     </label>
 
-                    <label
-                        className="management-field"
-                        htmlFor="comment-search-handle"
-                    >
+                    <label className="management-field">
                         <span>Author handle</span>
                         <input
-                            id="comment-search-handle"
                             type="text"
                             placeholder="@username"
                             value={filters.handle}
@@ -335,6 +273,30 @@ function Comments() {
                 </div>
 
                 <div className="management-filters__controls">
+                    <label className="management-field">
+                        <span>Channel ID</span>
+                        <input
+                            type="text"
+                            placeholder="All channels"
+                            value={filters.channel_id}
+                            onChange={(event) =>
+                                updateFilter("channel_id", event.target.value)
+                            }
+                        />
+                    </label>
+
+                    <label className="management-field">
+                        <span>Video ID</span>
+                        <input
+                            type="text"
+                            placeholder="All videos"
+                            value={filters.video_id}
+                            onChange={(event) =>
+                                updateFilter("video_id", event.target.value)
+                            }
+                        />
+                    </label>
+
                     <label className="management-field">
                         <span>Sort by</span>
                         <select
@@ -354,32 +316,16 @@ function Comments() {
                     </label>
 
                     <label className="management-field">
-                        <span>Moderation status</span>
+                        <span>Review status</span>
                         <select
                             value={filters.status}
                             onChange={(event) =>
                                 updateFilter("status", event.target.value)
                             }
                         >
-                            <option value="all">All review states</option>
-                            <option value="review">Marked for review</option>
-                            <option value="unreviewed">Not marked for review</option>
-                        </select>
-                    </label>
-
-                    <label className="management-field">
-                        <span>Posted within</span>
-                        <select
-                            value={filters.dateRange}
-                            onChange={(event) =>
-                                updateFilter("dateRange", event.target.value)
-                            }
-                        >
-                            <option value="any">Any time</option>
-                            <option value="day">Last 24 hours</option>
-                            <option value="week">Last 7 days</option>
-                            <option value="month">Last 30 days</option>
-                            <option value="year">Last 365 days</option>
+                            <option value="all">All comments</option>
+                            <option value="review">Reviewed</option>
+                            <option value="unreviewed">Unreviewed</option>
                         </select>
                     </label>
                 </div>
@@ -387,13 +333,13 @@ function Comments() {
                 <button
                     type="button"
                     className="management-filters__toggle"
-                    aria-expanded={advancedOpen}
                     onClick={() => setAdvancedOpen((open) => !open)}
+                    aria-expanded={advancedOpen}
                 >
-                    {advancedOpen ? "Hide advanced filters" : "Show advanced filters"}
-                    <span aria-hidden="true">
-                        {advancedOpen ? "−" : "+"}
-                    </span>
+                    {advancedOpen
+                        ? "Hide advanced filters"
+                        : "Show advanced filters"}
+                    <span>{advancedOpen ? "−" : "+"}</span>
                 </button>
 
                 {advancedOpen && (
@@ -403,7 +349,6 @@ function Comments() {
                             <input
                                 type="number"
                                 min="0"
-                                placeholder="0"
                                 value={filters.minLikes}
                                 onChange={(event) =>
                                     updateFilter("minLikes", event.target.value)
@@ -416,12 +361,46 @@ function Comments() {
                             <input
                                 type="number"
                                 min="0"
-                                placeholder="No limit"
                                 value={filters.maxLikes}
                                 onChange={(event) =>
                                     updateFilter("maxLikes", event.target.value)
                                 }
                             />
+                        </label>
+
+                        <label className="management-field">
+                            <span>Posted within</span>
+                            <select
+                                value={filters.dateRange}
+                                onChange={(event) =>
+                                    updateFilter("dateRange", event.target.value)
+                                }
+                            >
+                                <option value="any">Any time</option>
+                                <option value="day">Last 24 hours</option>
+                                <option value="week">Last 7 days</option>
+                                <option value="month">Last 30 days</option>
+                                <option value="year">Last 365 days</option>
+                            </select>
+                        </label>
+
+                        <label className="management-field">
+                            <span>Collected within</span>
+                            <select
+                                value={filters.collectedWithin}
+                                onChange={(event) =>
+                                    updateFilter(
+                                        "collectedWithin",
+                                        event.target.value
+                                    )
+                                }
+                            >
+                                <option value="any">Any time</option>
+                                <option value="day">Last 24 hours</option>
+                                <option value="week">Last 7 days</option>
+                                <option value="month">Last 30 days</option>
+                                <option value="year">Last 365 days</option>
+                            </select>
                         </label>
 
                         <label className="management-field">
@@ -446,28 +425,9 @@ function Comments() {
                                     updateFilter("visibility", event.target.value)
                                 }
                             >
-                                <option value="all">All visibility states</option>
+                                <option value="all">All comments</option>
                                 <option value="visible">Visible only</option>
                                 <option value="hidden">Hidden only</option>
-                            </select>
-                        </label>
-
-                        <label className="management-field">
-                            <span>Collected within</span>
-                            <select
-                                value={filters.collectedWithin}
-                                onChange={(event) =>
-                                    updateFilter(
-                                        "collectedWithin",
-                                        event.target.value
-                                    )
-                                }
-                            >
-                                <option value="any">Any time</option>
-                                <option value="day">Last 24 hours</option>
-                                <option value="week">Last 7 days</option>
-                                <option value="month">Last 30 days</option>
-                                <option value="year">Last 365 days</option>
                             </select>
                         </label>
 
@@ -484,24 +444,19 @@ function Comments() {
                             />
                             Match exact handle
                         </label>
-
-                        <label className="management-field__checkbox">
-                            <input
-                                type="checkbox"
-                                checked={showHidden}
-                                onChange={(event) =>
-                                    setShowHidden(event.target.checked)
-                                }
-                            />
-                            Include hidden comments
-                        </label>
                     </div>
                 )}
 
                 <div className="management-filters__footer">
                     <span>
-                        {activeFilterCount} active{" "}
-                        {activeFilterCount === 1 ? "filter" : "filters"}
+                        {Object.entries(filters).filter(
+                            ([key, value]) =>
+                                !["sort"].includes(key) &&
+                                value !== "" &&
+                                value !== "all" &&
+                                value !== "any" &&
+                                value !== false
+                        ).length} active filters
                     </span>
 
                     <button
@@ -519,46 +474,77 @@ function Comments() {
                     <div>
                         <h2>Results</h2>
                         <p>
-                            {filteredComments.length}{" "}
-                            {filteredComments.length === 1
-                                ? "comment"
-                                : "comments"}{" "}
-                            found
+                            {result.total} comments found
                         </p>
                     </div>
+                    <label className="management-field management-results__page-size">
+                        <span>Per page</span>
+                        <select
+                            value={pageSize}
+                            onChange={(event) => {
+                                setPageSize(Number(event.target.value));
+                                setPage(1);
+                            }}
+                        >
+                            <option value={12}>12</option>
+                            <option value={24}>24</option>
+                            <option value={48}>48</option>
+                            <option value={100}>100</option>
+                        </select>
+                    </label>
                 </header>
 
-                {filteredComments.length > 0 ? (
-                    <div className="management-results__list">
-                        {filteredComments.map((comment) => (
-                            <CommentCard
-                                key={comment.id}
-                                comment={{
-                                    ...comment,
-                                    lastCollectedAt: formatRelativeTime(
-                                        comment.lastCollectedAt
-                                    ),
-                                }}
-                                onMarkForReview={(selected) =>
-                                    updateComment(selected.id, {
-                                        markedForReview: !selected.markedForReview,
-                                    })
-                                }
-                                onToggleHidden={(selected) =>
-                                    updateComment(selected.id, {
-                                        isHidden: !selected.isHidden,
-                                    })
-                                }
-                            />
-                        ))}
+                {loading ? (
+                    <div className="management-empty">
+                        <p>Loading comments...</p>
                     </div>
+                ) : error ? (
+                    <div className="management-empty">
+                        <h3>Unable to load comments</h3>
+                        <p>{error}</p>
+                    </div>
+                ) : result.items.length > 0 ? (
+                    <>
+                        <div className="management-results__list">
+                            {result.items.map((comment) => (
+                                <CommentCard
+                                    key={comment.id}
+                                    comment={comment}
+                                    onToggleReviewed={handleToggleReviewed}
+                                    onRefresh={handleRefreshComment}
+                                    onFilterByVideo={handleFilterByVideo}
+                                    onFilterByAuthor={handleFilterByAuthor}
+                                    onOpenOnYouTube={handleOpenOnYouTube}
+                                />
+                            ))}
+                        </div>
+
+                        <div className="management-pagination">
+                            <button
+                                className="management-button"
+                                disabled={page <= 1}
+                                onClick={() => setPage((current) => current - 1)}
+                            >
+                                Previous
+                            </button>
+
+                            <span>
+                                Page {page} of {totalPages}
+                            </span>
+
+                            <button
+                                className="management-button"
+                                disabled={page >= totalPages}
+                                onClick={() => setPage((current) => current + 1)}
+                            >
+                                Next
+                            </button>
+                        </div>
+                    </>
                 ) : (
                     <div className="management-empty">
                         <h3>No comments found</h3>
-                        <p>
-                            Try changing your search terms or removing some
-                            filters.
-                        </p>
+                        <p>Try changing your search terms or removing filters.</p>
                         <button type="button" onClick={clearFilters}>
                             Clear all filters
                         </button>

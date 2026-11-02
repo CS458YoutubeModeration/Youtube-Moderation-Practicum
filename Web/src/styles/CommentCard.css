@@ -1,3 +1,5 @@
+/* Web/src/styles/CommentCard.css */
+
 :root {
     --comment-divider: #dedede;
     --comment-text: #242424;
@@ -17,20 +19,54 @@
         --comment-muted: #b8b8b8;
     }
 }
+
 .comment-card {
     position: relative;
     display: flex;
     align-items: flex-start;
     gap: 12px;
+    width: 100%;
+    box-sizing: border-box;
     padding: 16px;
-    border-bottom: 1px solid var(--comment-divider, #dedede);
-    color: var(--comment-text, #242424);
-    background: var(--comment-background, #fff);
+    border-bottom: 1px solid var(--comment-divider);
+    background: var(--comment-background);
+    color: var(--comment-text);
+    overflow: visible;
 }
 
 .comment-card--hidden {
-    background: var(--comment-hidden-background, #f7f3f3);
+    background: var(--comment-hidden-background);
 }
+
+/* Reviewed checkbox */
+
+.comment-card__review-control {
+    display: flex;
+    flex: 0 0 20px;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 11px;
+}
+
+    .comment-card__review-control input {
+        width: 17px;
+        height: 17px;
+        margin: 0;
+        accent-color: var(--management-primary, #3978c5);
+        cursor: pointer;
+    }
+
+        .comment-card__review-control input:focus-visible {
+            outline: 2px solid var(--management-focus, #3978c5);
+            outline-offset: 3px;
+        }
+
+        .comment-card__review-control input:disabled {
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+/* Avatar */
 
 .comment-card__avatar {
     display: flex;
@@ -41,21 +77,23 @@
     justify-content: center;
     overflow: hidden;
     border-radius: 50%;
-    background: var(--comment-avatar-background, #dedede);
-    color: var(--comment-text, #242424);
-    font-family: 'Roboto', sans-serif;
+    background: var(--comment-avatar-background);
+    color: var(--comment-text);
+    font-family: "Roboto", sans-serif;
     font-size: 16px;
     font-weight: 600;
 }
 
-.comment-card__avatar img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
+    .comment-card__avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+/* Main content */
 
 .comment-card__body {
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
 }
 
@@ -68,21 +106,21 @@
 }
 
 .comment-card__author {
-    font-family: 'Roboto', sans-serif;
+    font-family: "Roboto", sans-serif;
     font-size: 13px;
     font-weight: 600;
 }
 
 .comment-card__timestamp,
 .comment-card__edited {
-    color: var(--comment-muted, #777);
-    font-family: 'Roboto', sans-serif;
+    color: var(--comment-muted);
+    font-family: "Roboto", sans-serif;
     font-size: 12px;
 }
 
 .comment-card__text {
+    font-family: "Roboto", sans-serif;
     font-size: 14px;
-    font-family: 'Roboto', sans-serif;
     line-height: 1.5;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -93,8 +131,8 @@
     flex-wrap: wrap;
     gap: 14px;
     margin-top: 10px;
-    color: var(--comment-muted, #777);
-    font-family: 'Roboto', sans-serif;
+    color: var(--comment-muted);
+    font-family: "Roboto", sans-serif;
     font-size: 12px;
 }
 
@@ -110,9 +148,14 @@
     align-items: center;
     padding: 3px 7px;
     border-radius: 4px;
-    font-family: 'Roboto', sans-serif;
+    font-family: "Roboto", sans-serif;
     font-size: 11px;
     font-weight: 600;
+}
+
+.comment-card__status--reviewed {
+    color: #245b38;
+    background: #dff3e5;
 }
 
 .comment-card__status--review {
@@ -125,16 +168,53 @@
     background: #f9dddd;
 }
 
-.comment-card {
-    position: relative;
-    overflow: visible;
-}
-
-    .comment-card:has( .context-menu__trigger[aria-expanded="true"] ) {
-        z-index: 10;
-    }
+/* Context menu */
 
 .comment-card__menu-container {
     position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: flex-start;
+    justify-content: flex-end;
     overflow: visible;
+}
+
+.comment-card:has( .context-menu__trigger[aria-expanded="true"] ) {
+    z-index: 10;
+}
+
+/* Replies */
+
+.comment-card--reply {
+    margin-left: 28px;
+    width: calc(100% - 28px);
+    padding: 12px 16px;
+    border-bottom: 0;
+    border-left: 2px solid var(--comment-divider);
+}
+
+/* Responsive layout */
+
+@media (max-width: 600px) {
+    .comment-card {
+        gap: 8px;
+        padding: 12px 8px;
+    }
+
+    .comment-card__review-control {
+        flex-basis: 18px;
+        padding-top: 9px;
+    }
+
+    .comment-card__avatar {
+        flex-basis: 34px;
+        width: 34px;
+        height: 34px;
+    }
+
+    .comment-card--reply {
+        margin-left: 12px;
+        width: calc(100% - 12px);
+        padding: 10px 8px;
+    }
 }
