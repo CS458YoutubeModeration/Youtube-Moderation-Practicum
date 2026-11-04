@@ -2,8 +2,6 @@ import axios from "../AxiosConfig.jsx"
 import { getVideo, getVideosByChannel } from "../api/videos.js"
 import { useNotification } from "../hooks/useNotification";
 import { getHealth } from "../api/health";
-import axios from "../AxiosConfig.jsx"
-import { getVideo } from "../api/videos.js"
 
 // Page for testing features
 
