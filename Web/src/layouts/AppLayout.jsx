@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import Scrollbar from "../components/Scrollbar";
+import ScrollToTop from "../components/ScrollToTop"
 
 function AppLayout() {
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -16,6 +17,7 @@ function AppLayout() {
                 sidebarCollapsed ? 'sidebar-collapsed' : ''
             }`}
         >
+            <ScrollToTop />
             <Navbar
                 sidebarCollapsed={sidebarCollapsed}
                 toggleSidebar={toggleSidebar}
