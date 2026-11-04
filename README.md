@@ -17,10 +17,6 @@
 <Summary>Backend Setup</Summary>
 Be sure you have python installed. You can do so at https://www.python.org/downloads/
 
-Create a virtual environment for python.
-- Run `venv\Scripts\activate.bat`
-- Or use an inbuilt IDE method to create a virtual environment.
-
 Rename .env.example to just .env
 
 Then fill out the .env file to have valid contents.
@@ -31,13 +27,11 @@ DATABASE_URL=postgresql+psycopg://username:password@localhost:5432/nameofdatabas
 YOUTUBE_API_KEY=[your own api key here]
 ```
 
-Run the following command to install the python libraries: `pip install -r requirements.txt`
+Run the following command to install the python libraries:  `uv add -r requirements.txt`
 
-You could also run the following if you have uv installed: `uv add -r requirements.txt`
+If you add another library to the python portion of the project ALWAYS RUN `uv pip freeze > requirements.txt`
 
-If you add another library to the python portion of the project ALWAYS RUN `pip freeze > requirements.txt`
-
-Install PgAdmin onto your computer `https://www.enterprisedb.com/downloads/postgres-postgresql-downloads`
+Install PgAdmin onto your computer https://www.enterprisedb.com/downloads/postgres-postgresql-downloads
 
 Set a password on installation, replace where `password` is in DATABASE_URL with the password you set.
 
@@ -55,7 +49,7 @@ So the terminal line when running fastAPI should look like:
 
 `C:/dir_to_the_repo/YouTube-Moderation-Porject/API/> uv run fastapi dev`
 
-You might need to run `pip install uv` if this doesn't work
+You might need to run `pip install uv` if this doesn't work.
 </details>
 <details/>
  <Summary>Frontend Setup</Summary>
