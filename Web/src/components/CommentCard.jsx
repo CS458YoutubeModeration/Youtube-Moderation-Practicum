@@ -11,6 +11,7 @@ function CommentCard({
     comment,
     isReply = false,
     onToggleReviewed,
+    onToggleFlag,
     onRefresh,
     onFilterByVideo,
     onFilterByAuthor,
@@ -24,6 +25,7 @@ function CommentCard({
         isEdited,
         text,
         likeCount,
+        needsReview,
         isReviewed,
         isHidden,
     } = comment;
@@ -114,9 +116,49 @@ function CommentCard({
                     </span>
 
                     {timestamp && (
-                        <span className="comment-card__timestamp">
+                        <a
+                            className="comment-card__timestamp"
+                            href={
+                                comment.videoId && comment.id
+                                    ? `https://www.youtube.com/watch?v=${encodeURIComponent(
+                                        comment.videoId
+                                    )}&lc=${encodeURIComponent(comment.id)}`
+                                    : undefined
+                            }
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(event) => {
+                                if (!comment.videoId || !comment.id) {
+                                    event.preventDefault();
+                                }
+                            }}
+                            title="Open comment on YouTube"
+                        >
                             {new Date(timestamp).toLocaleString()}
-                        </span>
+                        </a>
+                    )}
+
+                    {onToggleFlag && (
+                        <button
+                            type="button"
+                            className={`comment-card__flag-button${needsReview ? " comment-card__flag-button--active" : ""
+                                }`}
+                            onClick={() => onToggleFlag(comment, !needsReview)}
+                            aria-label={
+                                needsReview
+                                    ? "Remove review flag"
+                                    : "Flag comment for review"
+                            }
+                            aria-pressed={!!needsReview}
+                            title={
+                                needsReview
+                                    ? "Remove review flag"
+                                    : "Flag comment for review"
+                            }
+                        >
+                            <span aria-hidden="true">⚑</span>
+                            {needsReview ? "Flagged" : "Flag"}
+                        </button>
                     )}
 
                     {isEdited && (

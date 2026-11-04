@@ -218,3 +218,43 @@
         padding: 10px 8px;
     }
 }
+
+.comment-card__flag-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 5px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-secondary, #777);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease;
+}
+
+    .comment-card__flag-button:hover {
+        color: var(--text-primary, #222);
+        background: var(--hover-background, rgba(128, 128, 128, 0.12));
+    }
+
+.comment-card__flag-button--active {
+    color: #c30027;
+    font-weight: 600;
+}
+
+    .comment-card__flag-button--active:hover {
+        color: #a00020;
+    }
+
+.comment-card__timestamp {
+    color: var(--text-secondary, #777);
+    font-size: 12px;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+    .comment-card__timestamp:hover {
+        color: var(--text-primary, #222);
+    }
