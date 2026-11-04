@@ -19,6 +19,7 @@ export function normalizeComment(comment) {
             comment.published_at &&
             comment.updated_at !== comment.published_at,
 
+        needsReview: comment.needs_review ?? false,
         isReviewed: comment.is_reviewed ?? false,
     };
 }
@@ -64,6 +65,15 @@ export async function markCommentReviewed(commentId, reviewed) {
     const response = await axios.patch(
         `/comments/${encodeURIComponent(commentId)}/review`,
         { reviewed }
+    );
+
+    return normalizeComment(response.data);
+}
+
+export async function flagComment(commentId, flagged) {
+    const response = await axios.patch(
+        `/comments/${encodeURIComponent(commentId)}/flag`,
+        { flagged }
     );
 
     return normalizeComment(response.data);

@@ -9,6 +9,7 @@ import {
     getComments,
     getComment,
     markCommentReviewed,
+    flagComment,
 } from "../api/comments";
 
 const DEFAULT_FILTERS = {
@@ -206,6 +207,27 @@ function Comments() {
             );
         }
     }, []);
+
+    const handleToggleFlag = async (comment, flagged) => {
+        try {
+            const updatedComment = await flagComment(
+                comment.id,
+                flagged
+            );
+
+            setResult(previous => ({
+                ...previous,
+                items: previous.items.map(item =>
+                    item.id === updatedComment.id
+                        ? updatedComment
+                        : item
+                ),
+            }));
+        } catch (error) {
+            console.error("Failed to update comment flag:", error);
+            setError("Failed to update comment flag.");
+        }
+    };
 
     const handleFilterByVideo = useCallback(
         (comment) => {
@@ -511,6 +533,7 @@ function Comments() {
                                     key={comment.id}
                                     comment={comment}
                                     onToggleReviewed={handleToggleReviewed}
+                                    onToggleFlag={handleToggleFlag}
                                     onRefresh={handleRefreshComment}
                                     onFilterByVideo={handleFilterByVideo}
                                     onFilterByAuthor={handleFilterByAuthor}

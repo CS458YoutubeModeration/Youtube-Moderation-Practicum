@@ -62,6 +62,13 @@ class Comment(Base):
     updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     # Local moderation tracking
+    needs_review: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        nullable=False,
+        server_default="false",
+    )
+
     is_reviewed: Mapped[bool] = mapped_column(
         Boolean,
         default=False,

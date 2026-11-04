@@ -1,5 +1,6 @@
 
 import { useEffect, useRef, useState } from 'react';
+import ContextMenu from "./ContextMenu";
 import '../styles/ChannelCard.css';
 
 const formatCount = (value) =>
@@ -77,66 +78,32 @@ function ChannelCard({
                 </button>
 
                 <div className="channel-card__menu" ref={menuRef}>
-                    <button
-                        type="button"
-                        className="channel-card__menu-trigger"
-                        aria-label={`Actions for ${channel.name}`}
-                        aria-haspopup="menu"
-                        aria-expanded={menuOpen}
-                        onClick={() => setMenuOpen((open) => !open)}
-                    >
-                        <span aria-hidden="true">⋮</span>
-                    </button>
-
-                    {menuOpen && (
-                        <div
-                            className="channel-card__menu-dropdown"
-                            role="menu"
-                            aria-label={`${channel.name} actions`}
-                        >
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() =>
-                                    runAction(onOpenYouTube)
-                                }
-                            >
-                                Open on YouTube
-                            </button>
-
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => runAction(onRescan)}
-                            >
-                                Re-scan videos
-                            </button>
-
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() =>
-                                    runAction(onManageModerators)
-                                }
-                            >
-                                Manage moderators
-                            </button>
-
-                            <div
-                                className="channel-card__menu-divider"
-                                role="separator"
-                            />
-
-                            <button
-                                type="button"
-                                role="menuitem"
-                                className="channel-card__menu-danger"
-                                onClick={() => runAction(onRemove)}
-                            >
-                                Remove channel
-                            </button>
-                        </div>
-                    )}
+                    <ContextMenu
+                        label={`Actions for ${channel.name}`}
+                        items={[
+                            {
+                                id: "open-youtube",
+                                label: "Open on YouTube",
+                                onClick: onOpenYouTube,
+                            },
+                            {
+                                id: "rescan",
+                                label: "Re-scan videos",
+                                onClick: onRescan,
+                            },
+                            {
+                                id: "manage-moderators",
+                                label: "Manage moderators",
+                                onClick: onManageModerators,
+                            },
+                            {
+                                id: "remove",
+                                label: "Remove channel",
+                                variant: "danger",
+                                onClick: onRemove,
+                            },
+                        ]}
+                    />
                 </div>
             </div>
 

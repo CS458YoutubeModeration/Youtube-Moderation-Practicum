@@ -14,6 +14,9 @@ router = APIRouter(prefix="/comments", tags=["Comments"])
 class ReviewUpdate(BaseModel):
     reviewed: bool
 
+class CommentFlagUpdate(BaseModel):
+    flagged: bool
+
 @router.get("/")
 def get_comments(
     channel_id: str | None = None,
@@ -86,5 +89,31 @@ def get_comment(
             status_code=404,
             detail="Comment not found",
         )
+
+    return comment
+
+
+@router.patch("/{comment_id}/flag")
+def update_comment_flag(
+    comment_id: str,
+    payload: CommentFlagUpdate,
+    db: Session = Depends(get_db),
+):
+    comment = (
+        db.query(Comment)
+        .filter(Comment.id == comment_id)
+        .first()
+    )
+
+    if comment is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Comment not found",
+        )
+
+    comment.needs_review = payload.flagged
+
+    db.commit()
+    db.refresh(comment)
 
     return comment

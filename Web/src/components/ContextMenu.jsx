@@ -1,5 +1,12 @@
-
-import { useEffect, useRef, useState } from "react";
+// ContextMenu.jsx
+import {
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from "react";
+import { createPortal } from "react-dom";
 import "../styles/ContextMenu.css";
 
 function ContextMenu({
@@ -8,25 +15,130 @@ function ContextMenu({
     triggerIcon = "⋮",
 }) {
     const [menuOpen, setMenuOpen] = useState(false);
+    const [menuPosition, setMenuPosition] = useState(null);
+
     const menuRef = useRef(null);
     const triggerRef = useRef(null);
+    const panelRef = useRef(null);
     const itemRefs = useRef([]);
 
+    const GAP = 4;
+    const VIEWPORT_PADDING = 8;
+
+    const closeMenu = useCallback(() => {
+        setMenuOpen(false);
+        setMenuPosition(null);
+    }, []);
+
+
+    const updateMenuPosition = useCallback(() => {
+        if (!triggerRef.current || !panelRef.current) return;
+
+        const triggerRect = triggerRef.current.getBoundingClientRect();
+        const panel = panelRef.current;
+        const panelRect = panel.getBoundingClientRect();
+
+        const navbar = document.querySelector(".topbar");
+        const navbarBottom = navbar
+            ? navbar.getBoundingClientRect().bottom
+            : 0;
+
+        const spaceBelow =
+            window.innerHeight - triggerRect.bottom - VIEWPORT_PADDING;
+
+        const spaceAbove =
+            triggerRect.top - navbarBottom - GAP;
+
+        // Close when the trigger is outside the usable viewport.
+        const triggerVisible =
+            triggerRect.bottom > navbarBottom &&
+            triggerRect.top < window.innerHeight &&
+            triggerRect.right > 0 &&
+            triggerRect.left < window.innerWidth;
+
+        if (!triggerVisible) {
+            closeMenu();
+            return;
+        }
+
+        const requiredHeight = panel.scrollHeight;
+
+        const openUpward =
+            spaceBelow < requiredHeight + GAP &&
+            spaceAbove > spaceBelow;
+
+        const availableSpace = openUpward
+            ? spaceAbove
+            : spaceBelow;
+
+        const maxHeight = Math.max(0, availableSpace - GAP);
+
+        if (maxHeight < 40) {
+            closeMenu();
+            return;
+        }
+
+        const height = Math.min(requiredHeight, maxHeight);
+
+        const top = openUpward
+            ? triggerRect.top - height - GAP
+            : triggerRect.bottom + GAP;
+
+        const left = Math.max(
+            VIEWPORT_PADDING,
+            Math.min(
+                triggerRect.right - panelRect.width,
+                window.innerWidth - panelRect.width - VIEWPORT_PADDING
+            )
+        );
+
+        setMenuPosition({
+            top,
+            left,
+            maxHeight,
+        });
+    }, [closeMenu]);
+
+
+    // Position immediately after rendering.
+    useLayoutEffect(() => {
+        if (!menuOpen) return;
+
+        updateMenuPosition();
+    }, [menuOpen, items, updateMenuPosition]);
+
+    // Keep the menu attached to its trigger while scrolling.
+    useEffect(() => {
+        if (!menuOpen) return;
+
+        window.addEventListener("scroll", updateMenuPosition, true);
+        window.addEventListener("resize", updateMenuPosition);
+
+        return () => {
+            window.removeEventListener("scroll", updateMenuPosition, true);
+            window.removeEventListener("resize", updateMenuPosition);
+        };
+    }, [menuOpen, updateMenuPosition]);
+
+    // Handle outside clicks and keyboard dismissal.
     useEffect(() => {
         if (!menuOpen) return;
 
         function handleOutsideClick(event) {
-            if (
-                menuRef.current &&
-                !menuRef.current.contains(event.target)
-            ) {
-                setMenuOpen(false);
+            const clickedTrigger =
+                menuRef.current?.contains(event.target);
+
+            const clickedPanel =
+                panelRef.current?.contains(event.target);
+
+            if (!clickedTrigger && !clickedPanel) {
+                closeMenu();
             }
         }
 
         function handleKeyDown(event) {
             if (event.key === "Escape") {
-                setMenuOpen(false);
+                closeMenu();
                 triggerRef.current?.focus();
             }
         }
@@ -49,11 +161,21 @@ function ContextMenu({
             );
             document.removeEventListener("keydown", handleKeyDown);
         };
-    }, [menuOpen, items]);
+    }, [menuOpen, items, closeMenu]);
 
-    function closeMenu() {
-        setMenuOpen(false);
-    }
+    useEffect(() => {
+        if (!menuOpen) return undefined;
+
+        const previousOverflow =
+            document.documentElement.style.overflow;
+
+        document.documentElement.style.overflow = "hidden";
+
+        return () => {
+            document.documentElement.style.overflow =
+                previousOverflow;
+        };
+    }, [menuOpen]);
 
     function handleItemClick(item) {
         if (item.disabled) return;
@@ -69,11 +191,11 @@ function ContextMenu({
 
         if (enabledIndexes.length === 0) return;
 
-        const currentIndex = enabledIndexes.indexOf(
-            itemRefs.current.findIndex(
-                (element) => element === document.activeElement
-            )
+        const activeIndex = itemRefs.current.findIndex(
+            (element) => element === document.activeElement
         );
+
+        const currentIndex = enabledIndexes.indexOf(activeIndex);
 
         let nextIndex;
 
@@ -122,42 +244,61 @@ function ContextMenu({
                 aria-label={label}
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
-                onClick={() => setMenuOpen((open) => !open)}
+                onClick={() => {
+                    if (menuOpen) {
+                        closeMenu();
+                    } else {
+                        setMenuPosition(null);
+                        setMenuOpen(true);
+                    }
+                }}
             >
                 {triggerIcon}
             </button>
 
-            {menuOpen && (
-                <div
-                    className="context-menu__panel"
-                    role="menu"
-                    aria-label={label}
-                    onKeyDown={handleMenuKeyDown}
-                >
-                    {items.map((item, index) => (
-                        <button
-                            key={item.id ?? item.label}
-                            ref={(element) => {
-                                itemRefs.current[index] = element;
-                            }}
-                            type="button"
-                            role="menuitem"
-                            className={[
-                                "context-menu__item",
-                                item.variant === "danger"
-                                    ? "context-menu__item--danger"
-                                    : "",
-                            ]
-                                .filter(Boolean)
-                                .join(" ")}
-                            disabled={item.disabled}
-                            onClick={() => handleItemClick(item)}
-                        >
-                            {item.label}
-                        </button>
-                    ))}
-                </div>
-            )}
+            {menuOpen &&
+                createPortal(
+                    <div
+                        ref={panelRef}
+                        className="context-menu__panel"
+                        role="menu"
+                        aria-label={label}
+                        onKeyDown={handleMenuKeyDown}
+                        style={{
+                            position: "fixed",
+                            top: menuPosition?.top ?? 0,
+                            left: menuPosition?.left ?? 0,
+                            maxHeight: menuPosition?.maxHeight ?? 0,
+                            visibility: menuPosition
+                                ? "visible"
+                                : "hidden",
+                        }}
+                    >
+                        {items.map((item, index) => (
+                            <button
+                                key={item.id ?? item.label}
+                                ref={(element) => {
+                                    itemRefs.current[index] = element;
+                                }}
+                                type="button"
+                                role="menuitem"
+                                className={[
+                                    "context-menu__item",
+                                    item.variant === "danger"
+                                        ? "context-menu__item--danger"
+                                        : "",
+                                ]
+                                    .filter(Boolean)
+                                    .join(" ")}
+                                disabled={item.disabled}
+                                onClick={() => handleItemClick(item)}
+                            >
+                                {item.label}
+                            </button>
+                        ))}
+                    </div>,
+                    document.body
+                )}
         </div>
     );
 }
