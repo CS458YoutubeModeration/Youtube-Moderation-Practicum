@@ -9,6 +9,9 @@
     --border-color: #e9e9ee;
     --nav-text: #555560;
     --nav-hover: #fff0f2;
+    --navbar-height: 68px;
+    --navbar-z-index: 100;
+    --context-menu-z-index: 20000;
 
     color-scheme: light;
 }
@@ -53,7 +56,7 @@ body {
     justify-content: flex-start;
     gap: 16px;
     width: 100%;
-    height: 68px;
+    height: var(--navbar-height);
     padding: 0 28px;
     background: var(--brand-red);
     color: white;
@@ -158,10 +161,10 @@ body {
 /* Sidebar */
 .sidebar {
     position: fixed;
-    top: 68px;
+    top: var(--navbar-height);
     left: 0;
     bottom: 0;
-    z-index: 90;
+    z-index: calc(var(--navbar-z-index) - 10);
     display: flex;
     flex-direction: column;
     gap: 28px;
@@ -173,9 +176,7 @@ body {
     border-right: 1px solid var(--border-color);
     visibility: visible;
     transform: translateX(0);
-    transition:
-        transform 0.25s ease,
-        visibility 0.25s ease;
+    transition: transform 0.25s ease, visibility 0.25s ease;
 }
 
 /* Fully retract the sidebar */
