@@ -2,8 +2,6 @@ import axios from "../AxiosConfig.jsx"
 import { getVideo, getVideosByChannel } from "../api/videos.js"
 import { useNotification } from "../hooks/useNotification";
 import { getHealth } from "../api/health";
-import axios from "../AxiosConfig.jsx"
-import { getVideo } from "../api/videos.js"
 
 // Page for testing features
 
@@ -23,18 +21,6 @@ function TestPage() {
                 console.log(data);
             }}>
                 API Health Call
-            </button>
-            <input type="text" placeholder="Enter Video ID" id="videoIdInput" />
-            <button onClick={async () => {
-                try {
-                    const videoData = await getVideo(document.getElementById('videoIdInput').value);
-                    console.log(videoData);
-                    notify(`Video Data: ${JSON.stringify(videoData)}`, "info", null);
-                } catch (error) {
-                    console.error(error);
-                }
-            }}>
-                Get Video
             </button>
 
             <input type="text" placeholder="Enter Video Channel ID" id="videoChannelIdInput" />
