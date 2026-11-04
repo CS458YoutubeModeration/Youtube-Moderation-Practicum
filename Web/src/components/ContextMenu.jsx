@@ -166,32 +166,14 @@ function ContextMenu({
     useEffect(() => {
         if (!menuOpen) return undefined;
 
-        const body = document.body;
-        const html = document.documentElement;
+        const previousOverflow =
+            document.documentElement.style.overflow;
 
-        const previousBodyOverflow = body.style.overflow;
-        const previousHtmlOverflow = html.style.overflow;
-        const previousBodyPaddingRight = body.style.paddingRight;
-
-        // Preserve layout width when the scrollbar disappears.
-        const scrollbarWidth =
-            window.innerWidth - html.clientWidth;
-
-        const currentPaddingRight =
-            parseFloat(getComputedStyle(body).paddingRight) || 0;
-
-        html.style.overflow = "hidden";
-        body.style.overflow = "hidden";
-
-        if (scrollbarWidth > 0) {
-            body.style.paddingRight =
-                `${currentPaddingRight + scrollbarWidth}px`;
-        }
+        document.documentElement.style.overflow = "hidden";
 
         return () => {
-            html.style.overflow = previousHtmlOverflow;
-            body.style.overflow = previousBodyOverflow;
-            body.style.paddingRight = previousBodyPaddingRight;
+            document.documentElement.style.overflow =
+                previousOverflow;
         };
     }, [menuOpen]);
 

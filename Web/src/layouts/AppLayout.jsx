@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import Navbar from '../components/Navbar'
+import Scrollbar from "../components/Scrollbar";
 
 function AppLayout() {
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -23,6 +24,8 @@ function AppLayout() {
             <main className="page-content">
                 <Outlet />
             </main>
+
+            <Scrollbar />
         </div>
     )
 }

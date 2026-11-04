@@ -1,0 +1,42 @@
+
+html {
+    scrollbar-width: none;
+}
+
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar {
+        display: none;
+    }
+
+.custom-scrollbar {
+    position: fixed;
+    top: 1px;
+    right: 0px;
+    bottom: 0px;
+    width: 12px;
+    z-index: 80;
+    background: transparent;
+    pointer-events: auto;
+}
+
+.custom-scrollbar__thumb {
+    position: absolute;
+    top: 1px;
+    right: 2px;
+    width: 6px;
+    border-radius: 999px;
+    background: var(--scrollbar-thumb, #888);
+    opacity: 0.55;
+    touch-action: none;
+    transform-origin: right center;
+    transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.custom-scrollbar:hover .custom-scrollbar__thumb {
+    opacity: 0.85;
+    transform: translateY(var(--thumb-top, 0px)) scaleX(1.33);
+}
+
+.custom-scrollbar__thumb:active {
+    opacity: 1;
+}
