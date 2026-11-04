@@ -1,6 +1,35 @@
-from sqlalchemy.orm import Session
-from app.db.models import Video
+
+from app.integrations.youtube.client import get_youtube_client
 
 
-# def get_video(db: Session, video_id: str):
-#     return db.get(Video, video_id)
+VIDEO_PARTS = "snippet,statistics,contentDetails"
+
+
+def get_youtube_videos(video_ids: list[str]) -> list[dict]:
+    """
+    Retrieve YouTube video metadata.
+
+    YouTube accepts up to 50 video IDs per videos.list request,
+    so larger collections are split into batches.
+    """
+    if not video_ids:
+        return []
+
+    client = get_youtube_client()
+    videos = []
+
+    for start in range(0, len(video_ids), 50):
+        batch = video_ids[start:start + 50]
+
+        response = (
+            client.videos()
+            .list(
+                part=VIDEO_PARTS,
+                id=",".join(batch),
+            )
+            .execute()
+        )
+
+        videos.extend(response.get("items", []))
+
+    return videos

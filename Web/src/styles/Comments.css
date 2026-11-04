@@ -7,6 +7,8 @@
     --comments-surface: var(--comment-background, #ffffff);
     --comments-text: var(--comment-text, #242424);
     --comments-accent: var(--comment-link, #2768a6);
+    --comments-hover: var(--comment-hover, #eeeeee);
+
     width: 100%;
     max-width: 1200px;
     margin: 0 auto;
@@ -25,16 +27,17 @@
     margin-bottom: 24px;
 }
 
-    .comments-page__header h1 {
-        margin: 0;
-        font-size: 27px;
-        font-weight: 650;
-        letter-spacing: -0.5px;
-    }
+.comments-page__header h1 {
+    margin: 0;
+    font-size: 27px;
+    font-weight: 650;
+    letter-spacing: -0.5px;
+}
 
 .comments-page__header p {
     margin: 8px 0 0;
     color: var(--comments-muted);
+    font-family: 'Roboto', sans-serif;
     font-size: 14px;
 }
 
@@ -69,6 +72,7 @@
 
 .comments-search__field > span {
     font-size: 12px;
+    font-family: 'Roboto', sans-serif;
     font-weight: 600;
 }
 
@@ -82,6 +86,7 @@
     border-radius: 6px;
     background: var(--comments-surface);
     color: var(--comments-text);
+    font-family: 'Roboto', sans-serif;
     font: inherit;
     font-size: 13px;
 }
@@ -110,7 +115,7 @@
     border-top: 1px solid var(--comments-border);
     background: transparent;
     color: var(--comments-accent);
-    font: inherit;
+    font-family: 'Roboto', sans-serif;
     font-size: 13px;
     font-weight: 600;
     text-align: left;
@@ -154,6 +159,7 @@
     padding-top: 14px;
     border-top: 1px solid var(--comments-border);
     color: var(--comments-muted);
+    font-family: 'Roboto', sans-serif;
     font-size: 12px;
 }
 
@@ -163,12 +169,12 @@
     border-radius: 5px;
     background: transparent;
     color: var(--comments-text);
-    font: inherit;
+    font-family: 'Roboto', sans-serif;
     cursor: pointer;
 }
 
 .comments-search__clear:hover {
-    background: var(--comment-hover, #eeeeee);
+    background: var(--comments-hover);
 }
 
 /* Results */
@@ -186,6 +192,7 @@
 
 .comments-results__header h2 {
     margin: 0;
+    font-family: 'Roboto', sans-serif;
     font-size: 19px;
     font-weight: 650;
 }
@@ -239,7 +246,7 @@
 }
 
 .comments-results__empty button:hover {
-    background: var(--comment-hover, #eeeeee);
+    background: var(--comments-hover);
 }
 
 /* Responsive layout */

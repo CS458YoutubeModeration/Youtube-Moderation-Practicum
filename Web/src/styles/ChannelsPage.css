@@ -1,0 +1,168 @@
+
+/* Channel management page */
+
+.channels-page {
+    color: var(--text-primary);
+}
+
+.channels-add-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 8px 12px;
+    border: 1px solid var(--border-color, #dedede);
+    border-radius: 6px;
+    background: var(--bg-primary, #ffffff);
+    color: var(--text-primary, #242424);
+    font: inherit;
+    font-size: 13px;
+    font-weight: var(--weight-medium, 500);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--transition-speed, 150ms) ease, border-color var(--transition-speed, 150ms) ease;
+}
+
+    .channels-add-button:hover {
+        background: var(--bg-tertiary, #eeeeee);
+        color: var(--text-primary, #242424);
+    }
+
+    .channels-add-button:focus-visible {
+        outline: 2px solid var(--focus-ring, #c30027);
+        outline-offset: 2px;
+    }
+
+@media (max-width: 560px) {
+    .channels-add-button {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .channels-add-button {
+        transition: none;
+    }
+}
+
+
+.channels-page__actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+    .channels-page__actions button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+
+
+/* Combined statistics */
+
+.channels-overview {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-4);
+    margin-bottom: var(--space-2);
+}
+
+.channels-stat-card {
+    min-width: 0;
+}
+
+.channels-stat-card__label {
+    margin: 0 0 var(--space-2);
+    color: var(--text-secondary);
+    font-size: var(--font-body);
+    font-weight: var(--weight-medium);
+}
+
+.channels-stat-card__value {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: var(--text-h1);
+    font-weight: var(--weight-semibold);
+    line-height: var(--line-height-heading);
+    overflow-wrap: anywhere;
+}
+
+/* Channel list */
+
+.channels-list-section__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-4);
+}
+
+    .channels-list-section__header h2 {
+        margin: 0;
+    }
+
+    .channels-list-section__header p {
+        margin: var(--space-1) 0 0;
+        color: var(--text-secondary);
+    }
+
+.channels-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+}
+
+/* Empty state */
+
+.channels-empty {
+    padding: var(--space-6);
+    text-align: center;
+}
+
+    .channels-empty h3 {
+        margin-bottom: var(--space-2);
+    }
+
+    .channels-empty p {
+        margin-bottom: var(--space-4);
+        color: var(--text-secondary);
+    }
+
+/* Responsive layout */
+
+@media (max-width: 900px) {
+    .channels-overview {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .channels-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 560px) {
+    .channels-page {
+        padding: var(--space-4) var(--space-3);
+    }
+
+    .channels-page__header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .channels-add-button {
+        width: 100%;
+    }
+
+    .channels-overview {
+        gap: var(--space-3);
+    }
+
+    .channels-stat-card {
+        padding: var(--space-3);
+    }
+
+    .channels-stat-card__value {
+        font-size: var(--text-h2);
+    }
+}

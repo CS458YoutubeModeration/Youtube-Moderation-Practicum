@@ -1,18 +1,6 @@
-// Basic card for comments
-// should display the comment's:
-// > text
-// > author
-// > profile picture
-// > timestamp
-// > (edited)
-// > likes
-// > if it's marked for review
-// > if it's hidden
-// > time last collected
-
-// Web/src/components/comments/CommentCard.jsx
-
-import { useState } from "react";
+// src/components/CommentCard.jsx
+import { useMemo } from "react";
+import ContextMenu from "./ContextMenu";
 import "../styles/CommentCard.css";
 
 function getInitial(name) {
@@ -21,12 +9,14 @@ function getInitial(name) {
 
 function CommentCard({
     comment,
-    onMarkForReview,
-    onToggleHidden,
+    isReply = false,
+    onToggleReviewed,
+    onToggleFlag,
+    onRefresh,
+    onFilterByVideo,
+    onFilterByAuthor,
     onOpenOnYouTube,
 }) {
-    const [menuOpen, setMenuOpen] = useState(false);
-
     const {
         authorName,
         authorHandle,
@@ -35,20 +25,80 @@ function CommentCard({
         isEdited,
         text,
         likeCount,
-        markedForReview,
+        needsReview,
+        isReviewed,
         isHidden,
-        lastCollectedAt,
     } = comment;
 
     const author = authorHandle || authorName || "Unknown user";
 
-    function runAction(action) {
-        setMenuOpen(false);
-        action?.(comment);
-    }
+    const menuItems = useMemo(() => {
+        const items = [];
+
+        if (onRefresh) {
+            items.push({
+                id: "refresh",
+                label: "Refresh comment",
+                onClick: () => onRefresh(comment),
+            });
+        }
+
+        if (onFilterByVideo) {
+            items.push({
+                id: "filter-video",
+                label: "Filter by this video",
+                onClick: () => onFilterByVideo(comment),
+            });
+        }
+
+        if (onFilterByAuthor) {
+            items.push({
+                id: "filter-author",
+                label: "Filter by this author",
+                onClick: () => onFilterByAuthor(comment),
+            });
+        }
+
+        if (onOpenOnYouTube) {
+            items.push({
+                id: "open-youtube",
+                label: "Open on YouTube",
+                onClick: () => onOpenOnYouTube(comment),
+            });
+        }
+
+        return items;
+    }, [
+        comment,
+        onRefresh,
+        onFilterByVideo,
+        onFilterByAuthor,
+        onOpenOnYouTube,
+    ]);
 
     return (
-        <article className={`comment-card${isHidden ? " comment-card--hidden" : ""}`}>
+        <article
+            className={[
+                "comment-card",
+                isReply ? "comment-card--reply" : "",
+                isHidden ? "comment-card--hidden" : "",
+            ]
+                .filter(Boolean)
+                .join(" ")}
+        >
+            <div className="comment-card__review-control">
+                <input
+                    type="checkbox"
+                    checked={!!isReviewed}
+                    onChange={(event) =>
+                        onToggleReviewed?.(comment, event.target.checked)
+                    }
+                    disabled={!onToggleReviewed}
+                    aria-label={`Mark comment by ${author} as reviewed`}
+                    title="Mark as reviewed"
+                />
+            </div>
+
             <div className="comment-card__avatar">
                 {avatarUrl ? (
                     <img src={avatarUrl} alt="" />
@@ -66,9 +116,49 @@ function CommentCard({
                     </span>
 
                     {timestamp && (
-                        <span className="comment-card__timestamp">
-                            {timestamp}
-                        </span>
+                        <a
+                            className="comment-card__timestamp"
+                            href={
+                                comment.videoId && comment.id
+                                    ? `https://www.youtube.com/watch?v=${encodeURIComponent(
+                                        comment.videoId
+                                    )}&lc=${encodeURIComponent(comment.id)}`
+                                    : undefined
+                            }
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(event) => {
+                                if (!comment.videoId || !comment.id) {
+                                    event.preventDefault();
+                                }
+                            }}
+                            title="Open comment on YouTube"
+                        >
+                            {new Date(timestamp).toLocaleString()}
+                        </a>
+                    )}
+
+                    {onToggleFlag && (
+                        <button
+                            type="button"
+                            className={`comment-card__flag-button${needsReview ? " comment-card__flag-button--active" : ""
+                                }`}
+                            onClick={() => onToggleFlag(comment, !needsReview)}
+                            aria-label={
+                                needsReview
+                                    ? "Remove review flag"
+                                    : "Flag comment for review"
+                            }
+                            aria-pressed={!!needsReview}
+                            title={
+                                needsReview
+                                    ? "Remove review flag"
+                                    : "Flag comment for review"
+                            }
+                        >
+                            <span aria-hidden="true">⚑</span>
+                            {needsReview ? "Flagged" : "Flag"}
+                        </button>
                     )}
 
                     {isEdited && (
@@ -87,85 +177,31 @@ function CommentCard({
                         <span aria-hidden="true">♥</span>{" "}
                         {likeCount ?? 0} likes
                     </span>
-
-                    {lastCollectedAt && (
-                        <span>
-                            Last collected: {lastCollectedAt}
-                        </span>
-                    )}
                 </div>
 
                 <div className="comment-card__statuses">
-                    {markedForReview && (
-                        <span className="comment-card__status comment-card__status--review">
-                            Marked for review
+                    {isReviewed && (
+                        <span className="comment-card__status comment-card__status--reviewed">
+                            Reviewed
                         </span>
                     )}
 
                     {isHidden && (
                         <span className="comment-card__status comment-card__status--hidden">
-                            Hidden
+                            Hidden locally
                         </span>
                     )}
                 </div>
             </div>
 
-            <div className="comment-card__menu-container">
-                <button
-                    type="button"
-                    className="comment-card__menu-button"
-                    aria-label={`Moderation actions for ${author}'s comment`}
-                    aria-haspopup="menu"
-                    aria-expanded={menuOpen}
-                    onClick={() => setMenuOpen((open) => !open)}
-                >
-                    <span aria-hidden="true">⋮</span>
-                </button>
-
-                {menuOpen && (
-                    <div className="comment-card__menu" role="menu">
-                        {onMarkForReview && (
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() =>
-                                    runAction(onMarkForReview)
-                                }
-                            >
-                                {markedForReview
-                                    ? "Remove review flag"
-                                    : "Mark for review"}
-                            </button>
-                        )}
-
-                        {onToggleHidden && (
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() =>
-                                    runAction(onToggleHidden)
-                                }
-                            >
-                                {isHidden
-                                    ? "Unhide comment"
-                                    : "Hide comment"}
-                            </button>
-                        )}
-
-                        {onOpenOnYouTube && (
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() =>
-                                    runAction(onOpenOnYouTube)
-                                }
-                            >
-                                Open on YouTube
-                            </button>
-                        )}
-                    </div>
-                )}
-            </div>
+            {menuItems.length > 0 && (
+                <div className="comment-card__menu-container">
+                    <ContextMenu
+                        label={`Actions for ${author}'s comment`}
+                        items={menuItems}
+                    />
+                </div>
+            )}
         </article>
     );
 }

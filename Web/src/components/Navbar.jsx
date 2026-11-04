@@ -1,33 +1,107 @@
+
+import { NavLink } from 'react-router-dom'
 import '../styles/Navbar.css'
 
-function Navbar() {
+const navigationGroups = [
+    {
+        label: 'MAIN MENU',
+        items: [
+            { name: 'Dashboard', path: '/', icon: '▦' },
+            { name: 'Comments', path: '/comments', icon: '☰' },
+            { name: 'Videos', path: '/videos', icon: '▶' },
+            { name: 'Channels', path: '/channels', icon: '▣' },
+            { name: 'Statistics', path: '/statistics', icon: '▥' },
+        ],
+    },
+    {
+        label: 'MANAGEMENT',
+        items: [
+            { name: 'Moderators', path: '/users', icon: '♙' },
+            { name: 'Settings', path: '/profile', icon: '⚙' },
+        ],
+    },
+]
+
+function Navbar({ sidebarCollapsed, toggleSidebar }) {
     return (
-        <nav className="navbar">
-            <div className="navbar-left">
-                <select className="channel-selector" defaultValue="">
-                    <option value="" disabled>
-                        Select Channel
-                    </option>
-                    <option value="channel1">Channel 1</option>
-                    <option value="channel2">Channel 2</option>
-                </select>
-            </div>
-
-            <div className="navbar-midLeft">
-                <button className="allComments-button" type="button">All Comments</button>
-            </div>
-
-            <div className="navbar-midRight">
-                <button className="moderators-button" type="button">Channel Moderators</button>
-            </div>
-
-            <div className="navbar-right">
-                <button className="profile-button" type="button">
-                    <span className="profile-icon">U</span>
+        <>
+            <header className="topbar">
+                <button
+                    className="sidebar-toggle"
+                    type="button"
+                    onClick={toggleSidebar}
+                    aria-label={
+                        sidebarCollapsed ? 'Open sidebar' : 'Close sidebar'
+                    }
+                    aria-expanded={!sidebarCollapsed}
+                    aria-controls="app-sidebar"
+                >
+                    ☰
                 </button>
-            </div>
-        </nav>
 
+                <NavLink to="/" className="brand">
+                    <img
+                        src="/src/assets/logo-white.png"
+                        alt="ChannelSide"
+                        className="brand-logo"
+                    />
+                    <span className="brand-name">ChannelSide</span>
+                </NavLink>
+
+                <div className="topbar-actions">
+                    <button
+                        className="topbar-icon"
+                        type="button"
+                        aria-label="Notifications"
+                        title="Notifications"
+                    >
+                        <img
+                            src="/src/assets/bell.png"
+                            alt=""
+                            className="Notification-Bell-Icon"
+                        />
+                    </button>
+
+                    <NavLink
+                        to="/channels"
+                        className="profile-button"
+                        aria-label="Profile"
+                        title="Profile"
+                    >
+                        U
+                    </NavLink>
+                </div>
+            </header>
+
+            <aside
+                id="app-sidebar"
+                className="sidebar"
+                aria-label="Main navigation"
+            >
+                {navigationGroups.map((group) => (
+                    <section className="nav-group" key={group.label}>
+                        <p className="nav-group-title">{group.label}</p>
+
+                        {group.items.map((item) => (
+                            <NavLink
+                                key={item.path}
+                                to={item.path}
+                                end={item.path === '/'}
+                                className={({ isActive }) =>
+                                    `nav-link${isActive ? ' active' : ''}`
+                                }
+                            >
+                                <span className="nav-icon" aria-hidden="true">
+                                    {item.icon}
+                                </span>
+                                <span>{item.name}</span>
+                            </NavLink>
+                        ))}
+                    </section>
+                ))}
+                
+            </aside>
+        </>
     )
 }
 

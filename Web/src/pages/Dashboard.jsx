@@ -3,7 +3,7 @@ function Dashboard() {
     return (
         <div className="dashboard">
             <section className="dashboard-hero">
-                <h1>YouTube Moderation Tool</h1>
+                <h1>ChannelSide</h1>
 
                 <p>
                     A centralized application for searching, reviewing, and

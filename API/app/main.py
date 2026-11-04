@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from app.routers import comments, videos
+from app.routers import comments, videos, channels, scans
 from fastapi.middleware.cors import CORSMiddleware
 
 
@@ -18,8 +18,5 @@ app.add_middleware(
 
 app.include_router(videos.router)
 app.include_router(comments.router)
-
-
-@app.get("/health")
-def health_check():
-    return {"status": "ok"}
+app.include_router(channels.router)
+app.include_router(scans.router)

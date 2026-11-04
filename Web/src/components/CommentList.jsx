@@ -1,9 +1,14 @@
 // Web/src/components/CommentList.jsx
-// Formats multiple CommentThreads
-
 import CommentThread from "./CommentThread";
 
-function CommentList({ threads = [] }) {
+function CommentList({
+    threads = [],
+    onToggleReviewed,
+    onRefresh,
+    onFilterByVideo,
+    onFilterByAuthor,
+    onOpenOnYouTube,
+}) {
     if (threads.length === 0) {
         return (
             <p className="comment-list__empty">
@@ -18,6 +23,11 @@ function CommentList({ threads = [] }) {
                 <CommentThread
                     key={thread.comment.id}
                     thread={thread}
+                    onToggleReviewed={onToggleReviewed}
+                    onRefresh={onRefresh}
+                    onFilterByVideo={onFilterByVideo}
+                    onFilterByAuthor={onFilterByAuthor}
+                    onOpenOnYouTube={onOpenOnYouTube}
                 />
             ))}
         </div>

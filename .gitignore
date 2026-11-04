@@ -10,3 +10,5 @@
 .env/
 /.env
 .python-version
+/Extension/node_modules/
+/Extension/dist/
