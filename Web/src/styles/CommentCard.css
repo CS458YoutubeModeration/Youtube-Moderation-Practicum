@@ -27,9 +27,9 @@
     gap: 12px;
     width: 100%;
     box-sizing: border-box;
-    padding: 16px;
-    border-bottom: 1px solid var(--comment-divider);
-    background: var(--comment-background);
+    padding: 10px 16px 8px 0px;
+    /*border-bottom: 1px solid var(--comment-divider);
+    background: var(--comment-background);*/
     color: var(--comment-text);
     overflow: visible;
 }
@@ -109,6 +109,7 @@
     font-family: "Roboto", sans-serif;
     font-size: 13px;
     font-weight: 600;
+    cursor: pointer;
 }
 
 .comment-card__timestamp,
@@ -186,9 +187,8 @@
 /* Replies */
 
 .comment-card--reply {
-    margin-left: 28px;
     width: calc(100% - 28px);
-    padding: 12px 16px;
+    padding: 12px 16px 16px 12px;
     border-bottom: 0;
     border-left: 2px solid var(--comment-divider);
 }
@@ -210,6 +210,7 @@
         flex-basis: 34px;
         width: 34px;
         height: 34px;
+        cursor: pointer;
     }
 
     .comment-card--reply {
@@ -258,3 +259,65 @@
     .comment-card__timestamp:hover {
         color: var(--text-primary, #222);
     }
+
+
+.comment-card__context-label {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-size: var(--font-small);
+    font-weight: var(--weight-medium);
+}
+
+
+/* Context and matching indicators */
+
+.comment-card--context {
+    opacity: 0.85;
+}
+
+.comment-card--matched {
+    opacity: 1;
+}
+
+.comment-card__context-label,
+.comment-card__matched-label {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.comment-card__context-label {
+    background: var(--secondary-background, #eaeaea);
+    color: var(--text-secondary, #666);
+}
+
+.comment-card__matched-label {
+    background: rgba(195, 0, 39, 0.1);
+    color: var(--brand-color, #c30027);
+}
+
+/* Author filtering */
+
+.comment-card__author,
+.comment-card__avatar img,
+.comment-card__avatar span {
+    cursor: pointer;
+}
+
+/* Thread hierarchy */
+
+.comment-card--reply {
+    width: 100%;
+}
+
+.comment-card--has-replies {
+    padding-bottom: 0px;
+}

@@ -1,5 +1,6 @@
 // pages/VideoManagement.jsx
 import { useEffect, useState, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import VideoCard from "../components/VideoCard";
 import { getVideos } from "../api/videos";
 import "../styles/ManagementPage.css";
@@ -110,7 +111,7 @@ function Videos({ channelId }) {
             video_id: video.youtubeVideoId,
         });
 
-        window.location.href = `/comments?${params.toString()}`;
+        navigate(`/comments?${params.toString()}`);
     }
 
     function renameVideo(video) {

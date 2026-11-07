@@ -1,48 +1,89 @@
 /* Web/src/components/CommentThread.css */
 
+
 .comment-thread {
-    border-bottom: 1px solid var(--comment-divider, #dedede);
+    position: relative;
+    min-width: 0;
 }
 
-.comment-thread__replies {
-    padding: 0 16px 12px 68px;
+.comment-thread--root {
+    margin-left: 0;
+}
+
+.comment-thread--reply {
+    margin-left: 0px;
+    padding-left: 0px;
+    /*border-left: 2px solid var(--border-color, #d5d5d5);*/
+}
+
+.comment-thread__card {
+    min-width: 0;
+}
+
+.comment-thread__controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 6px 0 8px 12px;
 }
 
 .comment-thread__toggle,
 .comment-thread__load-more {
     padding: 6px 10px;
+    margin: 0px 0px 0px 28px;
     border: none;
-    border-radius: 4px;
     background: transparent;
-    color: var(--management-primary, #3978c5);
+    color: var(--text-secondary, #777);
     font: inherit;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 12px;
     cursor: pointer;
+    border-radius: 4px;
 }
 
     .comment-thread__toggle:hover,
     .comment-thread__load-more:hover {
-        background: var(--management-hover, #e9edf2);
+        background: var(--hover-background, rgba(128, 128, 128, 0.12));
+        color: var(--text-primary, #222);
     }
 
-.comment-thread__reply-list {
-    margin-top: 8px;
+.comment-thread__load-more {
+    color: var(--brand-color, #c30027);
+}
+
+    .comment-thread__toggle:disabled,
+    .comment-thread__load-more:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+.comment-thread__replies {
+    display: flex;
+    flex-direction: column;
+    gap: 0px;
+    margin-top: 0px;
 }
 
 .comment-thread__error {
-    color: var(--management-danger, #c62828);
-    font-size: 13px;
-}
-
-.comment-thread__loading {
-    color: var(--comment-muted, #777);
-    font-size: 13px;
+    margin: 6px 0 8px 12px;
+    color: var(--error-color, #d32f2f);
+    font-size: 12px;
 }
 
 @media (max-width: 600px) {
-    .comment-thread__replies {
-        padding-left: 24px;
-        padding-right: 8px;
+    .comment-thread--reply {
+        margin-left: 12px;
+        padding-left: 8px;
     }
+
+    .comment-thread__controls {
+        gap: 6px;
+    }
+}
+
+.comment-thread__summary {
+    margin: 4px 0 8px;
+    padding-left: 12px;
+    color: var(--text-secondary);
+    font-size: 12px;
 }

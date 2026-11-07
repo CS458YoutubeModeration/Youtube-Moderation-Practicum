@@ -1,13 +1,15 @@
 // src/pages/Comments.jsx
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useNotification } from "../hooks/useNotification";
 
-import CommentCard from "../components/CommentCard";
+import CommentList from "../components/CommentList";
 import "../styles/ManagementPage.css";
+
 import {
     getComments,
     getComment,
+    getCommentReplies,
     markCommentReviewed,
     flagComment,
 } from "../api/comments";
@@ -24,38 +26,64 @@ const DEFAULT_FILTERS = {
     dateRange: "any",
     minLikes: "",
     maxLikes: "",
+    showReplies: false,
+    showParents: false,
+    // showAllContext: false,
     edited: "all",
     visibility: "all",
     collectedWithin: "any",
 };
 
+function getInitialFilters(searchParams) {
+    return {
+        ...DEFAULT_FILTERS,
+        channel_id: searchParams.get("channel_id") ?? "",
+        video_id: searchParams.get("video_id") ?? "",
+        author_channel_id:
+            searchParams.get("author_channel_id") ?? "",
+        text: searchParams.get("text") ?? "",
+        handle: searchParams.get("handle") ?? "",
+        exactHandle: searchParams.get("exact_handle") === "true",
+        sort: searchParams.get("sort") ?? "newest",
+        status: searchParams.get("status") ?? "all",
+        dateRange: searchParams.get("date_range") ?? "any",
+        minLikes: searchParams.get("min_likes") ?? "",
+        maxLikes: searchParams.get("max_likes") ?? "",
+        showReplies: searchParams.get("show_replies") === "true",
+        showParents: searchParams.get("show_parents") === "true",
+        //showAllContext:
+        //    searchParams.get("show_all_context") === "true",
+        edited: searchParams.get("edited") ?? "all",
+        visibility: searchParams.get("visibility") ?? "all",
+        collectedWithin:
+            searchParams.get("collected_within") ?? "any",
+    };
+}
+
 function Comments() {
     const { notify } = useNotification();
     const [searchParams, setSearchParams] = useSearchParams();
 
-    const [filters, setFilters] = useState(() => ({
-        ...DEFAULT_FILTERS,
-        channel_id: searchParams.get("channel_id") ?? "",
-        author_channel_id: searchParams.get("author_channel_id") ?? "",
-        video_id: searchParams.get("video_id") ?? "",
-        text: searchParams.get("text") ?? "",
-        handle: searchParams.get("handle") ?? "",
-        sort: searchParams.get("sort") ?? "newest",
-        status: searchParams.get("status") ?? "all",
-    }));
+    const [filters, setFilters] = useState(() =>
+        getInitialFilters(searchParams)
+    );
 
     const [advancedOpen, setAdvancedOpen] = useState(false);
+
     const [pageSize, setPageSize] = useState(24);
     const [page, setPage] = useState(1);
+
     const [result, setResult] = useState({
         items: [],
         total: 0,
         page: 1,
-        page_size: pageSize,
+        page_size: 24,
     });
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+
+    const resultsHeadingRef = useRef(null);
 
     const updateFilter = useCallback((name, value) => {
         setFilters((current) => ({
@@ -66,30 +94,69 @@ function Comments() {
         setPage(1);
     }, []);
 
+    const handleContextFilterChange = useCallback(
+        (name, checked) => {
+            setFilters((current) => {
+                const updated = {
+                    ...current,
+                    [name]: checked,
+                };
+
+                //if (name === "showAllContext" && checked) {
+                //    updated.showReplies = true;
+                //    updated.showParents = true;
+                //}
+
+                return updated;
+            });
+
+            setPage(1);
+        },
+        []
+    );
+
+    const scrollToResults = () => {
+        resultsHeadingRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+        });
+    };
+
     const clearFilters = useCallback(() => {
         setFilters({ ...DEFAULT_FILTERS });
         setPage(1);
         setSearchParams({});
     }, [setSearchParams]);
 
+    // Fetch matching comments and their requested context.
     useEffect(() => {
         const params = {
             page,
             page_size: pageSize,
+
             channel_id: filters.channel_id,
             video_id: filters.video_id,
             author_channel_id: filters.author_channel_id,
+
             text: filters.text,
             handle: filters.handle,
             exact_handle: filters.exactHandle,
+
             sort: filters.sort,
             status: filters.status,
+
             date_range: filters.dateRange,
             min_likes: filters.minLikes,
             max_likes: filters.maxLikes,
+
             edited: filters.edited,
             visibility: filters.visibility,
             collected_within: filters.collectedWithin,
+
+            // Always send all three booleans.
+            show_replies: filters.showReplies,
+            show_parents: filters.showParents,
+            // show_all_context: filters.showAllContext,
         };
 
         for (const [key, value] of Object.entries(params)) {
@@ -97,15 +164,11 @@ function Comments() {
                 value === "" ||
                 value === "all" ||
                 value === "any" ||
-                value === false ||
                 value == null
             ) {
                 delete params[key];
             }
         }
-
-        params.page = page;
-        params.page_size = pageSize;
 
         let cancelled = false;
 
@@ -117,7 +180,13 @@ function Comments() {
                 const data = await getComments(params);
 
                 if (!cancelled) {
-                    setResult(data);
+                    setResult({
+                        ...data,
+                        items: data.items ?? [],
+                        total: data.total ?? 0,
+                        page: data.page ?? page,
+                        page_size: data.page_size ?? pageSize,
+                    });
                 }
             } catch (err) {
                 if (!cancelled) {
@@ -145,20 +214,57 @@ function Comments() {
     useEffect(() => {
         const params = new URLSearchParams();
 
-        for (const key of [
+        const stringFilters = [
             "channel_id",
             "video_id",
+            "author_channel_id",
             "text",
             "handle",
             "sort",
             "status",
-        ]) {
+            "dateRange",
+            "minLikes",
+            "maxLikes",
+            "edited",
+            "visibility",
+            "collectedWithin",
+        ];
+
+        const urlNames = {
+            dateRange: "date_range",
+            minLikes: "min_likes",
+            maxLikes: "max_likes",
+            collectedWithin: "collected_within",
+        };
+
+        for (const key of stringFilters) {
             const value = filters[key];
 
-            if (value && value !== "all" && value !== "any") {
-                params.set(key, value);
+            if (
+                value !== "" &&
+                value !== "all" &&
+                value !== "any" &&
+                value != null
+            ) {
+                params.set(urlNames[key] ?? key, value);
             }
         }
+
+        if (filters.exactHandle) {
+            params.set("exact_handle", "true");
+        }
+
+        if (filters.showReplies) {
+            params.set("show_replies", "true");
+        }
+
+        if (filters.showParents) {
+            params.set("show_parents", "true");
+        }
+
+        //if (filters.showAllContext) {
+        //    params.set("show_all_context", "true");
+        //}
 
         setSearchParams(params, { replace: true });
     }, [filters, setSearchParams]);
@@ -168,45 +274,53 @@ function Comments() {
         Math.ceil(result.total / pageSize)
     );
 
+    // Update a comment in the current flat result set.
+    const updateResultComment = useCallback(
+        (updatedComment) => {
+            setResult((previous) => ({
+                ...previous,
+                items: previous.items.map((item) =>
+                    item.id === updatedComment.id
+                        ? {
+                            ...item,
+                            ...updatedComment,
+                            is_matched: item.is_matched,
+                            is_context: item.is_context,
+                        }
+                        : item
+                ),
+            }));
+        },
+        []
+    );
+
     const handleToggleReviewed = async (comment, reviewed) => {
         try {
             const updatedComment = await markCommentReviewed(
                 comment.id,
                 reviewed
             );
-            notify(`Comment ${reviewed ? "marked as reviewed" : "marked as unreviewed"}.`, "success", 2000);
-            setResult((previous) => ({
-                ...previous,
-                items: previous.items.map((item) =>
-                    item.id === updatedComment.id
-                        ? updatedComment
-                        : item
-                ),
-            }));
-        } catch (error) {
-            console.error("Failed to update comment review status:", error);
+
+            notify(
+                `Comment ${reviewed
+                    ? "marked as reviewed"
+                    : "marked as unreviewed"}.`,
+                "success",
+                2000
+            );
+
+            updateResultComment(updatedComment);
+            return updatedComment;
+        } catch (err) {
+            console.error(
+                "Failed to update comment review status:",
+                err
+            );
+
             setError("Failed to update comment review status.");
+            throw err;
         }
     };
-
-    const handleRefreshComment = useCallback(async (comment) => {
-        try {
-            const updated = await getComment(comment.id);
-            notify("Comment refreshed successfully.", "success", 2000);
-            setResult((current) => ({
-                ...current,
-                items: current.items.map((item) =>
-                    item.id === comment.id ? updated : item
-                ),
-            }));
-        } catch (err) {
-            setError(
-                err.response?.data?.detail ??
-                err.message ??
-                "Failed to refresh comment."
-            );
-        }
-    }, []);
 
     const handleToggleFlag = async (comment, flagged) => {
         try {
@@ -215,33 +329,74 @@ function Comments() {
                 flagged
             );
 
-            setResult(previous => ({
-                ...previous,
-                items: previous.items.map(item =>
-                    item.id === updatedComment.id
-                        ? updatedComment
-                        : item
-                ),
-            }));
-        } catch (error) {
-            console.error("Failed to update comment flag:", error);
+            updateResultComment(updatedComment);
+            return updatedComment;
+        } catch (err) {
+            console.error(
+                "Failed to update comment flag:",
+                err
+            );
+
             setError("Failed to update comment flag.");
+            throw err;
         }
     };
 
+    const handleRefreshComment = useCallback(async (comment) => {
+        try {
+            const updated = await getComment(comment.id);
+
+            notify(
+                "Comment refreshed successfully.",
+                "success",
+                2000
+            );
+
+            updateResultComment(updated);
+            return updated;
+        } catch (err) {
+            setError(
+                err.response?.data?.detail ??
+                err.message ??
+                "Failed to refresh comment."
+            );
+        }
+    }, [notify, updateResultComment]);
+
+
+    const handleLoadReplies = useCallback(
+        async (comment, pagination) => {
+            return getCommentReplies(comment.id, {
+                page: pagination.page,
+                pageSize: pagination.page_size,
+                excludeIds: pagination.exclude_ids ?? [],
+            });
+        },
+        []
+    );
+
+
     const handleFilterByVideo = useCallback(
         (comment) => {
-            updateFilter("video_id", comment.video_id);
+            const videoId = comment.video_id ?? comment.videoId;
+
+            if (videoId) {
+                updateFilter("video_id", videoId);
+            }
         },
         [updateFilter]
     );
 
     const handleFilterByAuthor = useCallback(
         (comment) => {
-            if (comment.author_channel_id) {
+            const authorChannelId =
+                comment.author_channel_id ??
+                comment.authorChannelId;
+
+            if (authorChannelId) {
                 updateFilter(
                     "author_channel_id",
-                    comment.author_channel_id
+                    authorChannelId
                 );
             }
         },
@@ -249,12 +404,32 @@ function Comments() {
     );
 
     const handleOpenOnYouTube = useCallback((comment) => {
+        const videoId = comment.video_id ?? comment.videoId;
+
+        if (!videoId || !comment.id) {
+            return;
+        }
+
         const url = new URL("https://www.youtube.com/watch");
-        url.searchParams.set("v", comment.video_id);
+
+        url.searchParams.set("v", videoId);
         url.searchParams.set("lc", comment.id);
 
-        window.open(url.toString(), "_blank", "noopener,noreferrer");
+        window.open(
+            url.toString(),
+            "_blank",
+            "noopener,noreferrer"
+        );
     }, []);
+
+    const activeFilterCount = Object.entries(filters).filter(
+        ([key, value]) =>
+            key !== "sort" &&
+            value !== "" &&
+            value !== "all" &&
+            value !== "any" &&
+            value !== false
+    ).length;
 
     return (
         <main className="management-page">
@@ -352,10 +527,42 @@ function Comments() {
                     </label>
                 </div>
 
+                <div className="management-filters__context-options">
+                    <label className="management-field__checkbox">
+                        <input
+                            type="checkbox"
+                            checked={filters.showReplies}
+                            onChange={(event) =>
+                                handleContextFilterChange(
+                                    "showReplies",
+                                    event.target.checked
+                                )
+                            }
+                        />
+                        Show replies
+                    </label>
+
+                    <label className="management-field__checkbox">
+                        <input
+                            type="checkbox"
+                            checked={filters.showParents}
+                            onChange={(event) =>
+                                handleContextFilterChange(
+                                    "showParents",
+                                    event.target.checked
+                                )
+                            }
+                        />
+                        Show parents
+                    </label>
+                </div>
+
                 <button
                     type="button"
                     className="management-filters__toggle"
-                    onClick={() => setAdvancedOpen((open) => !open)}
+                    onClick={() =>
+                        setAdvancedOpen((open) => !open)
+                    }
                     aria-expanded={advancedOpen}
                 >
                     {advancedOpen
@@ -471,14 +678,7 @@ function Comments() {
 
                 <div className="management-filters__footer">
                     <span>
-                        {Object.entries(filters).filter(
-                            ([key, value]) =>
-                                !["sort"].includes(key) &&
-                                value !== "" &&
-                                value !== "all" &&
-                                value !== "any" &&
-                                value !== false
-                        ).length} active filters
+                        {activeFilterCount} active filters
                     </span>
 
                     <button
@@ -494,11 +694,12 @@ function Comments() {
             <section className="management-results">
                 <header className="management-results__header">
                     <div>
-                        <h2>Results</h2>
+                        <h2 ref={resultsHeadingRef}>Results</h2>
                         <p>
                             {result.total} comments found
                         </p>
                     </div>
+
                     <label className="management-field management-results__page-size">
                         <span>Per page</span>
                         <select
@@ -527,26 +728,26 @@ function Comments() {
                     </div>
                 ) : result.items.length > 0 ? (
                     <>
-                        <div className="management-results__list">
-                            {result.items.map((comment) => (
-                                <CommentCard
-                                    key={comment.id}
-                                    comment={comment}
-                                    onToggleReviewed={handleToggleReviewed}
-                                    onToggleFlag={handleToggleFlag}
-                                    onRefresh={handleRefreshComment}
-                                    onFilterByVideo={handleFilterByVideo}
-                                    onFilterByAuthor={handleFilterByAuthor}
-                                    onOpenOnYouTube={handleOpenOnYouTube}
-                                />
-                            ))}
-                        </div>
+                        <CommentList
+                            comments={result.items}
+                            onToggleReviewed={handleToggleReviewed}
+                            onToggleFlag={handleToggleFlag}
+                            onRefresh={handleRefreshComment}
+                            onFilterByVideo={handleFilterByVideo}
+                            onFilterByAuthor={handleFilterByAuthor}
+                            onOpenOnYouTube={handleOpenOnYouTube}
+                            onLoadReplies={handleLoadReplies}
+                        />
 
                         <div className="management-pagination">
                             <button
+                                type="button"
                                 className="management-button"
                                 disabled={page <= 1}
-                                onClick={() => setPage((current) => current - 1)}
+                                onClick={() => {
+                                    setPage((current) => current - 1);
+                                    scrollToResults();
+                                }}
                             >
                                 Previous
                             </button>
@@ -556,9 +757,13 @@ function Comments() {
                             </span>
 
                             <button
+                                type="button"
                                 className="management-button"
                                 disabled={page >= totalPages}
-                                onClick={() => setPage((current) => current + 1)}
+                                onClick={() => {
+                                    setPage((current) => current + 1);
+                                    scrollToResults();
+                                }}
                             >
                                 Next
                             </button>
@@ -567,8 +772,13 @@ function Comments() {
                 ) : (
                     <div className="management-empty">
                         <h3>No comments found</h3>
-                        <p>Try changing your search terms or removing filters.</p>
-                        <button type="button" onClick={clearFilters}>
+                        <p>
+                            Try changing your search terms or removing filters.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={clearFilters}
+                        >
                             Clear all filters
                         </button>
                     </div>

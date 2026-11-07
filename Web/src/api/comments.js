@@ -1,6 +1,8 @@
 import axios from "../AxiosConfig";
 
 export function normalizeComment(comment) {
+    if (!comment) return null;
+
     return {
         ...comment,
 
@@ -21,6 +23,12 @@ export function normalizeComment(comment) {
 
         needsReview: comment.needs_review ?? false,
         isReviewed: comment.is_reviewed ?? false,
+
+        parent_id: comment.parent_id ?? null,
+        is_matched: comment.is_matched ?? true,
+        is_context: comment.is_context ?? false,
+        reply_count: comment.reply_count ?? comment.total_reply_count ?? 0,
+        reply_page: comment.reply_page ?? 0,
     };
 }
 
@@ -41,23 +49,43 @@ export async function getComment(commentId) {
     return normalizeComment(response.data);
 }
 
+export async function getCommentParents(commentIds) {
+    const response = await api.post("/comments/context/parents", {
+        comment_ids: commentIds,
+    });
+
+    return response.data;
+}
+
 export async function getCommentReplies(
     commentId,
-    { page = 1, pageSize = 20 } = {}
+    {
+        page = 1,
+        pageSize = 15,
+        excludeIds = [],
+        signal,
+    } = {}
 ) {
+    const params = new URLSearchParams({
+        page: String(page),
+        page_size: String(pageSize),
+    });
+
+    for (const id of excludeIds) {
+        params.append("exclude_ids", id);
+    }
+
     const response = await axios.get(
         `/comments/${encodeURIComponent(commentId)}/replies`,
         {
-            params: {
-                page,
-                page_size: pageSize,
-            },
+            params,
+            signal,
         }
     );
 
     return {
         ...response.data,
-        items: response.data.items.map(normalizeComment),
+        items: (response.data.items ?? []).map(normalizeComment),
     };
 }
 
