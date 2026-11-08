@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useNotification } from "../hooks/useNotification";
 
-import CommentList from "../components/CommentList";
+import CommentList from "../components/comments/CommentList";
 import "../styles/ManagementPage.css";
 
 import {

@@ -1,7 +1,7 @@
-// Web/src/components/CommentThread.jsx
+// Web/src/components/comments/CommentThread.jsx
 import { useEffect, useState } from "react";
 import CommentCard from "./CommentCard";
-import "../styles/CommentThread.css";
+import "../../styles/comments/CommentThread.css";
 
 const REPLY_PAGE_SIZE = 15;
 

@@ -1,6 +1,6 @@
 // Web/src/components/CommentList.jsx
 import CommentThread from "./CommentThread";
-import "../styles/CommentList.css";
+import "../../styles/comments/CommentList.css";
 
 export function buildCommentTree(comments = []) {
     const nodes = new Map();

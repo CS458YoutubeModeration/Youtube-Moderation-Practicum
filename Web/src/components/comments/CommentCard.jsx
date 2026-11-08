@@ -1,7 +1,7 @@
-// src/components/CommentCard.jsx
+// src/components/comments/CommentCard.jsx
 import { useMemo } from "react";
-import ContextMenu from "./ContextMenu";
-import "../styles/CommentCard.css";
+import ContextMenu from "../ContextMenu";
+import "../../styles/comments/CommentCard.css";
 
 function getInitial(name) {
     return name?.trim()?.charAt(0)?.toUpperCase() || "?";
