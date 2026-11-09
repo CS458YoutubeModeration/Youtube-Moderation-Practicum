@@ -12,7 +12,7 @@ import UserProfile from './pages/UserProfile'
 import Users from './pages/UserManagement'
 import Videos from './pages/VideoManagement'
 import TestPage from './pages/TestPage'
-
+import Statistics from './pages/Statistics'
 function App() {
     return (
         <BrowserRouter>
@@ -30,6 +30,7 @@ function App() {
                     <Route path="/users" element={<Users />} />
                     <Route path="/videos" element={<Videos />} />
                     <Route path="/test" element={<TestPage />} />
+                    <Route path="/Statistics" element={<Statistics />} />
                 </Route>
             </Routes>
         </BrowserRouter>

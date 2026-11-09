@@ -1,0 +1,13 @@
+
+.comment-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    width: 100%;
+}
+
+.comment-list__empty {
+    padding: 24px;
+    text-align: center;
+    color: var(--text-secondary, #777);
+}

@@ -1,7 +1,7 @@
-// src/components/CommentCard.jsx
+// src/components/comments/CommentCard.jsx
 import { useMemo } from "react";
-import ContextMenu from "./ContextMenu";
-import "../styles/CommentCard.css";
+import ContextMenu from "../ContextMenu";
+import "../../styles/comments/CommentCard.css";
 
 function getInitial(name) {
     return name?.trim()?.charAt(0)?.toUpperCase() || "?";
@@ -10,6 +10,9 @@ function getInitial(name) {
 function CommentCard({
     comment,
     isReply = false,
+    isContext = false,
+    isMatched = false,
+    hasReplies = false,
     onToggleReviewed,
     onToggleFlag,
     onRefresh,
@@ -17,20 +20,65 @@ function CommentCard({
     onFilterByAuthor,
     onOpenOnYouTube,
 }) {
-    const {
-        authorName,
-        authorHandle,
-        avatarUrl,
-        timestamp,
-        isEdited,
-        text,
-        likeCount,
-        needsReview,
-        isReviewed,
-        isHidden,
-    } = comment;
+    const authorName =
+        comment.authorName ??
+        comment.author_display_name ??
+        comment.author_name ??
+        "Unknown user";
 
-    const author = authorHandle || authorName || "Unknown user";
+    const authorHandle =
+        comment.authorHandle ??
+        comment.author_handle ??
+        null;
+
+    const avatarUrl =
+        comment.avatarUrl ??
+        comment.author_profile_image_url ??
+        null;
+
+    const timestamp =
+        comment.timestamp ??
+        comment.published_at ??
+        null;
+
+    const isEdited =
+        comment.isEdited ??
+        comment.is_edited ??
+        false;
+
+    const text =
+        comment.text ??
+        comment.text_display ??
+        comment.text_original ??
+        "";
+
+    const likeCount =
+        comment.likeCount ??
+        comment.like_count ??
+        0;
+
+    const needsReview =
+        comment.needsReview ??
+        comment.needs_review ??
+        false;
+
+    const isReviewed =
+        comment.isReviewed ??
+        comment.is_reviewed ??
+        false;
+
+    const isHidden =
+        comment.isHidden ??
+        comment.is_hidden ??
+        false;
+
+    const videoId =
+        comment.videoId ??
+        comment.video_id;
+
+    const commentId = comment.id;
+
+    const author = authorHandle || authorName;
 
     const menuItems = useMemo(() => {
         const items = [];
@@ -76,12 +124,26 @@ function CommentCard({
         onOpenOnYouTube,
     ]);
 
+    const handleFilterByAuthor = () => {
+        onFilterByAuthor?.(comment);
+    };
+
+    const youtubeUrl =
+        videoId && commentId
+            ? `https://www.youtube.com/watch?v=${encodeURIComponent(
+                videoId
+            )}&lc=${encodeURIComponent(commentId)}`
+            : undefined;
+
     return (
         <article
             className={[
                 "comment-card",
                 isReply ? "comment-card--reply" : "",
+                isContext ? "comment-card--context" : "",
+                isMatched ? "comment-card--matched" : "",
                 isHidden ? "comment-card--hidden" : "",
+                hasReplies ? "comment-card--has-replies" : "",
             ]
                 .filter(Boolean)
                 .join(" ")}
@@ -91,7 +153,10 @@ function CommentCard({
                     type="checkbox"
                     checked={!!isReviewed}
                     onChange={(event) =>
-                        onToggleReviewed?.(comment, event.target.checked)
+                        onToggleReviewed?.(
+                            comment,
+                            event.target.checked
+                        )
                     }
                     disabled={!onToggleReviewed}
                     aria-label={`Mark comment by ${author} as reviewed`}
@@ -101,34 +166,41 @@ function CommentCard({
 
             <div className="comment-card__avatar">
                 {avatarUrl ? (
-                    <img src={avatarUrl} alt="" />
+                    <img
+                        src={avatarUrl}
+                        alt=""
+                        onClick={handleFilterByAuthor}
+                        title="Filter by author"
+                    />
                 ) : (
-                    <span aria-hidden="true">
-                        {getInitial(authorName || author)}
+                    <span
+                        aria-hidden="true"
+                        onClick={handleFilterByAuthor}
+                        title="Filter by author"
+                    >
+                        {getInitial(authorName)}
                     </span>
                 )}
             </div>
 
             <div className="comment-card__body">
                 <header className="comment-card__header">
-                    <span className="comment-card__author">
+                    <span
+                        className="comment-card__author"
+                        onClick={handleFilterByAuthor}
+                        title="Filter by author"
+                    >
                         {author}
                     </span>
 
                     {timestamp && (
                         <a
                             className="comment-card__timestamp"
-                            href={
-                                comment.videoId && comment.id
-                                    ? `https://www.youtube.com/watch?v=${encodeURIComponent(
-                                        comment.videoId
-                                    )}&lc=${encodeURIComponent(comment.id)}`
-                                    : undefined
-                            }
+                            href={youtubeUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(event) => {
-                                if (!comment.videoId || !comment.id) {
+                                if (!youtubeUrl) {
                                     event.preventDefault();
                                 }
                             }}
@@ -138,12 +210,38 @@ function CommentCard({
                         </a>
                     )}
 
+                    {isEdited && (
+                        <span className="comment-card__edited">
+                            (edited)
+                        </span>
+                    )}
+
+                    {isContext && (
+                        <span className="comment-card__context-label">
+                            Context
+                        </span>
+                    )}
+
+                    {isMatched && (
+                        <span className="comment-card__matched-label">
+                            Matched
+                        </span>
+                    )}
+
                     {onToggleFlag && (
                         <button
                             type="button"
-                            className={`comment-card__flag-button${needsReview ? " comment-card__flag-button--active" : ""
-                                }`}
-                            onClick={() => onToggleFlag(comment, !needsReview)}
+                            className={[
+                                "comment-card__flag-button",
+                                needsReview
+                                    ? "comment-card__flag-button--active"
+                                    : "",
+                            ]
+                                .filter(Boolean)
+                                .join(" ")}
+                            onClick={() =>
+                                onToggleFlag(comment, !needsReview)
+                            }
                             aria-label={
                                 needsReview
                                     ? "Remove review flag"
@@ -160,12 +258,6 @@ function CommentCard({
                             {needsReview ? "Flagged" : "Flag"}
                         </button>
                     )}
-
-                    {isEdited && (
-                        <span className="comment-card__edited">
-                            (edited)
-                        </span>
-                    )}
                 </header>
 
                 <div className="comment-card__text">
@@ -175,7 +267,7 @@ function CommentCard({
                 <div className="comment-card__metadata">
                     <span>
                         <span aria-hidden="true">♥</span>{" "}
-                        {likeCount ?? 0} likes
+                        {likeCount} likes
                     </span>
                 </div>
 
