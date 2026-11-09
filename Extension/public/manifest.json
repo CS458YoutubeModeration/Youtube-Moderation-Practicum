@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "description": "A browser side panel for moderation tools.",
   "permissions": [
-    "sidePanel"
+    "sidePanel",
+    "storage",
+    "tabs"
   ],
   "background": {
     "service_worker": "background.js"
@@ -21,6 +23,32 @@
     "default_icon": {
       "16": "icons/favicon-16x16.png",
       "32": "icons/favicon-32x32.png"
+    }
+  },
+  "commands": {
+    "unflag-comment": {
+      "suggested_key": {
+        "default": "Alt+Shift+U"
+      },
+      "description": "Unflag current comment"
+    },
+    "mark-comment-read": {
+      "suggested_key": {
+        "default": "Alt+Shift+R"
+      },
+      "description": "Mark current comment as read"
+    },
+    "next-flagged-comment": {
+      "suggested_key": {
+        "default": "Alt+Shift+J"
+      },
+      "description": "Navigate to next flagged comment"
+    },
+    "unflag-and-next": {
+      "suggested_key": {
+        "default": "Alt+Shift+N"
+      },
+      "description": "Unflag current comment and navigate to next"
     }
   }
 }

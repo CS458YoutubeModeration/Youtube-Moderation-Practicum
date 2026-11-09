@@ -100,6 +100,38 @@ def update_comment_review(
     return comment
 
 
+@router.get("/review-queue")
+def get_review_queue(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    query = (
+        db.query(Comment)
+        .filter(Comment.needs_review.is_(True))
+        .order_by(Comment.published_at.asc(), Comment.id.asc())
+    )
+
+    total = query.count()
+
+    items = (
+        query
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+
+    return {
+        "items": [
+            CommentResponse.model_validate(comment)
+            for comment in items
+        ],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
+
+
 @router.get("/{comment_id}")
 def get_comment(
     comment_id: str,
