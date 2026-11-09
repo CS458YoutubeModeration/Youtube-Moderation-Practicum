@@ -5,6 +5,7 @@ import { useNotification } from "../hooks/useNotification";
 
 import CommentCard from "../components/CommentCard";
 import "../styles/ManagementPage.css";
+
 import {
     getComments,
     getComment,
@@ -255,6 +256,12 @@ function Comments() {
 
         window.open(url.toString(), "_blank", "noopener,noreferrer");
     }, []);
+
+    const [pageInput, setPageInput] = useState(String(page));
+
+        useEffect(() => {
+             setPageInput(String(page)); 
+        }, [page]);
 
     return (
         <main className="management-page">
@@ -550,11 +557,32 @@ function Comments() {
                             >
                                 Previous
                             </button>
-
+                            
                             <span>
-                                Page {page} of {totalPages}
-                            </span>
+                                Page{" "}
+                                <input
+                                    type="number"
+                                    className="management-page-input"
+                                    min={1}
+                                    max={totalPages}
+                                    value={pageInput}
+                                    onChange={(event) => { setPageInput(event.target.value); }}
+                                    onKeyDown={(event) => {
+                                        if (event.key === "Enter") {
+                                            event.preventDefault();
 
+                                            const value = Number(pageInput);
+
+                                            if (value >= 1 && value <= totalPages) {
+                                                setPage(value);
+                                            } else {
+                                                setPageInput(String(page));
+                                            }
+                                        }
+                                    }}
+                                />{" "}
+                                of {totalPages}
+                            </span>
                             <button
                                 className="management-button"
                                 disabled={page >= totalPages}

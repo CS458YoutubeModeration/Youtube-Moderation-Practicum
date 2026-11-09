@@ -1,35 +1,72 @@
 import "../styles/style.css";
+import "../styles/Dashboard.css";
+
+const dashboardStats = {
+    unreviewedComments: 128,
+    markedComments: 34,
+    hiddenUsers: 12,
+};
+
+const topCommenters = [
+    { username: "User123", comments: 245 },
+    { username: "GamingFan", comments: 189 },
+    { username: "Alex", comments: 132 },
+];
+
 function Dashboard() {
     return (
         <div className="dashboard">
-            <section className="dashboard-hero">
-                <h1>ChannelSide</h1>
-
-                <p>
-                    A centralized application for searching, reviewing, and
-                    moderating YouTube comments.
-                </p>
+            <section className="dashboard-header">
+                <h1>Dashboard</h1>
+                <p>Overview of your channel's moderation activity.</p>
             </section>
 
-            <section className="dashboard-content">
-                <h2>What is this application?</h2>
+            <section className="dashboard-stats">
+                <div className="dashboard-card">
+                    <h3>Unreviewed Comments</h3>
+                    <p className="dashboard-stat-number">
+                        {dashboardStats.unreviewedComments}
+                    </p>
+                </div>
 
-                <p>
-                    This project is designed to make YouTube comment
-                    moderation easier by providing tools for finding comments,
-                    viewing channels and users, and taking moderation actions
-                    from a single interface.
-                </p>
+                <div className="dashboard-card">
+                    <h3>Marked Comments</h3>
+                    <p className="dashboard-stat-number">
+                        {dashboardStats.markedComments}
+                    </p>
+                </div>
 
-                <p>
-                    The application is currently under development. Features
-                    such as comment querying, channel management, user
-                    profiles, and moderation tools will be added as the project
-                    develops.
-                </p>
+                <div className="dashboard-card">
+                    <h3>Hidden Users</h3>
+                    <p className="dashboard-stat-number">
+                        {dashboardStats.hiddenUsers}
+                    </p>
+                </div>
+            </section>
+
+            <section className="dashboard-section">
+                <h2>Top Commenters</h2>
+
+                <div className="dashboard-card">
+                    {topCommenters.map((user, index) => (
+                        <div className="top-commenter" key={user.username}>
+                            <span className="commenter-rank">
+                                #{index + 1}
+                            </span>
+
+                            <span className="commenter-name">
+                                {user.username}
+                            </span>
+
+                            <span className="commenter-count">
+                                {user.comments} comments
+                            </span>
+                        </div>
+                    ))}
+                </div>
             </section>
         </div>
-    )
+    );
 }
 
-export default Dashboard
+export default Dashboard;
