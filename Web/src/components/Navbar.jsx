@@ -7,10 +7,9 @@ const navigationGroups = [
         label: 'MAIN MENU',
         items: [
             { name: 'Dashboard', path: '/', icon: '▦' },
-            { name: 'Comments', path: '/comments', icon: '☰' },
+            { name: 'Comments', path: '/comments', icon: '💬' },
             { name: 'Videos', path: '/videos', icon: '▶' },
             { name: 'Channels', path: '/channels', icon: '▣' },
-            { name: 'Statistics', path: '/statistics', icon: '▥' },
         ],
     },
     {

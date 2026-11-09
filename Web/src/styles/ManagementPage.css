@@ -325,6 +325,26 @@
     scroll-margin-top: 80px;
 }
 
+.management-page-input::-webkit-inner-spin-button,
+.management-page-input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.management-page-input {
+    width: 30px;
+    padding: 4px;
+    text-align: center;
+    border: 1px solid var(--management-border);
+    border-radius: 4px;
+    background: var(--management-surface);
+    color: var(--management-text);
+    font: inherit;
+
+    /* Hide arrows in Firefox */
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
 
 .management-pagination {
     display: flex;
@@ -344,6 +364,7 @@
         opacity: 0.45;
         cursor: not-allowed;
     }
+
 
 @media (max-width: 460px) {
     .management-pagination {
