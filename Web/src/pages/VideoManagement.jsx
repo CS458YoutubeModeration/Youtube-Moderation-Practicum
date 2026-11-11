@@ -131,6 +131,10 @@ function Videos({ channelId }) {
     function removeVideo(video) {
         console.log("Remove video from application:", video);
     }
+    const [pageInput, setPageInput] = useState(String(page));
+    useEffect(() => {
+        setPageInput(String(page));
+    }, [page]);
 
     return (
         <main className="management-page">
@@ -282,56 +286,55 @@ function Videos({ channelId }) {
                             ))}
                         </div>
 
-                        <nav
-                            className="video-pagination"
-                            aria-label="Video pages"
-                        >
+                        <nav className="video-pagination" aria-label="Video pages">
                             <button
                                 type="button"
+                                className="management-button"
                                 disabled={page <= 1}
                                 onClick={() => {
-                                    setPage(1);
-                                    scrollToResults();
-                                }}
-                            >
-                                First
-                            </button>
-
-                            <button
-                                type="button"
-                                disabled={page <= 1}
-                                onClick={() => {
-                                    setPage(p => p - 1);
-                                    scrollToResults();
+                                    setPage((current) => current - 1);
                                 }}
                             >
                                 Previous
                             </button>
 
                             <span>
-                                Page {page} of {totalPages}
-                            </span>
+                                Page{" "}
+                                <input
+                                    type="number"
+                                    className="management-page-input"
+                                    min={1}
+                                    max={totalPages}
+                                    value={pageInput}
+                                    onChange={(event) => {
+                                        setPageInput(event.target.value);
+                                    }}
+                                    onKeyDown={(event) => {
+                                        if (event.key === "Enter") {
+                                            event.preventDefault();
+
+                                            const value = Number(pageInput);
+
+                                            if (value >= 1 && value <= totalPages) {
+                                                setPage(value);
+                                            } else {
+                                                setPageInput(String(page));
+                                            }
+                                        }
+                                        }}
+                                    />{" "}
+                                    of {totalPages}
+                                </span>
 
                             <button
                                 type="button"
+                                className="management-button"
                                 disabled={page >= totalPages}
                                 onClick={() => {
-                                    setPage(p => p + 1);
-                                    scrollToResults();
+                                    setPage((current) => current + 1);
                                 }}
                             >
                                 Next
-                            </button>
-
-                            <button
-                                type="button"
-                                disabled={page >= totalPages}
-                                onClick={() => {
-                                    setPage(totalPages);
-                                    scrollToResults();
-                                }}
-                            >
-                                Last
                             </button>
                         </nav>
                     </>

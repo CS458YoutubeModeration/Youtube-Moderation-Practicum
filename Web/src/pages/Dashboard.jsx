@@ -1,11 +1,8 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { getComments } from "../api/comments";
 import "../styles/style.css";
 import "../styles/Dashboard.css";
-
-const dashboardStats = {
-    unreviewedComments: 128,
-    markedComments: 34,
-    hiddenUsers: 12,
-};
 
 const topCommenters = [
     { username: "User123", comments: 245 },
@@ -14,6 +11,62 @@ const topCommenters = [
 ];
 
 function Dashboard() {
+    const navigate = useNavigate();
+
+    const [unreviewedCount, setUnreviewedCount] = useState(0);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+    const [markedCount, setMarkedCount] = useState(0);
+    
+
+    useEffect(() => {
+    let cancelled = false;
+
+    async function fetchDashboardCounts() {
+        try {
+            const [unreviewedData, markedData] = await Promise.all([
+                getComments({
+                    status: "unreviewed",
+                    page: 1,
+                    page_size: 1,
+                }),
+                getComments({
+                    status: "review",
+                    page: 1,
+                    page_size: 1,
+                }),
+            ]);
+
+            if (!cancelled) {
+                setUnreviewedCount(unreviewedData.total ?? 0);
+                setMarkedCount(markedData.total ?? 0);
+            }
+        } catch (err) {
+            if (!cancelled) {
+                setError("Unable to load dashboard comment counts.");
+                console.error("Dashboard comments error:", err);
+            }
+        } finally {
+            if (!cancelled) {
+                setLoading(false);
+            }
+        }
+    }
+
+    fetchDashboardCounts();
+
+    return () => {
+        cancelled = true;
+    };
+}, []);
+
+    const openUnreviewedComments = () => {
+        navigate("/comments?sort=newest&status=unreviewed");
+    };
+    const openMarkedComments = () => {
+        navigate("/comments?sort=newest&status=review");
+    };
+
     return (
         <div className="dashboard">
             <section className="dashboard-header">
@@ -22,42 +75,58 @@ function Dashboard() {
             </section>
 
             <section className="dashboard-stats">
-                <div className="dashboard-card">
+                <button
+                    type="button"
+                    className="dashboard-card dashboard-card--clickable"
+                    onClick={openUnreviewedComments}
+                >
                     <h3>Unreviewed Comments</h3>
                     <p className="dashboard-stat-number">
-                        {dashboardStats.unreviewedComments}
+                        {loading ? "..." : error ? "--" : unreviewedCount}
                     </p>
-                </div>
+                    <span className="dashboard-card-link">
+                        View
+                    </span>
+                </button>
 
-                <div className="dashboard-card">
+                <button
+                    type="button"
+                    className="dashboard-card dashboard-card--clickable"
+                    onClick={openMarkedComments}
+                >
                     <h3>Marked Comments</h3>
                     <p className="dashboard-stat-number">
-                        {dashboardStats.markedComments}
+                        {loading ? "..." : error ? "--" : markedCount}
                     </p>
-                </div>
+                    <span className="dashboard-card-link">
+                        View
+                    </span>
+                </button>
 
-                <div className="dashboard-card">
-                    <h3>Hidden Users</h3>
-                    <p className="dashboard-stat-number">
-                        {dashboardStats.hiddenUsers}
-                    </p>
-                </div>
+                <button
+                    type="button"
+                    className="dashboard-card dashboard-card--clickable"
+                    onClick={() => navigate("/users")}
+                >
+                    <h3>Moderators</h3>
+                    <p className="dashboard-stat-number">0</p>
+                    <span className="dashboard-card-link">
+                        Manage
+                    </span>
+                </button>
             </section>
 
             <section className="dashboard-section">
                 <h2>Top Commenters</h2>
-
                 <div className="dashboard-card">
                     {topCommenters.map((user, index) => (
                         <div className="top-commenter" key={user.username}>
                             <span className="commenter-rank">
                                 #{index + 1}
                             </span>
-
                             <span className="commenter-name">
                                 {user.username}
                             </span>
-
                             <span className="commenter-count">
                                 {user.comments} comments
                             </span>

@@ -753,7 +753,6 @@ function Comments() {
                                 disabled={page <= 1}
                                 onClick={() => {
                                     setPage((current) => current - 1);
-                                    scrollToResults();
                                 }}
                             >
                                 Previous
@@ -790,7 +789,6 @@ function Comments() {
                                 disabled={page >= totalPages}
                                 onClick={() => {
                                     setPage((current) => current + 1);
-                                    scrollToResults();
                                 }}
                             >
                                 Next
