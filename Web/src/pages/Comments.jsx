@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useNotification } from "../hooks/useNotification";
+import { useWorkspace } from "../contexts/WorkspaceContext";
 
 import CommentList from "../components/comments/CommentList";
 import "../styles/ManagementPage.css";
@@ -29,7 +30,6 @@ const DEFAULT_FILTERS = {
     maxLikes: "",
     showReplies: false,
     showParents: false,
-    // showAllContext: false,
     edited: "all",
     visibility: "all",
     collectedWithin: "any",
@@ -52,8 +52,6 @@ function getInitialFilters(searchParams) {
         maxLikes: searchParams.get("max_likes") ?? "",
         showReplies: searchParams.get("show_replies") === "true",
         showParents: searchParams.get("show_parents") === "true",
-        //showAllContext:
-        //    searchParams.get("show_all_context") === "true",
         edited: searchParams.get("edited") ?? "all",
         visibility: searchParams.get("visibility") ?? "all",
         collectedWithin:
@@ -63,6 +61,7 @@ function getInitialFilters(searchParams) {
 
 function Comments() {
     const { notify } = useNotification();
+    const { activeWorkspaceId } = useWorkspace();
     const [searchParams, setSearchParams] = useSearchParams();
 
     const [filters, setFilters] = useState(() =>
@@ -102,11 +101,6 @@ function Comments() {
                     ...current,
                     [name]: checked,
                 };
-
-                //if (name === "showAllContext" && checked) {
-                //    updated.showReplies = true;
-                //    updated.showParents = true;
-                //}
 
                 return updated;
             });
@@ -157,7 +151,6 @@ function Comments() {
             // Always send all three booleans.
             show_replies: filters.showReplies,
             show_parents: filters.showParents,
-            // show_all_context: filters.showAllContext,
         };
 
         for (const [key, value] of Object.entries(params)) {
@@ -178,7 +171,7 @@ function Comments() {
             setError(null);
 
             try {
-                const data = await getComments(params);
+                const data = await getComments(params, activeWorkspaceId);
 
                 if (!cancelled) {
                     setResult({
@@ -299,7 +292,8 @@ function Comments() {
         try {
             const updatedComment = await markCommentReviewed(
                 comment.id,
-                reviewed
+                reviewed,
+                activeWorkspaceId
             );
 
             notify(
@@ -327,7 +321,8 @@ function Comments() {
         try {
             const updatedComment = await flagComment(
                 comment.id,
-                flagged
+                flagged,
+                activeWorkspaceId
             );
 
             updateResultComment(updatedComment);
@@ -371,6 +366,7 @@ function Comments() {
                 page: pagination.page,
                 pageSize: pagination.page_size,
                 excludeIds: pagination.exclude_ids ?? [],
+                workspaceId: activeWorkspaceId
             });
         },
         []
