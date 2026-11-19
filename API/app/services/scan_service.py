@@ -1,3 +1,4 @@
+# app/services/scan_service.py
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -7,6 +8,10 @@ from sqlalchemy.orm import Session
 from app.db.database import SessionLocal
 from app.db.models.channel import Channel
 from app.db.models.scan_job import ScanJob
+
+from app.services.workspace_access import (
+    get_accessible_channel_ids,
+)
 
 from app.services.scan_operations.channels import (
     refresh_channel_information,
@@ -32,45 +37,65 @@ def utc_now_naive() -> datetime:
 
 def create_channel_scan(
     db: Session,
+    account_id: int,
+    workspace_id: int,
     channel_id: str,
     scans: list,
 ) -> ScanJob:
-    channel = db.get(Channel, channel_id)
+    accessible_channel_ids = get_accessible_channel_ids(
+        db,
+        account_id,
+        workspace_id,
+    )
 
-    if channel is None:
-        raise ValueError("Channel not found.")
+    if channel_id not in accessible_channel_ids:
+        raise PermissionError(
+            "You do not have access to this channel."
+        )
 
     return create_scan_job(
         db=db,
+        workspace_id=workspace_id,
         resource_type="channel",
         resource_id=channel_id,
+        channel_ids=[channel_id],
         scans=scans,
     )
 
 
 def create_all_channels_scan(
     db: Session,
+    account_id: int,
+    workspace_id: int,
     scans: list,
 ) -> ScanJob:
-    channel_exists = db.scalar(
-        select(Channel.channel_id).limit(1)
+    accessible_channel_ids = get_accessible_channel_ids(
+        db,
+        account_id,
+        workspace_id,
     )
 
-    if channel_exists is None:
-        raise ValueError("There are no channels to scan.")
+    if not accessible_channel_ids:
+        raise ValueError(
+            "You do not have access to any channels in this workspace."
+        )
 
     return create_scan_job(
         db=db,
+        workspace_id=workspace_id,
         resource_type="all_channels",
         resource_id=None,
+        channel_ids=accessible_channel_ids,
         scans=scans,
     )
 
 
 def create_scan_job(
     db: Session,
+    workspace_id: int,
     resource_type: str,
     resource_id: str | None,
+    channel_ids: list[str],
     scans: list,
 ) -> ScanJob:
     scan_values = [
@@ -85,10 +110,15 @@ def create_scan_job(
             f"Unsupported scan types: {', '.join(sorted(invalid_scans))}"
         )
 
+    if not scan_values:
+        raise ValueError("At least one scan operation is required.")
+
     job = ScanJob(
         scan_id=str(uuid4()),
+        workspace_id=workspace_id,
         resource_type=resource_type,
         resource_id=resource_id,
+        channel_ids=channel_ids,
         scans=scan_values,
         status="pending",
     )
@@ -100,8 +130,17 @@ def create_scan_job(
     return job
 
 
-def get_scan(db: Session, scan_id: str) -> ScanJob | None:
-    return db.get(ScanJob, scan_id)
+def get_scan(
+    db: Session,
+    scan_id: str,
+    workspace_id: int,
+) -> ScanJob | None:
+    return db.scalar(
+        select(ScanJob).where(
+            ScanJob.scan_id == scan_id,
+            ScanJob.workspace_id == workspace_id,
+        )
+    )
 
 
 def process_scan(scan_id: str) -> None:
@@ -117,38 +156,55 @@ def process_scan(scan_id: str) -> None:
         if job is None:
             return
 
+        # Never fall back to a global channel query.
+        channel_ids = job.channel_ids or []
+
+        if not channel_ids:
+            job.status = "failed"
+            job.error = "The scan job contains no authorized channels."
+            job.completed_at = utc_now_naive()
+            db.commit()
+            return
+
         job.status = "running"
         job.started_at = utc_now_naive()
         db.commit()
 
         try:
-            if job.resource_type == "channel":
-                channel_ids = [job.resource_id]
-            else:
-                channel_ids = list(
-                    db.scalars(
-                        select(Channel.channel_id).order_by(Channel.channel_id)
-                    ).all()
-                )
-
             results = {}
             total_operations = 0
             successful_operations = 0
             failed_operations = 0
 
             for channel_id in channel_ids:
-                if channel_id is None:
+                # A channel may have been deleted after job creation.
+                if db.get(Channel, channel_id) is None:
+                    results[channel_id] = {
+                        scan_type: {
+                            "status": "failed",
+                            "error": "Channel no longer exists.",
+                        }
+                        for scan_type in job.scans
+                    }
+                    total_operations += len(job.scans)
+                    failed_operations += len(job.scans)
                     continue
 
                 results[channel_id] = {}
 
                 for scan_type in job.scans:
                     total_operations += 1
-                    operation = OPERATIONS[scan_type]
+                    operation = OPERATIONS.get(scan_type)
+
+                    if operation is None:
+                        results[channel_id][scan_type] = {
+                            "status": "failed",
+                            "error": f"Unsupported scan type: {scan_type}",
+                        }
+                        failed_operations += 1
+                        continue
 
                     try:
-                        # Each operation is isolated. A failed operation
-                        # should not prevent the remaining scans.
                         operation_result = operation(db, channel_id)
                         db.commit()
 
@@ -167,8 +223,15 @@ def process_scan(scan_id: str) -> None:
                         }
                         failed_operations += 1
 
-                    # Persist progress after every operation.
-                    job.results = results
+                    job.results = {
+                        "channels": results,
+                        "summary": {
+                            "channels_processed": len(results),
+                            "operations_total": total_operations,
+                            "operations_completed": successful_operations,
+                            "operations_failed": failed_operations,
+                        },
+                    }
                     db.commit()
 
             job.results = {

@@ -1,3 +1,4 @@
+# app/db/models/scan_job.py
 from datetime import datetime, timezone
 
 from sqlalchemy import DateTime, ForeignKey, JSON, String, Text
@@ -15,6 +16,12 @@ class ScanJob(Base):
 
     scan_id: Mapped[str] = mapped_column(String(36), primary_key=True)
 
+    workspace_id: Mapped[int | None] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+
     # "channel" or "all_channels"
     resource_type: Mapped[str] = mapped_column(String(32), nullable=False)
 
@@ -23,7 +30,15 @@ class ScanJob(Base):
         nullable=True,
     )
 
+    # Snapshot of channels included when the job was created.
+    channel_ids: Mapped[list] = mapped_column(
+        JSON,
+        nullable=False,
+        default=list,
+    )
+
     scans: Mapped[list] = mapped_column(JSON, nullable=False)
+
     status: Mapped[str] = mapped_column(
         String(32),
         nullable=False,

@@ -1,0 +1,341 @@
+# app/routers/auth.py
+from datetime import datetime, timedelta, timezone
+from uuid import uuid4
+
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Response,
+    Request,
+    status,
+)
+from sqlalchemy.orm import Session
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+
+from app.db.database import get_db
+from app.db.models import (
+    Account,
+    Workspace,
+    WorkspaceMember,
+    UserSession,
+)
+from app.db.schemas.auth import (
+    RegisterRequest,
+    LoginRequest,
+    AuthResponse,
+    AccountResponse,
+)
+from app.core.config import settings
+from app.core.dependencies import get_current_account
+from app.core.security import (
+    hash_password,
+    verify_password,
+    create_access_token,
+    create_refresh_token,
+    hash_refresh_token,
+)
+
+
+router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+REFRESH_COOKIE = "refresh_token"
+
+
+def set_refresh_cookie(response: Response, token: str):
+    response.set_cookie(
+        key=REFRESH_COOKIE,
+        value=token,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        max_age=settings.refresh_token_expire_days * 86400,
+        path="/auth",
+    )
+
+
+def clear_refresh_cookie(response: Response):
+    response.delete_cookie(
+        key=REFRESH_COOKIE,
+        path="/auth",
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+    )
+
+
+def create_session(
+    db: Session,
+    account_id: int,
+    family_id: str | None = None,
+) -> str:
+    token = create_refresh_token()
+
+    now = datetime.now(timezone.utc)
+
+    session = UserSession(
+        account_id=account_id,
+        family_id=family_id or str(uuid4()),
+        token_hash=hash_refresh_token(token),
+        created_at=now,
+        expires_at=now + timedelta(
+            days=settings.refresh_token_expire_days
+        ),
+    )
+
+    db.add(session)
+
+    return token
+
+
+def create_auth_response(account: Account) -> AuthResponse:
+    return AuthResponse(
+        access_token=create_access_token(account.account_id),
+        account=AccountResponse.model_validate(account),
+    )
+
+
+@router.post(
+    "/register",
+    response_model=AuthResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def register(
+    data: RegisterRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    account = Account(
+        username=data.username.strip(),
+        email=str(data.email).lower(),
+        password_hash=hash_password(data.password),
+        is_active=True,
+    )
+
+    try:
+        db.add(account)
+        db.flush()
+
+        workspace = Workspace(
+            name=f"{account.username}'s Workspace",
+            owner_id=account.account_id,
+        )
+
+        db.add(workspace)
+        db.flush()
+
+        owner_membership = WorkspaceMember(
+            workspace_id=workspace.id,
+            account_id=account.account_id,
+            role="owner",
+            status="active",
+        )
+
+        db.add(owner_membership)
+
+        refresh_token = create_session(
+            db,
+            account.account_id,
+        )
+
+        db.commit()
+
+    except IntegrityError:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Username or email is already registered",
+        )
+
+    set_refresh_cookie(response, refresh_token)
+
+    return create_auth_response(account)
+
+
+@router.post("/login", response_model=AuthResponse)
+def login(
+    data: LoginRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    email = str(data.email).lower()
+
+    account = db.scalar(
+        select(Account).where(Account.email == email)
+    )
+
+    if (
+        account is None
+        or not verify_password(data.password, account.password_hash)
+        or not account.is_active
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+        )
+
+    refresh_token = create_session(
+        db,
+        account.account_id,
+    )
+
+    db.commit()
+
+    set_refresh_cookie(response, refresh_token)
+
+    return create_auth_response(account)
+
+
+@router.post("/refresh", response_model=AuthResponse)
+def refresh(
+    response: Response,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    token = request.cookies.get(REFRESH_COOKIE)
+
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token missing",
+        )
+
+    token_hash = hash_refresh_token(token)
+
+    session = db.scalar(
+        select(UserSession)
+        .where(UserSession.token_hash == token_hash)
+        .with_for_update()
+    )
+
+    if session is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token",
+        )
+
+    now = datetime.now(timezone.utc)
+
+    # Reuse of a rotated or revoked token indicates
+    # possible refresh-token theft.
+    if session.revoked_at is not None:
+        db.execute(
+            update(UserSession)
+            .where(UserSession.family_id == session.family_id)
+            .values(revoked_at=now)
+        )
+        db.commit()
+
+        clear_refresh_cookie(response)
+
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token reuse detected. Please log in again.",
+        )
+
+    if session.expires_at <= now:
+        session.revoked_at = now
+        db.commit()
+
+        clear_refresh_cookie(response)
+
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token expired",
+        )
+
+    account = db.get(Account, session.account_id)
+
+    if account is None or not account.is_active:
+        db.execute(
+            update(UserSession)
+            .where(UserSession.family_id == session.family_id)
+            .values(revoked_at=now)
+        )
+        db.commit()
+
+        clear_refresh_cookie(response)
+
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Account is unavailable",
+        )
+
+    new_token = create_refresh_token()
+
+    new_session = UserSession(
+        account_id=account.account_id,
+        family_id=session.family_id,
+        token_hash=hash_refresh_token(new_token),
+        created_at=now,
+        expires_at=now + timedelta(
+            days=settings.refresh_token_expire_days
+        ),
+    )
+
+    db.add(new_session)
+    db.flush()
+
+    session.revoked_at = now
+    session.replaced_by_id = new_session.id
+
+    db.commit()
+
+    set_refresh_cookie(response, new_token)
+
+    return create_auth_response(account)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    response: Response,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    token = request.cookies.get(REFRESH_COOKIE)
+
+    if token:
+        session = db.scalar(
+            select(UserSession)
+            .where(
+                UserSession.token_hash == hash_refresh_token(token)
+            )
+            .with_for_update()
+        )
+
+        if session and session.revoked_at is None:
+            session.revoked_at = datetime.now(timezone.utc)
+            db.commit()
+
+    clear_refresh_cookie(response)
+
+
+@router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
+def logout_all(
+    response: Response,
+    current_account: Account = Depends(get_current_account),
+    db: Session = Depends(get_db),
+):
+    now = datetime.now(timezone.utc)
+
+    db.execute(
+        update(UserSession)
+        .where(
+            UserSession.account_id == current_account.account_id,
+            UserSession.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+    )
+
+    db.commit()
+
+    clear_refresh_cookie(response)
+
+
+@router.get("/me", response_model=AccountResponse)
+def get_me(
+    current_account: Account = Depends(get_current_account),
+):
+    return current_account

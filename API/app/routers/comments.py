@@ -1,20 +1,35 @@
 # app/routers/comments.py
+from datetime import datetime, timezone
 from math import ceil
 
-from fastapi import APIRouter, Depends, Query, Body, HTTPException
+from fastapi import (
+    APIRouter,
+    Body,
+    Depends,
+    HTTPException,
+    Query,
+)
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
-from app.db.models.comment import Comment
+from app.db.models import (
+    Account,
+    Comment,
+    Video,
+    WorkspaceCommentState,
+)
 from app.db.schemas.comment import (
     CommentContextRequest,
     CommentResponse,
 )
+from app.core.dependencies import get_current_account
+from app.services.workspace_access import (
+    get_accessible_channel_ids,
+)
 from app.services.comment_service import (
     search_comments,
     get_comment_parents,
-    get_comment_replies,
 )
 
 
@@ -29,8 +44,111 @@ class CommentFlagUpdate(BaseModel):
     flagged: bool
 
 
+def _get_accessible_channels(
+    db: Session,
+    account_id: int,
+    workspace_id: int,
+) -> list[str]:
+    try:
+        return get_accessible_channel_ids(
+            db,
+            account_id,
+            workspace_id,
+        )
+    except PermissionError as exc:
+        raise HTTPException(
+            status_code=403,
+            detail=str(exc),
+        ) from exc
+
+
+def _get_accessible_comment(
+    db: Session,
+    comment_id: str,
+    accessible_channel_ids: list[str],
+) -> Comment:
+    """
+    Retrieve a comment only if its video belongs to a channel
+    accessible in the active workspace.
+    """
+    comment = (
+        db.query(Comment)
+        .join(Video, Video.id == Comment.video_id)
+        .filter(
+            Comment.id == comment_id,
+            Video.channel_id.in_(accessible_channel_ids),
+        )
+        .first()
+    )
+
+    if comment is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Comment not found",
+        )
+
+    return comment
+
+
+def _get_comment_state(
+    db: Session,
+    workspace_id: int,
+    comment_id: str,
+) -> WorkspaceCommentState | None:
+    return (
+        db.query(WorkspaceCommentState)
+        .filter(
+            WorkspaceCommentState.workspace_id == workspace_id,
+            WorkspaceCommentState.comment_id == comment_id,
+        )
+        .first()
+    )
+
+
+def _get_or_create_comment_state(
+    db: Session,
+    workspace_id: int,
+    comment_id: str,
+) -> WorkspaceCommentState:
+    state = _get_comment_state(
+        db,
+        workspace_id,
+        comment_id,
+    )
+
+    if state is None:
+        state = WorkspaceCommentState(
+            workspace_id=workspace_id,
+            comment_id=comment_id,
+        )
+        db.add(state)
+        db.flush()
+
+    return state
+
+
+def _serialize_comment(
+    comment: Comment,
+    state: WorkspaceCommentState | None,
+) -> dict:
+    """
+    Combine canonical YouTube comment data with workspace-specific
+    moderation state.
+    """
+    data = CommentResponse.model_validate(comment).model_dump()
+
+    data.update({
+        "is_reviewed": state.is_reviewed if state else False,
+        "needs_review": state.needs_review if state else False,
+        "is_hidden": state.is_hidden if state else False,
+    })
+
+    return data
+
+
 @router.get("/")
 def get_comments(
+    workspace_id: int = Query(..., ge=1),
     channel_id: str | None = None,
     video_id: str | None = None,
     text: str | None = None,
@@ -50,9 +168,18 @@ def get_comments(
     show_replies: bool = False,
     show_parents: bool = False,
     db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
 ):
+    accessible_channel_ids = _get_accessible_channels(
+        db,
+        current_account.account_id,
+        workspace_id,
+    )
+
     return search_comments(
         db=db,
+        workspace_id=workspace_id,
+        accessible_channel_ids=accessible_channel_ids,
         channel_id=channel_id,
         video_id=video_id,
         text=text,
@@ -74,58 +201,54 @@ def get_comments(
     )
 
 
-@router.patch("/{comment_id}/review")
-def update_comment_review(
-    comment_id: str,
-    payload: ReviewUpdate = Body(...),
-    db: Session = Depends(get_db),
-):
-    comment = (
-        db.query(Comment)
-        .filter(Comment.id == comment_id)
-        .first()
-    )
-
-    if comment is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Comment not found",
-        )
-
-    comment.is_reviewed = payload.reviewed
-
-    db.commit()
-    db.refresh(comment)
-
-    return comment
-
-
 @router.get("/review-queue")
 def get_review_queue(
+    workspace_id: int = Query(..., ge=1),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=100),
     db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
 ):
+    accessible_channel_ids = _get_accessible_channels(
+        db,
+        current_account.account_id,
+        workspace_id,
+    )
+
     query = (
-        db.query(Comment)
-        .filter(Comment.needs_review.is_(True))
-        .order_by(Comment.published_at.asc(), Comment.id.asc())
+        db.query(Comment, WorkspaceCommentState)
+        .join(Video, Video.id == Comment.video_id)
+        .join(
+            WorkspaceCommentState,
+            WorkspaceCommentState.comment_id == Comment.id,
+        )
+        .filter(
+            Video.channel_id.in_(accessible_channel_ids),
+            WorkspaceCommentState.workspace_id == workspace_id,
+            WorkspaceCommentState.needs_review.is_(True),
+        )
+        .order_by(
+            Comment.published_at.asc().nulls_last(),
+            Comment.id.asc(),
+        )
     )
 
     total = query.count()
 
-    items = (
+    results = (
         query
         .offset((page - 1) * page_size)
         .limit(page_size)
         .all()
     )
 
+    items = [
+        _serialize_comment(comment, state)
+        for comment, state in results
+    ]
+
     return {
-        "items": [
-            CommentResponse.model_validate(comment)
-            for comment in items
-        ],
+        "items": items,
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -135,78 +258,148 @@ def get_review_queue(
 @router.get("/{comment_id}")
 def get_comment(
     comment_id: str,
+    workspace_id: int = Query(..., ge=1),
     db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
 ):
-    comment = (
-        db.query(Comment)
-        .filter(Comment.id == comment_id)
-        .first()
+    accessible_channel_ids = _get_accessible_channels(
+        db,
+        current_account.account_id,
+        workspace_id,
     )
 
-    if comment is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Comment not found",
-        )
+    comment = _get_accessible_comment(
+        db,
+        comment_id,
+        accessible_channel_ids,
+    )
 
-    return comment
+    state = _get_comment_state(
+        db,
+        workspace_id,
+        comment_id,
+    )
+
+    return _serialize_comment(comment, state)
+
+
+@router.patch("/{comment_id}/review")
+def update_comment_review(
+    comment_id: str,
+    workspace_id: int = Query(..., ge=1),
+    payload: ReviewUpdate = Body(...),
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    accessible_channel_ids = _get_accessible_channels(
+        db,
+        current_account.account_id,
+        workspace_id,
+    )
+
+    comment = _get_accessible_comment(
+        db,
+        comment_id,
+        accessible_channel_ids,
+    )
+
+    state = _get_or_create_comment_state(
+        db,
+        workspace_id,
+        comment_id,
+    )
+
+    state.is_reviewed = payload.reviewed
+    state.reviewer_account_id = current_account.account_id
+    state.reviewed_at = (
+        datetime.now(timezone.utc)
+        if payload.reviewed
+        else None
+    )
+
+    try:
+        db.commit()
+        db.refresh(state)
+    except Exception:
+        db.rollback()
+        raise
+
+    return _serialize_comment(comment, state)
 
 
 @router.patch("/{comment_id}/flag")
 def update_comment_flag(
     comment_id: str,
-    payload: CommentFlagUpdate,
+    workspace_id: int = Query(..., ge=1),
+    payload: CommentFlagUpdate = Body(...),
     db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
 ):
-    comment = (
-        db.query(Comment)
-        .filter(Comment.id == comment_id)
-        .first()
+    accessible_channel_ids = _get_accessible_channels(
+        db,
+        current_account.account_id,
+        workspace_id,
     )
 
-    if comment is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Comment not found",
-        )
+    comment = _get_accessible_comment(
+        db,
+        comment_id,
+        accessible_channel_ids,
+    )
 
-    comment.needs_review = payload.flagged
+    state = _get_or_create_comment_state(
+        db,
+        workspace_id,
+        comment_id,
+    )
 
-    db.commit()
-    db.refresh(comment)
+    state.needs_review = payload.flagged
 
-    return comment
+    try:
+        db.commit()
+        db.refresh(state)
+    except Exception:
+        db.rollback()
+        raise
+
+    return _serialize_comment(comment, state)
 
 
 @router.get("/{comment_id}/replies")
 def get_comment_replies(
     comment_id: str,
+    workspace_id: int = Query(..., ge=1),
     page: int = Query(1, ge=1),
     page_size: int = Query(15, ge=1, le=100),
     exclude_ids: list[str] = Query(default=[]),
     db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
 ):
-    parent = (
-        db.query(Comment)
-        .filter(Comment.id == comment_id)
-        .first()
+    accessible_channel_ids = _get_accessible_channels(
+        db,
+        current_account.account_id,
+        workspace_id,
     )
 
-    if parent is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Comment not found",
-        )
+    parent = _get_accessible_comment(
+        db,
+        comment_id,
+        accessible_channel_ids,
+    )
 
-    # Replies can only be loaded for top-level comments.
     if parent.parent_id is not None:
         raise HTTPException(
             status_code=400,
             detail="Replies can only be loaded for top-level comments.",
         )
 
-    query = db.query(Comment).filter(
-        Comment.parent_id == comment_id
+    query = (
+        db.query(Comment)
+        .join(Video, Video.id == Comment.video_id)
+        .filter(
+            Comment.parent_id == comment_id,
+            Video.channel_id.in_(accessible_channel_ids),
+        )
     )
 
     if exclude_ids:
@@ -227,12 +420,29 @@ def get_comment_replies(
         .all()
     )
 
-    remaining = max(0, total - len(replies))
+    reply_ids = [reply.id for reply in replies]
+
+    states = (
+        db.query(WorkspaceCommentState)
+        .filter(
+            WorkspaceCommentState.workspace_id == workspace_id,
+            WorkspaceCommentState.comment_id.in_(reply_ids),
+        )
+        .all()
+    ) if reply_ids else []
+
+    states_by_comment_id = {
+        state.comment_id: state
+        for state in states
+    }
 
     items = []
 
     for reply in replies:
-        item = CommentResponse.model_validate(reply).model_dump()
+        item = _serialize_comment(
+            reply,
+            states_by_comment_id.get(reply.id),
+        )
 
         item.update({
             "is_matched": False,
@@ -243,6 +453,8 @@ def get_comment_replies(
         })
 
         items.append(item)
+
+    remaining = max(0, total - len(replies))
 
     return {
         "items": items,
@@ -261,6 +473,38 @@ def get_comment_replies(
 )
 def fetch_comment_parents(
     payload: CommentContextRequest,
+    workspace_id: int = Query(..., ge=1),
     db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
 ):
-    return get_comment_parents(db, payload.comment_ids)
+    accessible_channel_ids = _get_accessible_channels(
+        db,
+        current_account.account_id,
+        workspace_id,
+    )
+
+    # Verify that every requested comment belongs to an accessible channel.
+    accessible_comments = (
+        db.query(Comment.id)
+        .join(Video, Video.id == Comment.video_id)
+        .filter(
+            Comment.id.in_(payload.comment_ids),
+            Video.channel_id.in_(accessible_channel_ids),
+        )
+        .all()
+    )
+
+    accessible_ids = {row[0] for row in accessible_comments}
+
+    if accessible_ids != set(payload.comment_ids):
+        raise HTTPException(
+            status_code=404,
+            detail="One or more comments were not found",
+        )
+
+    return get_comment_parents(
+        db,
+        payload.comment_ids,
+        workspace_id=workspace_id,
+        accessible_channel_ids=accessible_channel_ids,
+    )
