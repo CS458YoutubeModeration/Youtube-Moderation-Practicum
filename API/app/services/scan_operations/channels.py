@@ -1,4 +1,4 @@
-
+# app/services/scan_operations/channels.py
 from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session

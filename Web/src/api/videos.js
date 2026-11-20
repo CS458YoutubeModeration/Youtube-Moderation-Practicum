@@ -1,16 +1,23 @@
 // api/videos.js
-import axios from "axios";
+import api from "./axios";
 
-export async function getVideo(videoID) {
-    const response = await axios.get(
-        `/videos/${encodeURIComponent(videoID)}`
+export async function getVideo(videoID, workspaceId) {
+    const response = await api.get(
+        `/videos/${encodeURIComponent(videoID)}`,
+        {
+            params: { workspace_id: workspaceId },
+        }
     );
 
-    return response.data;
+    return normalizeVideo(response.data);
 }
 
-export async function getVideosByChannel(channelID, params = {}) {
-    return getVideos({
+export async function getVideosByChannel(
+    channelID,
+    workspaceId,
+    params = {}
+) {
+    return getVideos(workspaceId, {
         ...params,
         ch: channelID,
     });
@@ -30,15 +37,19 @@ function normalizeVideo(video) {
     };
 }
 
-export async function getVideos(params = {}) {
-    const response = await axios.get("/videos/", {
+export async function getVideos(workspaceId, params = {}) {
+    const { signal, ...queryParams } = params;
+
+    const response = await api.get("/videos/", {
         params: {
+            workspace_id: workspaceId,
             page: 1,
             page_size: 24,
             sort: "newest",
             visibility: "all",
-            ...params,
+            ...queryParams,
         },
+        signal,
     });
 
     return {
@@ -47,11 +58,14 @@ export async function getVideos(params = {}) {
     };
 }
 
-export async function updateVideo(videoID, updates) {
-    const response = await axios.patch(
+export async function updateVideo(videoID, workspaceId, updates) {
+    const response = await api.patch(
         `/videos/${encodeURIComponent(videoID)}`,
-        updates
+        updates,
+        {
+            params: { workspace_id: workspaceId },
+        }
     );
 
-    return response.data;
+    return normalizeVideo(response.data);
 }

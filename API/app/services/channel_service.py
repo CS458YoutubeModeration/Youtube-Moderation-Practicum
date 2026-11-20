@@ -1,15 +1,21 @@
-
+# app/services/channel_service.py
 from datetime import datetime, timezone
 import re
 from urllib.parse import urlparse
 
 from fastapi import HTTPException, status
 from googleapiclient.errors import HttpError
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.models.channel import Channel
+from app.db.models.workspace_channel import WorkspaceChannel
+from app.db.models.workspace_channel_access import WorkspaceChannelAccess
+from app.services.workspace_access import (
+    get_active_membership,
+    get_accessible_channel_ids,
+)
 from app.integrations.youtube.channels import (
     get_youtube_channel,
     get_youtube_channel_by_handle,
@@ -108,15 +114,52 @@ def serialize_channel(channel: Channel) -> dict:
     }
 
 
-def list_channels(db: Session) -> list[dict]:
+def _require_workspace_owner(
+    db: Session,
+    account_id: int,
+    workspace_id: int,
+):
+    membership = get_active_membership(db, account_id, workspace_id)
+
+    if membership.role != "owner":
+        raise PermissionError(
+            "Only workspace owners can add or remove channels."
+        )
+
+    return membership
+
+
+def list_channels(
+    db: Session,
+    account_id: int,
+    workspace_id: int,
+) -> list[dict]:
+    accessible_ids = get_accessible_channel_ids(
+        db,
+        account_id,
+        workspace_id,
+    )
+
+    if not accessible_ids:
+        return []
+
     channels = db.scalars(
-        select(Channel).order_by(Channel.channel_name)
+        select(Channel)
+        .where(Channel.channel_id.in_(accessible_ids))
+        .order_by(Channel.channel_name)
     ).all()
 
     return [serialize_channel(channel) for channel in channels]
 
 
-def add_channel(db: Session, channel_input: str) -> dict:
+def add_channel(
+    db: Session,
+    account_id: int,
+    workspace_id: int,
+    channel_input: str,
+) -> dict:
+    _require_workspace_owner(db, account_id, workspace_id)
+
     try:
         youtube_channel = fetch_youtube_channel(channel_input)
     except HttpError as exc:
@@ -139,70 +182,115 @@ def add_channel(db: Session, channel_input: str) -> dict:
 
     channel_id = youtube_channel["id"]
 
-    existing = db.get(Channel, channel_id)
-    if existing:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="This channel has already been added.",
+    # The channel may already exist globally because another workspace
+    # has collected its YouTube data.
+    channel = db.get(Channel, channel_id)
+
+    if channel is None:
+        snippet = youtube_channel.get("snippet", {})
+        statistics = youtube_channel.get("statistics", {})
+        thumbnails = snippet.get("thumbnails", {})
+
+        thumbnail = (
+            thumbnails.get("high")
+            or thumbnails.get("medium")
+            or thumbnails.get("default")
+            or {}
         )
 
-    snippet = youtube_channel.get("snippet", {})
-    statistics = youtube_channel.get("statistics", {})
-    thumbnails = snippet.get("thumbnails", {})
+        custom_url = snippet.get("customUrl")
+        if custom_url and custom_url.startswith("@"):
+            channel_url = f"https://www.youtube.com/{custom_url}"
+        else:
+            channel_url = (
+                f"https://www.youtube.com/channel/{channel_id}"
+            )
 
-    thumbnail = (
-        thumbnails.get("high")
-        or thumbnails.get("medium")
-        or thumbnails.get("default")
-        or {}
+        channel = Channel(
+            channel_id=channel_id,
+            channel_name=snippet.get("title", "Unknown channel"),
+            channel_url=channel_url,
+            profile_pic=thumbnail.get("url"),
+            video_count=int(statistics.get("videoCount", 0)),
+            total_views=(
+                int(statistics["viewCount"])
+                if statistics.get("viewCount") is not None
+                else None
+            ),
+            sub_count=int(statistics.get("subscriberCount", 0)),
+            date_created=datetime.now(timezone.utc).replace(tzinfo=None),
+            is_bot=False,
+        )
+
+        db.add(channel)
+        db.flush()
+
+    # Duplicate detection is now workspace-specific.
+    existing_association = db.scalar(
+        select(WorkspaceChannel).where(
+            WorkspaceChannel.workspace_id == workspace_id,
+            WorkspaceChannel.channel_id == channel_id,
+        )
     )
 
-    # Preserve the channel's canonical URL when the input is a handle or ID.
-    custom_url = snippet.get("customUrl")
-    if custom_url and custom_url.startswith("@"):
-        channel_url = f"https://www.youtube.com/{custom_url}"
-    else:
-        channel_url = f"https://www.youtube.com/channel/{channel_id}"
+    if existing_association is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This channel has already been added to this workspace.",
+        )
 
-    channel = Channel(
+    association = WorkspaceChannel(
+        workspace_id=workspace_id,
         channel_id=channel_id,
-        channel_name=snippet.get("title", "Unknown channel"),
-        channel_url=channel_url,
-        profile_pic=thumbnail.get("url"),
-        video_count=int(statistics.get("videoCount", 0)),
-        total_views=int(statistics["viewCount"])
-        if statistics.get("viewCount") is not None
-        else None,
-        sub_count=int(statistics.get("subscriberCount", 0)),
-        date_created=datetime.now(timezone.utc).replace(tzinfo=None),
-        is_bot=False,
     )
+
+    db.add(association)
 
     try:
-        db.add(channel)
         db.commit()
         db.refresh(channel)
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="This channel has already been added.",
+            detail="This channel is already associated with this workspace.",
         ) from exc
 
     return serialize_channel(channel)
 
 
-def remove_channel(db: Session, channel_id: str) -> None:
-    channel = db.get(Channel, channel_id)
+def remove_channel(
+    db: Session,
+    account_id: int,
+    workspace_id: int,
+    channel_id: str,
+) -> None:
+    _require_workspace_owner(db, account_id, workspace_id)
 
-    if channel is None:
+    association = db.scalar(
+        select(WorkspaceChannel).where(
+            WorkspaceChannel.workspace_id == workspace_id,
+            WorkspaceChannel.channel_id == channel_id,
+        )
+    )
+
+    if association is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Channel not found.",
+            detail="Channel not found in this workspace.",
         )
 
     try:
-        db.delete(channel)
+        # Remove moderator access records before removing the association.
+        db.execute(
+            delete(WorkspaceChannelAccess).where(
+                WorkspaceChannelAccess.workspace_channel_id
+                == association.id
+            )
+        )
+
+        # Do not delete Channel. Its videos and comments are shared data.
+        db.delete(association)
         db.commit()
     except Exception:
         db.rollback()

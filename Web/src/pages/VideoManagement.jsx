@@ -2,7 +2,8 @@
 import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import VideoCard from "../components/VideoCard";
-import { getVideos } from "../api/videos";
+import { getVideos, updateVideo } from "../api/videos";
+import { useWorkspace } from "../contexts/WorkspaceContext";
 import "../styles/ManagementPage.css";
 
 const DEFAULT_FILTERS = {
@@ -27,16 +28,27 @@ function Videos({ channelId }) {
     const [error, setError] = useState(null);
 
     const resultsHeadingRef = useRef(null);
+    const navigate = useNavigate();
+    const { activeWorkspaceId } = useWorkspace();
 
     useEffect(() => {
         const controller = new AbortController();
 
         async function fetchVideos() {
+            if (!activeWorkspaceId) {
+                setVideos([]);
+                setTotal(0);
+                setTotalPages(0);
+                setLoading(false);
+                setError(null);
+                return;
+            }
+
             setLoading(true);
             setError(null);
 
             try {
-                const result = await getVideos({
+                const result = await getVideos(activeWorkspaceId, {
                     ch: channelId || undefined,
                     q: filters.title.trim() || undefined,
                     sort: filters.sort,
@@ -54,7 +66,12 @@ function Videos({ channelId }) {
                 setTotal(result.total);
                 setTotalPages(result.total_pages);
             } catch (err) {
-                if (err.name === "CanceledError") return;
+                if (
+                    err.name === "CanceledError" ||
+                    err.code === "ERR_CANCELED"
+                ) {
+                    return;
+                }
 
                 setError(
                     err.response?.data?.detail ||
@@ -73,7 +90,7 @@ function Videos({ channelId }) {
             clearTimeout(timeout);
             controller.abort();
         };
-    }, [channelId, filters, page, pageSize]);
+    }, [activeWorkspaceId, channelId, filters, page, pageSize]);
 
     const scrollToResults = () => {
         resultsHeadingRef.current?.scrollIntoView({
@@ -119,9 +136,29 @@ function Videos({ channelId }) {
         console.log("Rename video:", video);
     }
 
-    function toggleExcluded(video) {
-        // Connect to the PATCH endpoint when implemented.
-        console.log("Toggle exclusion:", video);
+    async function toggleExcluded(video) {
+        try {
+            const updatedVideo = await updateVideo(
+                video.youtubeVideoId,
+                activeWorkspaceId,
+                {
+                    is_excluded: !video.isExcluded,
+                }
+            );
+
+            setVideos((current) =>
+                current.map((item) =>
+                    item.youtubeVideoId === updatedVideo.youtubeVideoId
+                        ? updatedVideo
+                        : item
+                )
+            );
+        } catch (err) {
+            setError(
+                err.response?.data?.detail ||
+                "Failed to update video exclusion."
+            );
+        }
     }
 
     function rescanComments(video) {

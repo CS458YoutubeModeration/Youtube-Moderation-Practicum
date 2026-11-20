@@ -1,4 +1,15 @@
-import axios from "../AxiosConfig";
+// src/api/comments.js
+import api from "./axios";
+
+function requireWorkspaceId(workspaceId) {
+    if (workspaceId === undefined || workspaceId === null) {
+        throw new Error(
+            "A workspace ID is required for comment API requests."
+        );
+    }
+
+    return workspaceId;
+}
 
 export function normalizeComment(comment) {
     if (!comment) return null;
@@ -32,34 +43,57 @@ export function normalizeComment(comment) {
     };
 }
 
-export async function getComments(params = {}) {
-    const response = await axios.get("/comments/", { params });
+export async function getComments(params = {}, workspaceId) {
+    const resolvedWorkspaceId = requireWorkspaceId(
+        workspaceId ?? params.workspace_id
+    );
+
+    const response = await api.get("/comments/", {
+        params: {
+            ...params,
+            workspace_id: resolvedWorkspaceId,
+        },
+    });
 
     return {
         ...response.data,
-        items: response.data.items.map(normalizeComment),
+        items: (response.data.items ?? []).map(normalizeComment),
     };
 }
 
-export async function getComment(commentId) {
-    const response = await axios.get(
-        `/comments/${encodeURIComponent(commentId)}`
+export async function getComment(commentId, workspaceId) {
+    const response = await api.get(
+        `/comments/${encodeURIComponent(commentId)}`,
+        {
+            params: {
+                workspace_id: requireWorkspaceId(workspaceId),
+            },
+        }
     );
 
     return normalizeComment(response.data);
 }
 
-export async function getCommentParents(commentIds) {
-    const response = await api.post("/comments/context/parents", {
-        comment_ids: commentIds,
-    });
+export async function getCommentParents(commentIds, workspaceId) {
+    const response = await api.post(
+        "/comments/context/parents",
+        {
+            comment_ids: commentIds,
+        },
+        {
+            params: {
+                workspace_id: requireWorkspaceId(workspaceId),
+            },
+        }
+    );
 
-    return response.data;
+    return (response.data ?? []).map(normalizeComment);
 }
 
 export async function getCommentReplies(
     commentId,
     {
+        workspaceId,
         page = 1,
         pageSize = 15,
         excludeIds = [],
@@ -67,6 +101,7 @@ export async function getCommentReplies(
     } = {}
 ) {
     const params = new URLSearchParams({
+        workspace_id: String(requireWorkspaceId(workspaceId)),
         page: String(page),
         page_size: String(pageSize),
     });
@@ -75,7 +110,7 @@ export async function getCommentReplies(
         params.append("exclude_ids", id);
     }
 
-    const response = await axios.get(
+    const response = await api.get(
         `/comments/${encodeURIComponent(commentId)}/replies`,
         {
             params,
@@ -83,25 +118,48 @@ export async function getCommentReplies(
         }
     );
 
+    // Support either a paginated response or a bare list.
+    if (Array.isArray(response.data)) {
+        return response.data.map(normalizeComment);
+    }
+
     return {
         ...response.data,
         items: (response.data.items ?? []).map(normalizeComment),
     };
 }
 
-export async function markCommentReviewed(commentId, reviewed) {
-    const response = await axios.patch(
+export async function markCommentReviewed(
+    commentId,
+    reviewed,
+    workspaceId
+) {
+    const response = await api.patch(
         `/comments/${encodeURIComponent(commentId)}/review`,
-        { reviewed }
+        { reviewed },
+        {
+            params: {
+                workspace_id: requireWorkspaceId(workspaceId),
+            },
+        }
     );
 
     return normalizeComment(response.data);
 }
 
-export async function flagComment(commentId, flagged) {
-    const response = await axios.patch(
+export async function flagComment(
+    commentId,
+    flagged,
+    workspaceId
+) {
+    const response = await api.patch(
         `/comments/${encodeURIComponent(commentId)}/flag`,
-        { flagged }
+        { flagged },
+        {
+            params: {
+                workspace_id: requireWorkspaceId(workspaceId),
+            },
+        }
     );
 
     return normalizeComment(response.data);

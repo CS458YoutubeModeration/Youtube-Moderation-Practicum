@@ -1,25 +1,74 @@
+# app/routers/videos.py
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from pydantic import BaseModel
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
-from pydantic import BaseModel
-
+from app.core.dependencies import get_current_account
 from app.db.database import get_db
-from app.db.models import Video
+from app.db.models import Account, Video, WorkspaceVideoState
 from app.db.schemas.video import (
     PaginatedVideosResponse,
     VideoResponse,
 )
+from app.services.workspace_access import get_accessible_channel_ids
 
 router = APIRouter(
     prefix="/videos",
     tags=["Videos"],
 )
 
+
 class VideoUpdate(BaseModel):
     is_excluded: bool
+
+
+def _get_channel_access(
+    db: Session,
+    account_id: int,
+    workspace_id: int,
+) -> list[str]:
+    try:
+        return get_accessible_channel_ids(
+            db,
+            account_id,
+            workspace_id,
+        )
+    except PermissionError as exc:
+        raise HTTPException(
+            status_code=403,
+            detail=str(exc),
+        ) from exc
+
+
+def _serialize_video(video: Video, is_excluded: bool) -> dict:
+    data = {
+        column.key: getattr(video, column.key)
+        for column in Video.__table__.columns
+    }
+    data["is_excluded"] = is_excluded
+    return data
+
+
+def _video_with_workspace_state(workspace_id: int):
+    return (
+        select(
+            Video,
+            func.coalesce(
+                WorkspaceVideoState.is_excluded,
+                False,
+            ).label("is_excluded"),
+        )
+        .outerjoin(
+            WorkspaceVideoState,
+            and_(
+                WorkspaceVideoState.video_id == Video.id,
+                WorkspaceVideoState.workspace_id == workspace_id,
+            ),
+        )
+    )
 
 
 @router.get(
@@ -27,6 +76,8 @@ class VideoUpdate(BaseModel):
     response_model=PaginatedVideosResponse,
 )
 def get_videos(
+    workspace_id: int = Query(...),
+
     ch: str | None = None,
     q: str | None = None,
 
@@ -51,8 +102,19 @@ def get_videos(
     page_size: int = Query(24, ge=1, le=100),
 
     db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
 ):
-    query = select(Video)
+    accessible_channel_ids = _get_channel_access(
+        db,
+        current_account.account_id,
+        workspace_id,
+    )
+
+    query = _video_with_workspace_state(workspace_id)
+
+    query = query.where(
+        Video.channel_id.in_(accessible_channel_ids)
+    )
 
     if ch:
         query = query.where(Video.channel_id == ch)
@@ -73,13 +135,15 @@ def get_videos(
 
     if excluded is not None:
         query = query.where(
-            Video.is_excluded == excluded
+            func.coalesce(
+                WorkspaceVideoState.is_excluded,
+                False,
+            ) == excluded
         )
 
-    count_query = select(
-        func.count()
-    ).select_from(
-        query.order_by(None).subquery()
+    count_query = (
+        select(func.count())
+        .select_from(query.order_by(None).subquery())
     )
 
     total = db.scalar(count_query) or 0
@@ -96,15 +160,19 @@ def get_videos(
         Video.id.asc(),
     )
 
-    # Pagination
     offset = (page - 1) * page_size
 
-    videos = db.scalars(
+    rows = db.execute(
         query.offset(offset).limit(page_size)
     ).all()
 
+    items = [
+        _serialize_video(video, is_excluded)
+        for video, is_excluded in rows
+    ]
+
     return {
-        "items": videos,
+        "items": items,
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -120,17 +188,33 @@ def get_videos(
 )
 def get_video(
     video_id: str,
-    db: Session = Depends(get_db),
-):
-    video = db.get(Video, video_id)
+    workspace_id: int = Query(...),
 
-    if video is None:
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    accessible_channel_ids = _get_channel_access(
+        db,
+        current_account.account_id,
+        workspace_id,
+    )
+
+    query = _video_with_workspace_state(workspace_id).where(
+        Video.id == video_id,
+        Video.channel_id.in_(accessible_channel_ids),
+    )
+
+    row = db.execute(query).one_or_none()
+
+    if row is None:
         raise HTTPException(
             status_code=404,
             detail="Video not found",
         )
 
-    return video
+    video, is_excluded = row
+
+    return _serialize_video(video, is_excluded)
 
 
 @router.patch(
@@ -140,9 +224,23 @@ def get_video(
 def update_video(
     video_id: str,
     update: VideoUpdate,
+    workspace_id: int = Query(...),
+
     db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
 ):
-    video = db.get(Video, video_id)
+    accessible_channel_ids = _get_channel_access(
+        db,
+        current_account.account_id,
+        workspace_id,
+    )
+
+    video = db.scalar(
+        select(Video).where(
+            Video.id == video_id,
+            Video.channel_id.in_(accessible_channel_ids),
+        )
+    )
 
     if video is None:
         raise HTTPException(
@@ -150,9 +248,23 @@ def update_video(
             detail="Video not found",
         )
 
-    video.is_excluded = update.is_excluded
+    state = db.scalar(
+        select(WorkspaceVideoState).where(
+            WorkspaceVideoState.workspace_id == workspace_id,
+            WorkspaceVideoState.video_id == video_id,
+        )
+    )
+
+    if state is None:
+        state = WorkspaceVideoState(
+            workspace_id=workspace_id,
+            video_id=video_id,
+            is_excluded=update.is_excluded,
+        )
+        db.add(state)
+    else:
+        state.is_excluded = update.is_excluded
 
     db.commit()
-    db.refresh(video)
 
-    return video
+    return _serialize_video(video, state.is_excluded)
