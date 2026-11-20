@@ -1,4 +1,3 @@
-
 import { NavLink } from 'react-router-dom'
 import '../styles/Navbar.css'
 
@@ -17,6 +16,12 @@ const navigationGroups = [
         items: [
             { name: 'Moderators', path: '/users', icon: '♙' },
             { name: 'Settings', path: '/profile', icon: '⚙' },
+        ],
+    },
+    {
+        label: 'DEVELOPMENT',
+        items: [
+            { name: 'Test Bench', path: '/test', icon: '🧪' },
         ],
     },
 ]
