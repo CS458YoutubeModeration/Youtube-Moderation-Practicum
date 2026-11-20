@@ -266,8 +266,4 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
     );
 }
 
-<<<<<<< HEAD
-export default Navbar
-=======
 export default Navbar;
->>>>>>> 87b3ac16ad962b058ffb817b46bd52e1cefc8ed1
