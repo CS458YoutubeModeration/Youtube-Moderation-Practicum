@@ -1,5 +1,4 @@
-import { NavLink } from 'react-router-dom'
-import '../styles/Navbar.css'
+// src/components/Navbar.jsx
 import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 
@@ -21,7 +20,7 @@ const navigationGroups = [
     {
         label: "MANAGEMENT",
         items: [
-            { name: "Moderators", path: "/users", icon: "♙" },
+            { name: "Moderators", path: "/moderators", icon: "♙" },
             { name: "Settings", path: "/profile", icon: "⚙" },
         ],
     },
@@ -31,7 +30,7 @@ const navigationGroups = [
             { name: 'Test Bench', path: '/test', icon: '🧪' },
         ],
     },
-]
+];
 
 function Navbar({ sidebarCollapsed, toggleSidebar }) {
     const { account, logout } = useAuth();
