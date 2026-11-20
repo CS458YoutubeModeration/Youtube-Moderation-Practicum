@@ -1,8 +1,5 @@
-<<<<<<< HEAD
 import { NavLink } from 'react-router-dom'
 import '../styles/Navbar.css'
-=======
-// src/components/Navbar.jsx
 import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 
@@ -10,7 +7,6 @@ import { useAuth } from "../contexts/AuthContext";
 import { useWorkspace } from "../contexts/WorkspaceContext";
 
 import "../styles/Navbar.css";
->>>>>>> 87b3ac16ad962b058ffb817b46bd52e1cefc8ed1
 
 const navigationGroups = [
     {
@@ -29,7 +25,6 @@ const navigationGroups = [
             { name: "Settings", path: "/profile", icon: "⚙" },
         ],
     },
-<<<<<<< HEAD
     {
         label: 'DEVELOPMENT',
         items: [
@@ -37,9 +32,6 @@ const navigationGroups = [
         ],
     },
 ]
-=======
-];
->>>>>>> 87b3ac16ad962b058ffb817b46bd52e1cefc8ed1
 
 function Navbar({ sidebarCollapsed, toggleSidebar }) {
     const { account, logout } = useAuth();
@@ -275,8 +267,4 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
     );
 }
 
-<<<<<<< HEAD
-export default Navbar
-=======
 export default Navbar;
->>>>>>> 87b3ac16ad962b058ffb817b46bd52e1cefc8ed1
