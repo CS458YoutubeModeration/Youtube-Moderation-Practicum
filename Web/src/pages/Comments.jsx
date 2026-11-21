@@ -3,9 +3,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useNotification } from "../hooks/useNotification";
 import { useWorkspace } from "../contexts/WorkspaceContext";
+import MultiValueInput from "../components/filters/MultiValueInput";
+import FilterToggle from "../components/filters/FilterToggle";
+import { useManagementFilters } from "../hooks/useManagementFilters";
 
 import CommentList from "../components/comments/CommentList";
 import "../styles/ManagementPage.css";
+import "../styles/ManagementFilters.css";
 
 
 import {
@@ -17,11 +21,14 @@ import {
 } from "../api/comments";
 
 const DEFAULT_FILTERS = {
-    channel_id: "",
-    video_id: "",
-    author_channel_id: "",
-    text: "",
-    handle: "",
+    channel_id: [],
+    video_id: [],
+    author_channel_id: [],
+    text: [],
+    textOperator: "OR",
+    textCaseSensitive: false,
+    handle: [],
+    handleOperator: "OR",
     exactHandle: false,
     sort: "newest",
     status: "all",
@@ -38,12 +45,14 @@ const DEFAULT_FILTERS = {
 function getInitialFilters(searchParams) {
     return {
         ...DEFAULT_FILTERS,
-        channel_id: searchParams.get("channel_id") ?? "",
-        video_id: searchParams.get("video_id") ?? "",
-        author_channel_id:
-            searchParams.get("author_channel_id") ?? "",
-        text: searchParams.get("text") ?? "",
-        handle: searchParams.get("handle") ?? "",
+        channel_id: (searchParams.get("channel_id") ?? "").split(",").filter(Boolean),
+        video_id: (searchParams.get("video_id") ?? "").split(",").filter(Boolean),
+        author_channel_id: (searchParams.get("author_channel_id") ?? "").split(",").filter(Boolean),
+        text: (searchParams.get("text") ?? "").split(",").filter(Boolean),
+        textOperator: searchParams.get("text_operator") ?? "OR",
+        textCaseSensitive: searchParams.get("text_case_sensitive") === "true",
+        handle: (searchParams.get("handle") ?? "").split(",").filter(Boolean),
+        handleOperator: searchParams.get("handle_operator") ?? "OR",
         exactHandle: searchParams.get("exact_handle") === "true",
         sort: searchParams.get("sort") ?? "newest",
         status: searchParams.get("status") ?? "all",
@@ -64,9 +73,30 @@ function Comments() {
     const { activeWorkspaceId } = useWorkspace();
     const [searchParams, setSearchParams] = useSearchParams();
 
-    const [filters, setFilters] = useState(() =>
-        getInitialFilters(searchParams)
-    );
+    const initialFilters = getInitialFilters(searchParams);
+
+    const {
+        draftFilters,
+        appliedFilters,
+        updateFilter,
+        applyFilters,
+        clearFilters: resetFilterState,
+        isDirty,
+    } = useManagementFilters(DEFAULT_FILTERS, initialFilters);
+
+    const updateDraftFilter = useCallback((name, value) => {
+        updateFilter(name, value);
+    }, [updateFilter]);
+
+    const handleApplyFilters = useCallback(() => {
+        applyFilters();
+        setPage(1);
+    }, [applyFilters]);
+
+    const clearFilters = useCallback(() => {
+        resetFilterState();
+        setPage(1);
+    }, [resetFilterState]);
 
     const [advancedOpen, setAdvancedOpen] = useState(false);
 
@@ -84,15 +114,6 @@ function Comments() {
     const [error, setError] = useState(null);
 
     const resultsHeadingRef = useRef(null);
-
-    const updateFilter = useCallback((name, value) => {
-        setFilters((current) => ({
-            ...current,
-            [name]: value,
-        }));
-
-        setPage(1);
-    }, []);
 
     const handleContextFilterChange = useCallback(
         (name, checked) => {
@@ -117,40 +138,37 @@ function Comments() {
         });
     };
 
-    const clearFilters = useCallback(() => {
-        setFilters({ ...DEFAULT_FILTERS });
-        setPage(1);
-        setSearchParams({});
-    }, [setSearchParams]);
-
     // Fetch matching comments and their requested context.
     useEffect(() => {
         const params = {
             page,
             page_size: pageSize,
 
-            channel_id: filters.channel_id,
-            video_id: filters.video_id,
-            author_channel_id: filters.author_channel_id,
+            channel_id: appliedFilters.channel_id.join(","),
+            video_id: appliedFilters.video_id.join(","),
+            author_channel_id: appliedFilters.author_channel_id.join(","),
 
-            text: filters.text,
-            handle: filters.handle,
-            exact_handle: filters.exactHandle,
+            text: appliedFilters.text.join(","),
+            text_operator: appliedFilters.textOperator,
+            text_case_sensitive: appliedFilters.textCaseSensitive,
 
-            sort: filters.sort,
-            status: filters.status,
+            handle: appliedFilters.handle.join(","),
+            handle_operator: appliedFilters.handleOperator,
+            exact_handle: appliedFilters.exactHandle,
 
-            date_range: filters.dateRange,
-            min_likes: filters.minLikes,
-            max_likes: filters.maxLikes,
+            sort: appliedFilters.sort,
+            status: appliedFilters.status,
 
-            edited: filters.edited,
-            visibility: filters.visibility,
-            collected_within: filters.collectedWithin,
+            date_range: appliedFilters.dateRange,
+            min_likes: appliedFilters.minLikes,
+            max_likes: appliedFilters.maxLikes,
 
-            // Always send all three booleans.
-            show_replies: filters.showReplies,
-            show_parents: filters.showParents,
+            edited: appliedFilters.edited,
+            visibility: appliedFilters.visibility,
+            collected_within: appliedFilters.collectedWithin,
+
+            show_replies: appliedFilters.showReplies,
+            show_parents: appliedFilters.showParents,
         };
 
         for (const [key, value] of Object.entries(params)) {
@@ -167,6 +185,18 @@ function Comments() {
         let cancelled = false;
 
         async function fetchComments() {
+            if (!activeWorkspaceId) {
+                setResult({
+                    items: [],
+                    total: 0,
+                    page: 1,
+                    page_size: pageSize,
+                });
+                setLoading(false);
+                setError(null);
+                return;
+            }
+
             setLoading(true);
             setError(null);
 
@@ -202,18 +232,13 @@ function Comments() {
         return () => {
             cancelled = true;
         };
-    }, [filters, page, pageSize]);
+    }, [appliedFilters, page, pageSize, activeWorkspaceId]);
 
     // Keep shareable URL parameters synchronized with filters.
     useEffect(() => {
         const params = new URLSearchParams();
 
         const stringFilters = [
-            "channel_id",
-            "video_id",
-            "author_channel_id",
-            "text",
-            "handle",
             "sort",
             "status",
             "dateRange",
@@ -232,7 +257,7 @@ function Comments() {
         };
 
         for (const key of stringFilters) {
-            const value = filters[key];
+            const value = appliedFilters[key];
 
             if (
                 value !== "" &&
@@ -244,24 +269,40 @@ function Comments() {
             }
         }
 
-        if (filters.exactHandle) {
+        for (const key of ["channel_id", "video_id", "author_channel_id"]) {
+            if (appliedFilters[key].length) {
+                params.set(key, appliedFilters[key].join(","));
+            }
+        }
+
+        if (appliedFilters.text.length) {
+            params.set("text", appliedFilters.text.join(","));
+            params.set("text_operator", appliedFilters.textOperator);
+        }
+
+        if (appliedFilters.textCaseSensitive) {
+            params.set("text_case_sensitive", "true");
+        }
+
+        if (appliedFilters.handle.length) {
+            params.set("handle", appliedFilters.handle.join(","));
+            params.set("handle_operator", appliedFilters.handleOperator);
+        }
+
+        if (appliedFilters.exactHandle) {
             params.set("exact_handle", "true");
         }
 
-        if (filters.showReplies) {
+        if (appliedFilters.showReplies) {
             params.set("show_replies", "true");
         }
 
-        if (filters.showParents) {
+        if (appliedFilters.showParents) {
             params.set("show_parents", "true");
         }
 
-        //if (filters.showAllContext) {
-        //    params.set("show_all_context", "true");
-        //}
-
         setSearchParams(params, { replace: true });
-    }, [filters, setSearchParams]);
+    }, [appliedFilters, setSearchParams]);
 
     const totalPages = Math.max(
         1,
@@ -340,7 +381,7 @@ function Comments() {
 
     const handleRefreshComment = useCallback(async (comment) => {
         try {
-            const updated = await getComment(comment.id);
+            const updated = await getComment(comment.id, activeWorkspaceId);
 
             notify(
                 "Comment refreshed successfully.",
@@ -357,7 +398,7 @@ function Comments() {
                 "Failed to refresh comment."
             );
         }
-    }, [notify, updateResultComment]);
+    }, [activeWorkspaceId, notify, updateResultComment]);
 
 
     const handleLoadReplies = useCallback(
@@ -369,7 +410,7 @@ function Comments() {
                 workspaceId: activeWorkspaceId
             });
         },
-        []
+        [activeWorkspaceId]
     );
 
 
@@ -378,10 +419,12 @@ function Comments() {
             const videoId = comment.video_id ?? comment.videoId;
 
             if (videoId) {
-                updateFilter("video_id", videoId);
+                updateDraftFilter("video_id", [
+                    ...new Set([...draftFilters.video_id, videoId]),
+                ]);
             }
         },
-        [updateFilter]
+        [draftFilters.video_id, updateDraftFilter]
     );
 
     const handleFilterByAuthor = useCallback(
@@ -391,13 +434,15 @@ function Comments() {
                 comment.authorChannelId;
 
             if (authorChannelId) {
-                updateFilter(
-                    "author_channel_id",
-                    authorChannelId
-                );
+                updateDraftFilter("author_channel_id", [
+                    ...new Set([
+                        ...draftFilters.author_channel_id,
+                        authorChannelId,
+                    ]),
+                ]);
             }
         },
-        [updateFilter]
+        [draftFilters.author_channel_id, updateDraftFilter]
     );
 
     const handleOpenOnYouTube = useCallback((comment) => {
@@ -419,13 +464,17 @@ function Comments() {
         );
     }, []);
 
-    const activeFilterCount = Object.entries(filters).filter(
+    const activeFilterCount = Object.entries(draftFilters).filter(
         ([key, value]) =>
             key !== "sort" &&
+            key !== "textOperator" &&
+            key !== "handleOperator" &&
+            key !== "textCaseSensitive" &&
             value !== "" &&
             value !== "all" &&
             value !== "any" &&
-            value !== false
+            value !== false &&
+            (!Array.isArray(value) || value.length > 0)
     ).length;
 
     const [pageInput, setPageInput] = useState(String(page));
@@ -447,80 +496,115 @@ function Comments() {
 
             <section className="management-filters">
                 <div className="management-filters__primary">
-                    <label className="management-field">
-                        <span>Comment text</span>
-                        <input
-                            type="search"
-                            placeholder="Search words or phrases..."
-                            value={filters.text}
-                            onChange={(event) =>
-                                updateFilter("text", event.target.value)
-                            }
-                        />
-                    </label>
+                    <MultiValueInput
+                        label="Comment text"
+                        values={draftFilters.text}
+                        onChange={(values) => updateDraftFilter("text", values)}
+                        placeholder="Enter a word or phrase"
+                        operator={draftFilters.textOperator}
+                        onOperatorChange={(value) =>
+                            updateDraftFilter("textOperator", value)
+                        }
+                        controls={
+                            <FilterToggle
+                                active={draftFilters.textCaseSensitive}
+                                onClick={() =>
+                                    updateDraftFilter(
+                                        "textCaseSensitive",
+                                        !draftFilters.textCaseSensitive
+                                    )
+                                }
+                            >
+                                Match case
+                            </FilterToggle>
+                        }
+                    />
 
-                    <label className="management-field">
-                        <span>Author handle</span>
-                        <input
-                            type="text"
-                            placeholder="@username"
-                            value={filters.handle}
-                            onChange={(event) =>
-                                updateFilter("handle", event.target.value)
-                            }
-                        />
-                    </label>
+                    <MultiValueInput
+                        label="Author Handle"
+                        values={draftFilters.handle}
+                        onChange={(values) => updateDraftFilter("handle", values)}
+                        operator={draftFilters.handleOperator}
+                        onOperatorChange={(operator) => {
+                            if (draftFilters.exactHandle && operator === "AND") return;
+                            updateDraftFilter("handleOperator", operator);
+                        }}
+                        disabledOperators={draftFilters.exactHandle ? ["AND"] : []}
+                        inputDisabled={draftFilters.author_channel_id.length > 0}
+                        controls={
+                            <>
+                                <FilterToggle
+                                    active={draftFilters.exactHandle}
+                                    onClick={() => {
+                                        const next = !draftFilters.exactHandle;
+
+                                        if (next) {
+                                            updateDraftFilter("handleOperator", "OR");
+                                        }
+
+                                        updateDraftFilter("exactHandle", next);
+                                    }}
+                                >
+                                    Match exact handle
+                                </FilterToggle>
+                            </>
+                        }
+                    />
                 </div>
 
                 <div className="management-filters__controls">
-                    <label className="management-field">
-                        <span>Channel ID</span>
-                        <input
-                            type="text"
-                            placeholder="All channels"
-                            value={filters.channel_id}
-                            onChange={(event) =>
-                                updateFilter("channel_id", event.target.value)
-                            }
-                        />
-                    </label>
+                    <MultiValueInput
+                        label="Channel IDs"
+                        values={draftFilters.channel_id}
+                        onChange={(values) =>
+                            updateDraftFilter("channel_id", values)
+                        }
+                        placeholder="Enter a channel ID"
+                        inputDisabled={draftFilters.video_id.length > 0}
+                    />
 
-                    <label className="management-field">
-                        <span>Video ID</span>
-                        <input
-                            type="text"
-                            placeholder="All videos"
-                            value={filters.video_id}
-                            onChange={(event) =>
-                                updateFilter("video_id", event.target.value)
-                            }
-                        />
-                    </label>
+                    <MultiValueInput
+                        label="Video IDs"
+                        values={draftFilters.video_id}
+                        onChange={(values) =>
+                            updateDraftFilter("video_id", values)
+                        }
+                        placeholder="Enter a video ID"
+                        inputDisabled={draftFilters.channel_id.length > 0}
+                    />
+
+                    <MultiValueInput
+                        label="Comment Author ID"
+                        values={draftFilters.author_channel_id}
+                        onChange={(values) =>
+                            updateDraftFilter("author_channel_id", values)
+                        }
+                        placeholder="Enter a comment author ID"
+                        inputDisabled={draftFilters.handle.length > 0}
+                    />
 
                     <label className="management-field">
                         <span>Sort by</span>
                         <select
-                            value={filters.sort}
+                            value={draftFilters.sort}
                             onChange={(event) =>
-                                updateFilter("sort", event.target.value)
+                                updateDraftFilter("sort", event.target.value)
                             }
                         >
                             <option value="newest">Newest first</option>
                             <option value="oldest">Oldest first</option>
                             <option value="mostLiked">Most likes</option>
                             <option value="leastLiked">Fewest likes</option>
-                            <option value="recentlyCollected">
-                                Recently collected
-                            </option>
+                            <option value="recentlyCollected">Recently collected</option>
                         </select>
                     </label>
 
                     <label className="management-field">
                         <span>Review status</span>
                         <select
-                            value={filters.status}
+                            value={draftFilters.status}
                             onChange={(event) =>
-                                updateFilter("status", event.target.value)
+                                updateDraftFilter("status", event.target.value)
                             }
                         >
                             <option value="all">All comments</option>
@@ -530,47 +614,45 @@ function Comments() {
                     </label>
                 </div>
 
-                <div className="management-filters__context-options">
-                    <label className="management-field__checkbox">
-                        <input
-                            type="checkbox"
-                            checked={filters.showReplies}
-                            onChange={(event) =>
-                                handleContextFilterChange(
-                                    "showReplies",
-                                    event.target.checked
-                                )
-                            }
-                        />
-                        Show replies
-                    </label>
+                <div className="management-filter-context">
+                    <span className="management-filter-context__label">
+                        Result context
+                    </span>
 
-                    <label className="management-field__checkbox">
-                        <input
-                            type="checkbox"
-                            checked={filters.showParents}
-                            onChange={(event) =>
-                                handleContextFilterChange(
-                                    "showParents",
-                                    event.target.checked
+                    <div className="management-filter-context__options">
+                        <FilterToggle
+                            active={draftFilters.showReplies}
+                            onClick={() =>
+                                updateDraftFilter(
+                                    "showReplies",
+                                    !draftFilters.showReplies
                                 )
                             }
-                        />
-                        Show parents
-                    </label>
+                        >
+                            Show replies
+                        </FilterToggle>
+
+                        <FilterToggle
+                            active={draftFilters.showParents}
+                            onClick={() =>
+                                updateDraftFilter(
+                                    "showParents",
+                                    !draftFilters.showParents
+                                )
+                            }
+                        >
+                            Show parents
+                        </FilterToggle>
+                    </div>
                 </div>
 
                 <button
                     type="button"
                     className="management-filters__toggle"
-                    onClick={() =>
-                        setAdvancedOpen((open) => !open)
-                    }
+                    onClick={() => setAdvancedOpen((open) => !open)}
                     aria-expanded={advancedOpen}
                 >
-                    {advancedOpen
-                        ? "Hide advanced filters"
-                        : "Show advanced filters"}
+                    {advancedOpen ? "Hide advanced filters" : "Show advanced filters"}
                     <span>{advancedOpen ? "−" : "+"}</span>
                 </button>
 
@@ -581,9 +663,9 @@ function Comments() {
                             <input
                                 type="number"
                                 min="0"
-                                value={filters.minLikes}
+                                value={draftFilters.minLikes}
                                 onChange={(event) =>
-                                    updateFilter("minLikes", event.target.value)
+                                    updateDraftFilter("minLikes", event.target.value)
                                 }
                             />
                         </label>
@@ -593,9 +675,9 @@ function Comments() {
                             <input
                                 type="number"
                                 min="0"
-                                value={filters.maxLikes}
+                                value={draftFilters.maxLikes}
                                 onChange={(event) =>
-                                    updateFilter("maxLikes", event.target.value)
+                                    updateDraftFilter("maxLikes", event.target.value)
                                 }
                             />
                         </label>
@@ -603,9 +685,9 @@ function Comments() {
                         <label className="management-field">
                             <span>Posted within</span>
                             <select
-                                value={filters.dateRange}
+                                value={draftFilters.dateRange}
                                 onChange={(event) =>
-                                    updateFilter("dateRange", event.target.value)
+                                    updateDraftFilter("dateRange", event.target.value)
                                 }
                             >
                                 <option value="any">Any time</option>
@@ -619,9 +701,9 @@ function Comments() {
                         <label className="management-field">
                             <span>Collected within</span>
                             <select
-                                value={filters.collectedWithin}
+                                value={draftFilters.collectedWithin}
                                 onChange={(event) =>
-                                    updateFilter(
+                                    updateDraftFilter(
                                         "collectedWithin",
                                         event.target.value
                                     )
@@ -638,9 +720,9 @@ function Comments() {
                         <label className="management-field">
                             <span>Edited status</span>
                             <select
-                                value={filters.edited}
+                                value={draftFilters.edited}
                                 onChange={(event) =>
-                                    updateFilter("edited", event.target.value)
+                                    updateDraftFilter("edited", event.target.value)
                                 }
                             >
                                 <option value="all">All comments</option>
@@ -652,9 +734,9 @@ function Comments() {
                         <label className="management-field">
                             <span>Visibility</span>
                             <select
-                                value={filters.visibility}
+                                value={draftFilters.visibility}
                                 onChange={(event) =>
-                                    updateFilter("visibility", event.target.value)
+                                    updateDraftFilter("visibility", event.target.value)
                                 }
                             >
                                 <option value="all">All comments</option>
@@ -662,35 +744,40 @@ function Comments() {
                                 <option value="hidden">Hidden only</option>
                             </select>
                         </label>
-
-                        <label className="management-field__checkbox">
-                            <input
-                                type="checkbox"
-                                checked={filters.exactHandle}
-                                onChange={(event) =>
-                                    updateFilter(
-                                        "exactHandle",
-                                        event.target.checked
-                                    )
-                                }
-                            />
-                            Match exact handle
-                        </label>
                     </div>
                 )}
 
                 <div className="management-filters__footer">
-                    <span>
-                        {activeFilterCount} active filters
-                    </span>
+                    <div className="management-filters__status">
+                        <span className="management-filters__count">
+                            {activeFilterCount} active filters
+                        </span>
 
-                    <button
-                        type="button"
-                        className="management-button"
-                        onClick={clearFilters}
-                    >
-                        Clear filters
-                    </button>
+                        {isDirty && (
+                            <span className="management-filters__dirty">
+                                Unapplied changes
+                            </span>
+                        )}
+                    </div>
+
+                    <div className="management-filters__actions">
+                        <button
+                            type="button"
+                            className="management-button"
+                            onClick={clearFilters}
+                        >
+                            Clear filters
+                        </button>
+
+                        <button
+                            type="button"
+                            className="management-button management-button--primary"
+                            onClick={handleApplyFilters}
+                            disabled={!isDirty}
+                        >
+                            Apply filters
+                        </button>
+                    </div>
                 </div>
             </section>
 

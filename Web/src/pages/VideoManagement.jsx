@@ -5,27 +5,39 @@ import VideoCard from "../components/VideoCard";
 import { getVideos, updateVideo } from "../api/videos";
 import { useWorkspace } from "../contexts/WorkspaceContext";
 import "../styles/ManagementPage.css";
+import "../styles/ManagementFilters.css";
+import { useManagementFilters } from "../hooks/useManagementFilters";
+import MultiValueInput from "../components/filters/MultiValueInput";
+import FilterToggle from "../components/filters/FilterToggle";
 
 const DEFAULT_FILTERS = {
-    title: "",
+    title: [],
+    titleOperator: "OR",
+    titleCaseSensitive: false,
     sort: "newest",
     visibility: "all",
     excluded: "all",
 };
-
 const DEFAULT_PAGE_SIZE = 24;
 
 function Videos({ channelId }) {
-    const [filters, setFilters] = useState(DEFAULT_FILTERS);
+    const {
+        draftFilters,
+        appliedFilters,
+        updateFilter,
+        applyFilters,
+        clearFilters,
+        isDirty,
+    } = useManagementFilters(DEFAULT_FILTERS);
+
     const [videos, setVideos] = useState([]);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-
     const [total, setTotal] = useState(0);
     const [totalPages, setTotalPages] = useState(0);
-
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
+    const [pageInput, setPageInput] = useState(String(page));
 
     const resultsHeadingRef = useRef(null);
     const navigate = useNavigate();
@@ -50,13 +62,15 @@ function Videos({ channelId }) {
             try {
                 const result = await getVideos(activeWorkspaceId, {
                     ch: channelId || undefined,
-                    q: filters.title.trim() || undefined,
-                    sort: filters.sort,
-                    visibility: filters.visibility,
+                    q: appliedFilters.title.join(",") || undefined,
+                    title_operator: appliedFilters.titleOperator,
+                    title_case_sensitive: appliedFilters.titleCaseSensitive,
+                    sort: appliedFilters.sort,
+                    visibility: appliedFilters.visibility,
                     excluded:
-                        filters.excluded === "all"
+                        appliedFilters.excluded === "all"
                             ? undefined
-                            : filters.excluded === "excluded",
+                            : appliedFilters.excluded === "excluded",
                     page,
                     page_size: pageSize,
                     signal: controller.signal,
@@ -84,33 +98,26 @@ function Videos({ channelId }) {
             }
         }
 
-        const timeout = setTimeout(fetchVideos, 300);
+        fetchVideos();
 
-        return () => {
-            clearTimeout(timeout);
-            controller.abort();
-        };
-    }, [activeWorkspaceId, channelId, filters, page, pageSize]);
+        return () => controller.abort();
+    }, [activeWorkspaceId, channelId, appliedFilters, page, pageSize]);
 
-    const scrollToResults = () => {
-        resultsHeadingRef.current?.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-        });
-    };
+    useEffect(() => {
+        setPageInput(String(page));
+    }, [page]);
 
-    function updateFilter(name, value) {
-        setFilters(current => ({
-            ...current,
-            [name]: value,
-        }));
+    function handleFilterChange(name, value) {
+        updateFilter(name, value);
+    }
 
+    function handleApplyFilters() {
+        applyFilters();
         setPage(1);
     }
 
-    function clearFilters() {
-        setFilters({ ...DEFAULT_FILTERS });
-        setPage(1);
+    function handleClearFilters() {
+        clearFilters();
     }
 
     function changePageSize(event) {
@@ -132,7 +139,6 @@ function Videos({ channelId }) {
     }
 
     function renameVideo(video) {
-        // Implement as an application-level title override.
         console.log("Rename video:", video);
     }
 
@@ -168,10 +174,36 @@ function Videos({ channelId }) {
     function removeVideo(video) {
         console.log("Remove video from application:", video);
     }
-    const [pageInput, setPageInput] = useState(String(page));
-    useEffect(() => {
-        setPageInput(String(page));
-    }, [page]);
+
+    const activeFilterCount = Object.entries(draftFilters).filter(
+        ([key, value]) => {
+            if (key === "sort" || key.endsWith("Operator")) {
+                return false;
+            }
+
+            if (Array.isArray(value)) {
+                return value.length > 0;
+            }
+
+            return (
+                value !== "" &&
+                value !== "all" &&
+                value !== "any" &&
+                value !== false &&
+                value != null
+            );
+        }
+    ).length;
+
+    function goToPage() {
+        const value = Number(pageInput);
+
+        if (Number.isInteger(value) && value >= 1 && value <= totalPages) {
+            setPage(value);
+        } else {
+            setPageInput(String(page));
+        }
+    }
 
     return (
         <main className="management-page">
@@ -189,31 +221,42 @@ function Videos({ channelId }) {
                 </span>
             </header>
 
-            <section
-                className="management-filters"
-                aria-label="Video filters"
-            >
-                <div className="management-filters__primary management-filters__primary--single">
-                    <label className="management-field">
-                        <span>Search by title</span>
-                        <input
-                            type="search"
-                            placeholder="Enter a video title..."
-                            value={filters.title}
-                            onChange={event =>
-                                updateFilter("title", event.target.value)
-                            }
-                        />
-                    </label>
+            <section className="management-filters">
+                <div className="management-filters__search">
+                    <MultiValueInput
+                        label="Video title"
+                        values={draftFilters.title}
+                        onChange={(values) =>
+                            handleFilterChange("title", values)
+                        }
+                        placeholder="Enter a title and press Enter"
+                        operator={draftFilters.titleOperator}
+                        onOperatorChange={(value) =>
+                            handleFilterChange("titleOperator", value)
+                        }
+                        controls={
+                            <FilterToggle
+                                active={draftFilters.titleCaseSensitive}
+                                onClick={() =>
+                                    handleFilterChange(
+                                        "titleCaseSensitive",
+                                        !draftFilters.titleCaseSensitive
+                                    )
+                                }
+                            >
+                                Match case
+                            </FilterToggle>
+                        }
+                    />
                 </div>
 
-                <div className="management-filters__controls">
+                <div className="management-filters__grid management-filters__grid--videos">
                     <label className="management-field">
                         <span>Sort by</span>
                         <select
-                            value={filters.sort}
-                            onChange={event =>
-                                updateFilter("sort", event.target.value)
+                            value={draftFilters.sort}
+                            onChange={(event) =>
+                                handleFilterChange("sort", event.target.value)
                             }
                         >
                             <option value="newest">Upload date: newest</option>
@@ -226,9 +269,9 @@ function Videos({ channelId }) {
                     <label className="management-field">
                         <span>Visibility</span>
                         <select
-                            value={filters.visibility}
-                            onChange={event =>
-                                updateFilter("visibility", event.target.value)
+                            value={draftFilters.visibility}
+                            onChange={(event) =>
+                                handleFilterChange("visibility", event.target.value)
                             }
                         >
                             <option value="all">All videos</option>
@@ -242,9 +285,9 @@ function Videos({ channelId }) {
                     <label className="management-field">
                         <span>Application status</span>
                         <select
-                            value={filters.excluded}
-                            onChange={event =>
-                                updateFilter("excluded", event.target.value)
+                            value={draftFilters.excluded}
+                            onChange={(event) =>
+                                handleFilterChange("excluded", event.target.value)
                             }
                         >
                             <option value="all">All videos</option>
@@ -252,37 +295,57 @@ function Videos({ channelId }) {
                             <option value="excluded">Excluded</option>
                         </select>
                     </label>
+                </div>
 
-                    <button
-                        type="button"
-                        className="management-button management-button--filter"
-                        onClick={clearFilters}
-                    >
-                        Reset filters
-                    </button>
+                <div className="management-filters__footer">
+                    <div className="management-filters__status">
+                        <span className="management-filters__count">
+                            {activeFilterCount} active filters
+                        </span>
+
+                        {isDirty && (
+                            <span className="management-filters__dirty">
+                                Unapplied changes
+                            </span>
+                        )}
+                    </div>
+
+                    <div className="management-filters__actions">
+                        <button
+                            type="button"
+                            className="management-button"
+                            onClick={handleClearFilters}
+                        >
+                            Clear filters
+                        </button>
+
+                        <button
+                            type="button"
+                            className="management-button management-button--primary"
+                            onClick={handleApplyFilters}
+                            disabled={!isDirty}
+                        >
+                            Apply filters
+                        </button>
+                    </div>
                 </div>
             </section>
 
-            <section
-                className="management-results"
-                aria-label="Videos"
-            >
+            <section className="management-results" aria-label="Videos">
                 <header className="management-results__header">
                     <div>
-                        <h2 ref={resultsHeadingRef} className="results-heading">
+                        <h2
+                            ref={resultsHeadingRef}
+                            className="results-heading"
+                        >
                             Results
                         </h2>
-                        <p>
-                            {total.toLocaleString()} videos found
-                        </p>
+                        <p>{total.toLocaleString()} videos found</p>
                     </div>
 
                     <label className="management-field">
                         <span>Per page</span>
-                        <select
-                            value={pageSize}
-                            onChange={changePageSize}
-                        >
+                        <select value={pageSize} onChange={changePageSize}>
                             <option value={12}>12</option>
                             <option value={24}>24</option>
                             <option value={48}>48</option>
@@ -302,7 +365,7 @@ function Videos({ channelId }) {
                         <button
                             type="button"
                             className="management-button"
-                            onClick={() => setPage(current => current)}
+                            onClick={() => setPage((current) => current)}
                         >
                             Retry
                         </button>
@@ -310,7 +373,7 @@ function Videos({ channelId }) {
                 ) : videos.length > 0 ? (
                     <>
                         <div className="management-results__list">
-                            {videos.map(video => (
+                            {videos.map((video) => (
                                 <VideoCard
                                     key={video.youtubeVideoId}
                                     video={video}
@@ -323,14 +386,17 @@ function Videos({ channelId }) {
                             ))}
                         </div>
 
-                        <nav className="video-pagination" aria-label="Video pages">
+                        <nav
+                            className="video-pagination"
+                            aria-label="Video pages"
+                        >
                             <button
                                 type="button"
                                 className="management-button"
                                 disabled={page <= 1}
-                                onClick={() => {
-                                    setPage((current) => current - 1);
-                                }}
+                                onClick={() =>
+                                    setPage((current) => current - 1)
+                                }
                             >
                                 Previous
                             </button>
@@ -343,33 +409,27 @@ function Videos({ channelId }) {
                                     min={1}
                                     max={totalPages}
                                     value={pageInput}
-                                    onChange={(event) => {
-                                        setPageInput(event.target.value);
-                                    }}
+                                    onChange={(event) =>
+                                        setPageInput(event.target.value)
+                                    }
                                     onKeyDown={(event) => {
                                         if (event.key === "Enter") {
                                             event.preventDefault();
-
-                                            const value = Number(pageInput);
-
-                                            if (value >= 1 && value <= totalPages) {
-                                                setPage(value);
-                                            } else {
-                                                setPageInput(String(page));
-                                            }
+                                            goToPage();
                                         }
-                                        }}
-                                    />{" "}
-                                    of {totalPages}
-                                </span>
+                                    }}
+                                    onBlur={goToPage}
+                                />{" "}
+                                of {totalPages}
+                            </span>
 
                             <button
                                 type="button"
                                 className="management-button"
                                 disabled={page >= totalPages}
-                                onClick={() => {
-                                    setPage((current) => current + 1);
-                                }}
+                                onClick={() =>
+                                    setPage((current) => current + 1)
+                                }
                             >
                                 Next
                             </button>
@@ -382,7 +442,7 @@ function Videos({ channelId }) {
                         <button
                             type="button"
                             className="management-button"
-                            onClick={clearFilters}
+                            onClick={handleClearFilters}
                         >
                             Reset filters
                         </button>

@@ -165,7 +165,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 12px 0;
+    padding: 12px 0px 0px 0px;
     border: none;
     border-top: 1px solid var(--management-border);
     background: transparent;
