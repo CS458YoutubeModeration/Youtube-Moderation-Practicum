@@ -32,13 +32,6 @@ def _split_filter_terms(value: str | None) -> list[str]:
     ]
 
 
-def _has_filter_terms(value: str | None) -> bool:
-    return any(
-        term.strip()
-        for term in (value or "").split(",")
-    )
-
-
 def _append_term_filter(
     filters: list,
     conditions: list,
