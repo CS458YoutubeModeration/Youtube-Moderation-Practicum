@@ -1,6 +1,7 @@
 # app/routers/comments.py
 from datetime import datetime, timezone
 from math import ceil
+from typing import Literal
 
 from fastapi import (
     APIRouter,
@@ -152,7 +153,10 @@ def get_comments(
     channel_id: str | None = None,
     video_id: str | None = None,
     text: str | None = None,
+    text_operator: Literal["AND", "OR", "NOT"] = "OR",
+    text_case_sensitive: bool = False,
     handle: str | None = None,
+    handle_operator: Literal["AND", "OR", "NOT"] = "OR",
     exact_handle: bool = False,
     author_channel_id: str | None = None,
     status: str = "all",
@@ -170,6 +174,18 @@ def get_comments(
     db: Session = Depends(get_db),
     current_account: Account = Depends(get_current_account),
 ):
+        # Author Handle and Comment Author ID are mutually exclusive.
+    if (
+        _has_filter_terms(handle)
+        and _has_filter_terms(author_channel_id)
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Author Handle and Comment Author ID "
+                "cannot be used together."
+            ),
+        )
     accessible_channel_ids = _get_accessible_channels(
         db,
         current_account.account_id,
@@ -183,7 +199,10 @@ def get_comments(
         channel_id=channel_id,
         video_id=video_id,
         text=text,
+        text_operator=text_operator,
+        text_case_sensitive=text_case_sensitive,
         handle=handle,
+        handle_operator=handle_operator,
         exact_handle=exact_handle,
         author_channel_id=author_channel_id,
         status=status,

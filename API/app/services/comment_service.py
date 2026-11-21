@@ -20,6 +20,48 @@ CONTEXT_COMMENT_LIMIT = 50
 INITIAL_REPLY_LIMIT = 15
 
 
+def _split_filter_terms(value: str | None) -> list[str]:
+    """Split comma-separated filter values into non-empty terms."""
+    if not value:
+        return []
+
+    return [
+        term.strip()
+        for term in value.split(",")
+        if term.strip()
+    ]
+
+
+def _has_filter_terms(value: str | None) -> bool:
+    return any(
+        term.strip()
+        for term in (value or "").split(",")
+    )
+
+
+def _append_term_filter(
+    filters: list,
+    conditions: list,
+    operator: str,
+) -> None:
+    """
+    Add a group of term conditions.
+
+    AND: every condition must match.
+    OR: at least one condition must match.
+    NOT: none of the conditions may match.
+    """
+    if not conditions:
+        return
+
+    if operator == "AND":
+        filters.extend(conditions)
+    elif operator == "NOT":
+        filters.append(~or_(*conditions))
+    else:
+        filters.append(or_(*conditions))
+
+
 def _build_comment_filters(
     model,
     is_reviewed,
@@ -28,7 +70,10 @@ def _build_comment_filters(
     channel_id=None,
     video_id=None,
     text=None,
+    text_operator="OR",
+    text_case_sensitive=False,
     handle=None,
+    handle_operator="OR",
     exact_handle=False,
     author_channel_id=None,
     status="all",
@@ -43,36 +88,77 @@ def _build_comment_filters(
     """Build filters using canonical comment fields and workspace state."""
     filters = []
 
-    if channel_id:
-        filters.append(model.channel_id == channel_id)
+    # ID fields use OR semantics within each field.
+    channel_ids = _split_filter_terms(channel_id)
+    if channel_ids:
+        filters.append(model.channel_id.in_(channel_ids))
 
-    if video_id:
-        filters.append(model.video_id == video_id)
+    video_ids = _split_filter_terms(video_id)
+    if video_ids:
+        filters.append(model.video_id.in_(video_ids))
 
-    if text:
+    author_channel_ids = _split_filter_terms(author_channel_id)
+    if author_channel_ids:
         filters.append(
-            or_(
-                model.text_display.ilike(f"%{text}%"),
-                model.text_original.ilike(f"%{text}%"),
-            )
+            model.author_channel_id.in_(author_channel_ids)
         )
 
-    if author_channel_id:
-        filters.append(model.author_channel_id == author_channel_id)
+    # Comment text supports AND, OR, and NOT.
+    # Match case determines whether LIKE or ILIKE is used.
+    text_terms = _split_filter_terms(text)
 
-    if handle:
-        normalized_handle = handle.lstrip("@")
+    text_conditions = []
 
-        if exact_handle:
-            filters.append(
-                model.author_display_name == normalized_handle
-            )
-        else:
-            filters.append(
-                model.author_display_name.ilike(
-                    f"%{normalized_handle}%"
+    for term in text_terms:
+        display_text = func.coalesce(model.text_display, "")
+        original_text = func.coalesce(model.text_original, "")
+
+        if text_case_sensitive:
+            text_conditions.append(
+                or_(
+                    display_text.like(f"%{term}%"),
+                    original_text.like(f"%{term}%"),
                 )
             )
+        else:
+            text_conditions.append(
+                or_(
+                    display_text.ilike(f"%{term}%"),
+                    original_text.ilike(f"%{term}%"),
+                )
+            )
+
+    _append_term_filter(
+        filters,
+        text_conditions,
+        text_operator,
+    )
+
+    # Author handles support AND, OR, and NOT.
+    handle_terms = [
+        term.lstrip("@")
+        for term in _split_filter_terms(handle)
+    ]
+
+    if exact_handle:
+        handle_conditions = [
+            func.coalesce(model.author_display_name, "") == term
+            for term in handle_terms
+        ]
+    else:
+        handle_conditions = [
+            func.coalesce(
+                model.author_display_name,
+                "",
+            ).ilike(f"%{term}%")
+            for term in handle_terms
+        ]
+
+    _append_term_filter(
+        filters,
+        handle_conditions,
+        "OR" if exact_handle else handle_operator,
+    )
 
     if status == "review":
         filters.append(is_reviewed.is_(True))
@@ -477,7 +563,10 @@ def search_comments(
     channel_id=None,
     video_id=None,
     text=None,
+    text_operator="OR",
+    text_case_sensitive=False,
     handle=None,
+    handle_operator="OR",
     exact_handle=False,
     author_channel_id=None,
     status="all",
@@ -518,7 +607,10 @@ def search_comments(
         channel_id=channel_id,
         video_id=video_id,
         text=text,
+        text_operator=text_operator,
+        text_case_sensitive=text_case_sensitive,
         handle=handle,
+        handle_operator=handle_operator,
         exact_handle=exact_handle,
         author_channel_id=author_channel_id,
         status=status,
