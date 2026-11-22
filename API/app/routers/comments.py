@@ -61,6 +61,13 @@ def _get_accessible_channels(
             status_code=403,
             detail=str(exc),
         ) from exc
+    
+
+def _has_filter_terms(value: str | None) -> bool:
+    return any(
+        term.strip()
+        for term in (value or "").split(",")
+    )
 
 
 def _get_accessible_comment(
