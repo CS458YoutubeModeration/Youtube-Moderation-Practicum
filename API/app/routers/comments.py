@@ -63,13 +63,6 @@ def _get_accessible_channels(
         ) from exc
 
 
-def _has_filter_terms(value: str | None) -> bool:
-    return any(
-        term.strip()
-        for term in (value or "").split(",")
-    )
-
-
 def _get_accessible_comment(
     db: Session,
     comment_id: str,
