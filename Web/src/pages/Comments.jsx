@@ -6,11 +6,12 @@ import { useWorkspace } from "../contexts/WorkspaceContext";
 import MultiValueInput from "../components/filters/MultiValueInput";
 import FilterToggle from "../components/filters/FilterToggle";
 import { useManagementFilters } from "../hooks/useManagementFilters";
+import FlagResultsModal from "../components/modals/FlagResultsModal";
+import ConfirmationModal from "../components/modals/ConfirmationModal";
 
 import CommentList from "../components/comments/CommentList";
 import "../styles/ManagementPage.css";
 import "../styles/ManagementFilters.css";
-
 
 import {
     getComments,
@@ -18,6 +19,7 @@ import {
     getCommentReplies,
     markCommentReviewed,
     flagComment,
+    bulkFlagComments,
 } from "../api/comments";
 
 const DEFAULT_FILTERS = {
@@ -60,7 +62,9 @@ function getInitialFilters(searchParams) {
         minLikes: searchParams.get("min_likes") ?? "",
         maxLikes: searchParams.get("max_likes") ?? "",
         showReplies: searchParams.get("show_replies") === "true",
-        showParents: searchParams.get("show_parents") === "true",
+        showParents:
+            searchParams.get("show_replies") === "true" ||
+            searchParams.get("show_parents") === "true",
         edited: searchParams.get("edited") ?? "all",
         visibility: searchParams.get("visibility") ?? "all",
         collectedWithin:
@@ -72,6 +76,7 @@ function Comments() {
     const { notify } = useNotification();
     const { activeWorkspaceId } = useWorkspace();
     const [searchParams, setSearchParams] = useSearchParams();
+    const [flagResultsOpen, setFlagResultsOpen] = useState(false);
 
     const initialFilters = getInitialFilters(searchParams);
 
@@ -98,6 +103,75 @@ function Comments() {
         setPage(1);
     }, [resetFilterState]);
 
+    const [isBulkFlagging, setIsBulkFlagging] = useState(false);
+    const [bulkFlagUpdate, setBulkFlagUpdate] = useState(null);
+
+
+    const handleFlagResults = async ({
+        action,
+        includeParents,
+        includeReplies,
+    }) => {
+        try {
+            setIsBulkFlagging(true);
+
+            const flagged = action === "flag";
+
+            const response = await bulkFlagComments({
+                workspaceId: activeWorkspaceId,
+                scope: "comments",
+                flagged,
+                filters: appliedFilters,
+                includeParents,
+                includeReplies,
+            });
+
+            setResult((previous) => ({
+                ...previous,
+                items: previous.items.map((comment) => {
+                    if (
+                        !shouldUpdateBulkFlag(
+                            comment,
+                            includeParents,
+                            includeReplies
+                        )
+                    ) {
+                        return comment;
+                    }
+
+                    return {
+                        ...comment,
+                        needs_review: flagged,
+                        needsReview: flagged,
+                    };
+                }),
+            }));
+
+            setBulkFlagUpdate({
+                flagged,
+                includeParents,
+                includeReplies,
+                revision: Date.now(),
+            });
+
+            notify(
+                `${response.updated_count} comments ${flagged ? "flagged" : "unflagged"}.`
+            );
+
+            setFlagResultsOpen(false);
+        } catch (error) {
+            console.error("Bulk comment flag operation failed:", error);
+            notify("Unable to update comment flags.");
+        } finally {
+            setIsBulkFlagging(false);
+        }
+    };
+
+
+    const [reviewConfirmation, setReviewConfirmation] = useState(null);
+    const [skipFlaggedReviewConfirmation, setSkipFlaggedReviewConfirmation] =
+        useState(false);
+
     const [advancedOpen, setAdvancedOpen] = useState(false);
 
     const [pageSize, setPageSize] = useState(24);
@@ -117,18 +191,18 @@ function Comments() {
 
     const handleContextFilterChange = useCallback(
         (name, checked) => {
-            setFilters((current) => {
-                const updated = {
-                    ...current,
-                    [name]: checked,
-                };
+            if (name === "showReplies") {
+                updateFilter("showReplies", checked);
 
-                return updated;
-            });
+                // Showing replies requires their parent comments.
+                updateFilter("showParents", checked || draftFilters.showParents);
+            } else if (name === "showParents") {
+                updateFilter("showParents", checked);
+            }
 
             setPage(1);
         },
-        []
+        [updateFilter, draftFilters.showParents]
     );
 
     const scrollToResults = () => {
@@ -137,6 +211,24 @@ function Comments() {
             block: "start",
         });
     };
+
+    function shouldUpdateBulkFlag(comment, includeParents, includeReplies) {
+        if (comment.is_matched) {
+            return true;
+        }
+
+        if (!comment.is_context) {
+            return false;
+        }
+
+        // Contextual comments with a parent_id are replies.
+        if (comment.parent_id) {
+            return includeReplies;
+        }
+
+        // Contextual comments without a parent_id are parent comments.
+        return includeParents;
+    }
 
     // Fetch matching comments and their requested context.
     useEffect(() => {
@@ -319,6 +411,11 @@ function Comments() {
                         ? {
                             ...item,
                             ...updatedComment,
+
+                            // Preserve thread metadata. Review and flag
+                            // operations should not modify these values.
+                            reply_count: item.reply_count,
+                            parent_id: item.parent_id,
                             is_matched: item.is_matched,
                             is_context: item.is_context,
                         }
@@ -329,7 +426,7 @@ function Comments() {
         []
     );
 
-    const handleToggleReviewed = async (comment, reviewed) => {
+    const saveCommentReviewed = async (comment, reviewed) => {
         try {
             const updatedComment = await markCommentReviewed(
                 comment.id,
@@ -340,7 +437,8 @@ function Comments() {
             notify(
                 `Comment ${reviewed
                     ? "marked as reviewed"
-                    : "marked as unreviewed"}.`,
+                    : "marked as unreviewed"
+                }.`,
                 "success",
                 2000
             );
@@ -356,6 +454,24 @@ function Comments() {
             setError("Failed to update comment review status.");
             throw err;
         }
+    };
+
+    const handleToggleReviewed = async (comment, reviewed) => {
+        const isFlagged =
+            comment.needs_review ??
+            comment.needsReview ??
+            false;
+
+        if (
+            reviewed &&
+            isFlagged &&
+            !skipFlaggedReviewConfirmation
+        ) {
+            setReviewConfirmation({ comment, reviewed });
+            return;
+        }
+
+        return saveCommentReviewed(comment, reviewed);
     };
 
     const handleToggleFlag = async (comment, flagged) => {
@@ -407,10 +523,11 @@ function Comments() {
                 page: pagination.page,
                 pageSize: pagination.page_size,
                 excludeIds: pagination.exclude_ids ?? [],
-                workspaceId: activeWorkspaceId
+                workspaceId: activeWorkspaceId,
+                filters: appliedFilters,
             });
         },
-        [activeWorkspaceId]
+        [activeWorkspaceId, appliedFilters]
     );
 
 
@@ -623,11 +740,12 @@ function Comments() {
                         <FilterToggle
                             active={draftFilters.showReplies}
                             onClick={() =>
-                                updateDraftFilter(
+                                handleContextFilterChange(
                                     "showReplies",
                                     !draftFilters.showReplies
                                 )
                             }
+                            title="Display replies beneath matching comments. Parent comments are automatically included."
                         >
                             Show replies
                         </FilterToggle>
@@ -635,10 +753,16 @@ function Comments() {
                         <FilterToggle
                             active={draftFilters.showParents}
                             onClick={() =>
-                                updateDraftFilter(
+                                handleContextFilterChange(
                                     "showParents",
                                     !draftFilters.showParents
                                 )
+                            }
+                            disabled={draftFilters.showReplies}
+                            title={
+                                draftFilters.showReplies
+                                    ? "Show Parents is automatically enabled when Show Replies is active."
+                                    : "Display parent comments above matching replies."
                             }
                         >
                             Show parents
@@ -783,28 +907,41 @@ function Comments() {
 
             <section className="management-results">
                 <header className="management-results__header">
-                    <div>
-                        <h2 ref={resultsHeadingRef}>Results</h2>
-                        <p>
-                            {result.total} comments found
-                        </p>
+                    <div className="management-results__summary">
+                        <div className="management-results__title">
+                            <h2 ref={resultsHeadingRef} className="results-heading">
+                                Results
+                            </h2>
+                            <p>{result.total.toLocaleString()} comments found</p>
+                        </div>
+
+                        <button
+                            type="button"
+                            className="management-button"
+                            onClick={() => setFlagResultsOpen(true)}
+                            disabled={result.total === 0}
+                        >
+                            Flag all results
+                        </button>
                     </div>
 
-                    <label className="management-field management-results__page-size">
-                        <span>Per page</span>
-                        <select
-                            value={pageSize}
-                            onChange={(event) => {
-                                setPageSize(Number(event.target.value));
-                                setPage(1);
-                            }}
-                        >
-                            <option value={12}>12</option>
-                            <option value={24}>24</option>
-                            <option value={48}>48</option>
-                            <option value={100}>100</option>
-                        </select>
-                    </label>
+                    <div className="management-results__actions">
+                        <label className="management-field management-results__page-size">
+                            <span>Per page</span>
+                            <select
+                                value={pageSize}
+                                onChange={(event) => {
+                                    setPageSize(Number(event.target.value));
+                                    setPage(1);
+                                }}
+                            >
+                                <option value={12}>12</option>
+                                <option value={24}>24</option>
+                                <option value={48}>48</option>
+                                <option value={100}>100</option>
+                            </select>
+                        </label>
+                    </div>
                 </header>
 
                 {loading ? (
@@ -820,6 +957,7 @@ function Comments() {
                     <>
                         <CommentList
                             comments={result.items}
+                            bulkFlagUpdate={bulkFlagUpdate}
                             onToggleReviewed={handleToggleReviewed}
                             onToggleFlag={handleToggleFlag}
                             onRefresh={handleRefreshComment}
@@ -893,6 +1031,41 @@ function Comments() {
                     </div>
                 )}
             </section>
+
+            <ConfirmationModal
+                open={!!reviewConfirmation}
+                title="Mark flagged comment as reviewed?"
+                description="This comment is currently flagged for review. Marking it as reviewed will replace the flag button with the Reviewed indicator. Its flag status will remain saved."
+                confirmLabel="Mark as reviewed"
+                checkboxLabel="Don't show again this session"
+                checkboxChecked={skipFlaggedReviewConfirmation}
+                onCheckboxChange={setSkipFlaggedReviewConfirmation}
+                onClose={() => setReviewConfirmation(null)}
+                onConfirm={async () => {
+                    const pending = reviewConfirmation;
+                    if (!pending) return;
+
+                    setReviewConfirmation(null);
+
+                    try {
+                        await saveCommentReviewed(pending.comment, pending.reviewed);
+
+                        if (skipFlaggedReviewConfirmation) {
+                            setSkipFlaggedReviewConfirmation(true);
+                        }
+                    } catch {
+                        // saveCommentReviewed already handles the error.
+                    }
+                }}
+            />
+
+            <FlagResultsModal
+                open={flagResultsOpen}
+                scope="comments"
+                isSubmitting={isBulkFlagging}
+                onConfirm={handleFlagResults}
+                onClose={() => setFlagResultsOpen(false)}
+            />
         </main>
     );
 }

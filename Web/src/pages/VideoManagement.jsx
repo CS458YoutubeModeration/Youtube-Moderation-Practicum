@@ -3,12 +3,14 @@ import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import VideoCard from "../components/VideoCard";
 import { getVideos, updateVideo } from "../api/videos";
+import { bulkFlagComments } from "../api/comments";
 import { useWorkspace } from "../contexts/WorkspaceContext";
 import "../styles/ManagementPage.css";
 import "../styles/ManagementFilters.css";
 import { useManagementFilters } from "../hooks/useManagementFilters";
 import MultiValueInput from "../components/filters/MultiValueInput";
 import FilterToggle from "../components/filters/FilterToggle";
+import FlagResultsModal from "../components/modals/FlagResultsModal";
 
 const DEFAULT_FILTERS = {
     title: [],
@@ -40,6 +42,7 @@ function Videos({ channelId }) {
     const [pageInput, setPageInput] = useState(String(page));
 
     const resultsHeadingRef = useRef(null);
+    const [flagResultsOpen, setFlagResultsOpen] = useState(false);
     const navigate = useNavigate();
     const { activeWorkspaceId } = useWorkspace();
 
@@ -124,6 +127,34 @@ function Videos({ channelId }) {
         setPageSize(Number(event.target.value));
         setPage(1);
     }
+
+    const [isBulkFlagging, setIsBulkFlagging] = useState(false);
+
+    const handleFlagResults = async ({ action }) => {
+        try {
+            setIsBulkFlagging(true);
+
+            const response = await bulkFlagComments({
+                workspaceId: activeWorkspaceId,
+                scope: "videos",
+                flagged: action === "flag",
+                filters: appliedFilters,
+                channelId,
+            });
+
+            notify(
+                `${response.updated_count} comments ${action === "flag" ? "flagged" : "unflagged"
+                }.`
+            );
+
+            setFlagResultsOpen(false);
+        } catch (error) {
+            console.error("Bulk video comment flag operation failed:", error);
+            notify("Unable to update comment flags.");
+        } finally {
+            setIsBulkFlagging(false);
+        }
+    };
 
     function viewComments(video) {
         if (!video?.youtubeVideoId) {
@@ -333,25 +364,35 @@ function Videos({ channelId }) {
 
             <section className="management-results" aria-label="Videos">
                 <header className="management-results__header">
-                    <div>
-                        <h2
-                            ref={resultsHeadingRef}
-                            className="results-heading"
+                    <div className="management-results__summary">
+                        <div className="management-results__title">
+                            <h2 ref={resultsHeadingRef} className="results-heading">
+                                Results
+                            </h2>
+                            <p>{total.toLocaleString()} videos found</p>
+                        </div>
+
+                        <button
+                            type="button"
+                            className="management-button"
+                            onClick={() => setFlagResultsOpen(true)}
+                            disabled={total === 0}
                         >
-                            Results
-                        </h2>
-                        <p>{total.toLocaleString()} videos found</p>
+                            Flag all results
+                        </button>
                     </div>
 
-                    <label className="management-field">
-                        <span>Per page</span>
-                        <select value={pageSize} onChange={changePageSize}>
-                            <option value={12}>12</option>
-                            <option value={24}>24</option>
-                            <option value={48}>48</option>
-                            <option value={100}>100</option>
-                        </select>
-                    </label>
+                    <div className="management-results__actions">
+                        <label className="management-field">
+                            <span>Per page</span>
+                            <select value={pageSize} onChange={changePageSize}>
+                                <option value={12}>12</option>
+                                <option value={24}>24</option>
+                                <option value={48}>48</option>
+                                <option value={100}>100</option>
+                            </select>
+                        </label>
+                    </div>
                 </header>
 
                 {loading ? (
@@ -449,6 +490,14 @@ function Videos({ channelId }) {
                     </div>
                 )}
             </section>
+
+            <FlagResultsModal
+                open={flagResultsOpen}
+                scope="videos"
+                isSubmitting={isBulkFlagging}
+                onConfirm={handleFlagResults}
+                onClose={() => setFlagResultsOpen(false)}
+            />
         </main>
     );
 }

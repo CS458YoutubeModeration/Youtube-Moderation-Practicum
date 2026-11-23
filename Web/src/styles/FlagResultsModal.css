@@ -1,0 +1,173 @@
+
+/* =========================================
+   Flag results modal
+   ========================================= */
+
+.flag-results-dialog .flag-results-description {
+    color: var(--text-secondary);
+    font-size: var(--font-body);
+    line-height: var(--line-height-body);
+    margin-bottom: var(--space-5);
+}
+
+/* Section labels */
+
+.flag-results-dialog .flag-results-section-label {
+    color: var(--text-primary);
+    font-size: var(--font-body);
+    font-weight: var(--weight-semibold);
+    margin-bottom: var(--space-2);
+}
+
+/* =========================================
+   Flag / Unflag selector
+   ========================================= */
+
+.flag-results-action {
+    margin-bottom: var(--space-5);
+}
+
+.flag-results-action-toggle {
+    display: flex;
+    gap: var(--space-2);
+}
+
+    .flag-results-action-toggle .flag-results-action-button {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: var(--space-1);
+        min-height: 76px;
+        padding: var(--space-3) var(--space-4);
+        border: var(--border-width) solid var(--border-color);
+        border-radius: var(--radius-md) !important;
+        color: var(--text-secondary);
+        text-transform: none;
+        transition: background-color var(--transition-speed) ease, border-color var(--transition-speed) ease, color var(--transition-speed) ease;
+    }
+
+        .flag-results-action-toggle .flag-results-action-button:hover {
+            background-color: var(--bg-tertiary);
+        }
+
+.flag-results-action-title {
+    font-size: var(--font-large);
+    font-weight: var(--weight-semibold);
+}
+
+.flag-results-action-description {
+    font-size: var(--font-small);
+    font-weight: var(--weight-normal);
+    text-align: left;
+}
+
+/* Flag selected */
+
+.flag-results-action-toggle
+.flag-results-action-button--flag.Mui-selected {
+    color: var(--brand-red);
+    background-color: var(--accent-soft);
+    border-color: var(--brand-red);
+}
+
+    .flag-results-action-toggle
+    .flag-results-action-button--flag.Mui-selected:hover {
+        background-color: var(--accent-soft);
+    }
+
+/* Unflag selected */
+
+.flag-results-action-toggle
+.flag-results-action-button--unflag.Mui-selected {
+    color: var(--text-primary);
+    background-color: var(--bg-tertiary);
+    border-color: var(--text-primary);
+}
+
+    .flag-results-action-toggle
+    .flag-results-action-button--unflag.Mui-selected:hover {
+        background-color: var(--bg-tertiary);
+    }
+
+/* =========================================
+   Context selection
+   ========================================= */
+
+.flag-results-context {
+    padding-top: var(--space-4);
+    border-top: var(--border-width) solid var(--border-color);
+}
+
+.flag-results-context-description {
+    color: var(--text-secondary);
+    font-size: var(--font-small);
+    line-height: var(--line-height-body);
+    margin-bottom: var(--space-3);
+}
+
+.flag-results-context-options {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+    .flag-results-context-options .MuiFormControlLabel-root {
+        align-items: flex-start;
+        margin: 0;
+        padding: var(--space-2);
+        border-radius: var(--radius-md);
+    }
+
+        .flag-results-context-options .MuiFormControlLabel-root:hover {
+            background-color: var(--bg-secondary);
+        }
+
+    .flag-results-context-options .MuiCheckbox-root {
+        padding: var(--space-1);
+        margin-right: var(--space-2);
+        color: var(--text-muted);
+    }
+
+        .flag-results-context-options .MuiCheckbox-root.Mui-checked {
+            color: var(--accent);
+        }
+
+.flag-results-option-title {
+    color: var(--text-primary);
+    font-size: var(--font-body);
+    font-weight: var(--weight-medium);
+}
+
+.flag-results-option-description {
+    color: var(--text-secondary);
+    font-size: var(--font-small);
+    line-height: var(--line-height-body);
+}
+
+/* Focus accessibility */
+
+.flag-results-dialog .MuiToggleButton-root:focus-visible,
+.flag-results-dialog .MuiCheckbox-root.Mui-focusVisible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
+/* Responsive layout */
+
+@media (max-width: 480px) {
+    .flag-results-action-toggle {
+        flex-direction: column;
+    }
+
+        .flag-results-action-toggle .flag-results-action-button {
+            min-height: 64px;
+        }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .flag-results-dialog .flag-results-action-button {
+        transition: none;
+    }
+}
