@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
+import "../styles/AuthPages.css";
 
 function Register() {
     const { register, isAuthenticated, loading } = useAuth();
@@ -15,7 +16,7 @@ function Register() {
     const [submitting, setSubmitting] = useState(false);
 
     if (loading) {
-        return <div>Loading...</div>;
+        return <div className="auth-page">Loading...</div>;
     }
 
     if (isAuthenticated) {
@@ -46,67 +47,90 @@ function Register() {
     }
 
     return (
-        <div className="register-page">
-            <form className="register-form" onSubmit={handleSubmit}>
-                <h1>Create an account</h1>
+        <main className="auth-page">
+            <section className="auth-card card">
+                <header className="auth-header">
+                    <h1>Create an account</h1>
+                    <p>Set up your account to start managing channels and comments.</p>
+                </header>
 
-                {error && <p className="error-message">{error}</p>}
+                <form className="auth-form" onSubmit={handleSubmit}>
+                    {error && (
+                        <p className="auth-error" role="alert">
+                            {error}
+                        </p>
+                    )}
 
-                <label htmlFor="username">Username</label>
-                <input
-                    id="username"
-                    type="text"
-                    value={username}
-                    onChange={(event) => setUsername(event.target.value)}
-                    autoComplete="username"
-                    minLength={3}
-                    maxLength={50}
-                    required
-                />
+                    <label className="auth-field" htmlFor="username">
+                        <span>Username</span>
+                        <input
+                            id="username"
+                            type="text"
+                            value={username}
+                            onChange={(event) => setUsername(event.target.value)}
+                            autoComplete="username"
+                            minLength={3}
+                            maxLength={50}
+                            required
+                        />
+                    </label>
 
-                <label htmlFor="email">Email</label>
-                <input
-                    id="email"
-                    type="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    autoComplete="email"
-                    required
-                />
+                    <label className="auth-field" htmlFor="email">
+                        <span>Email</span>
+                        <input
+                            id="email"
+                            type="email"
+                            value={email}
+                            onChange={(event) => setEmail(event.target.value)}
+                            autoComplete="email"
+                            required
+                        />
+                    </label>
 
-                <label htmlFor="password">Password</label>
-                <input
-                    id="password"
-                    type="password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    autoComplete="new-password"
-                    minLength={12}
-                    maxLength={128}
-                    required
-                />
+                    <label className="auth-field" htmlFor="password">
+                        <span>Password</span>
+                        <input
+                            id="password"
+                            type="password"
+                            value={password}
+                            onChange={(event) => setPassword(event.target.value)}
+                            autoComplete="new-password"
+                            minLength={12}
+                            maxLength={128}
+                            required
+                        />
+                    </label>
 
-                <label htmlFor="confirm-password">Confirm password</label>
-                <input
-                    id="confirm-password"
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(event) =>
-                        setConfirmPassword(event.target.value)
-                    }
-                    autoComplete="new-password"
-                    required
-                />
+                    <label className="auth-field" htmlFor="confirm-password">
+                        <span>Confirm password</span>
+                        <input
+                            id="confirm-password"
+                            type="password"
+                            value={confirmPassword}
+                            onChange={(event) =>
+                                setConfirmPassword(event.target.value)
+                            }
+                            autoComplete="new-password"
+                            required
+                        />
+                    </label>
 
-                <button type="submit" disabled={submitting}>
-                    {submitting ? "Creating account..." : "Register"}
-                </button>
+                    <div className="auth-actions">
+                        <button
+                            type="submit"
+                            className="auth-submit"
+                            disabled={submitting}
+                        >
+                            {submitting ? "Creating account..." : "Register"}
+                        </button>
+                    </div>
+                </form>
 
-                <p>
+                <p className="auth-footer">
                     Already have an account? <Link to="/login">Sign in</Link>
                 </p>
-            </form>
-        </div>
+            </section>
+        </main>
     );
 }
 
