@@ -1,7 +1,8 @@
 # app/services/comment_service.py
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, and_, not_
 from sqlalchemy.orm import Session, aliased
 
 from app.db.models.comment import Comment
@@ -20,6 +21,41 @@ CONTEXT_COMMENT_LIMIT = 50
 INITIAL_REPLY_LIMIT = 15
 
 
+def _split_filter_terms(value: str | None) -> list[str]:
+    """Split comma-separated filter values into non-empty terms."""
+    if not value:
+        return []
+
+    return [
+        term.strip()
+        for term in value.split(",")
+        if term.strip()
+    ]
+
+
+def _append_term_filter(
+    filters: list,
+    conditions: list,
+    operator: str,
+) -> None:
+    """
+    Add a group of term conditions.
+
+    AND: every condition must match.
+    OR: at least one condition must match.
+    NOT: none of the conditions may match.
+    """
+    if not conditions:
+        return
+
+    if operator == "AND":
+        filters.extend(conditions)
+    elif operator == "NOT":
+        filters.append(~or_(*conditions))
+    else:
+        filters.append(or_(*conditions))
+
+
 def _build_comment_filters(
     model,
     is_reviewed,
@@ -28,7 +64,10 @@ def _build_comment_filters(
     channel_id=None,
     video_id=None,
     text=None,
+    text_operator="OR",
+    text_case_sensitive=False,
     handle=None,
+    handle_operator="OR",
     exact_handle=False,
     author_channel_id=None,
     status="all",
@@ -43,36 +82,77 @@ def _build_comment_filters(
     """Build filters using canonical comment fields and workspace state."""
     filters = []
 
-    if channel_id:
-        filters.append(model.channel_id == channel_id)
+    # ID fields use OR semantics within each field.
+    channel_ids = _split_filter_terms(channel_id)
+    if channel_ids:
+        filters.append(model.channel_id.in_(channel_ids))
 
-    if video_id:
-        filters.append(model.video_id == video_id)
+    video_ids = _split_filter_terms(video_id)
+    if video_ids:
+        filters.append(model.video_id.in_(video_ids))
 
-    if text:
+    author_channel_ids = _split_filter_terms(author_channel_id)
+    if author_channel_ids:
         filters.append(
-            or_(
-                model.text_display.ilike(f"%{text}%"),
-                model.text_original.ilike(f"%{text}%"),
-            )
+            model.author_channel_id.in_(author_channel_ids)
         )
 
-    if author_channel_id:
-        filters.append(model.author_channel_id == author_channel_id)
+    # Comment text supports AND, OR, and NOT.
+    # Match case determines whether LIKE or ILIKE is used.
+    text_terms = _split_filter_terms(text)
 
-    if handle:
-        normalized_handle = handle.lstrip("@")
+    text_conditions = []
 
-        if exact_handle:
-            filters.append(
-                model.author_display_name == normalized_handle
-            )
-        else:
-            filters.append(
-                model.author_display_name.ilike(
-                    f"%{normalized_handle}%"
+    for term in text_terms:
+        display_text = func.coalesce(model.text_display, "")
+        original_text = func.coalesce(model.text_original, "")
+
+        if text_case_sensitive:
+            text_conditions.append(
+                or_(
+                    display_text.like(f"%{term}%"),
+                    original_text.like(f"%{term}%"),
                 )
             )
+        else:
+            text_conditions.append(
+                or_(
+                    display_text.ilike(f"%{term}%"),
+                    original_text.ilike(f"%{term}%"),
+                )
+            )
+
+    _append_term_filter(
+        filters,
+        text_conditions,
+        text_operator,
+    )
+
+    # Author handles support AND, OR, and NOT.
+    handle_terms = [
+        term.lstrip("@")
+        for term in _split_filter_terms(handle)
+    ]
+
+    if exact_handle:
+        handle_conditions = [
+            func.coalesce(model.author_display_name, "") == term
+            for term in handle_terms
+        ]
+    else:
+        handle_conditions = [
+            func.coalesce(
+                model.author_display_name,
+                "",
+            ).ilike(f"%{term}%")
+            for term in handle_terms
+        ]
+
+    _append_term_filter(
+        filters,
+        handle_conditions,
+        "OR" if exact_handle else handle_operator,
+    )
 
     if status == "review":
         filters.append(is_reviewed.is_(True))
@@ -225,16 +305,25 @@ def _fetch_descendants(
 
 
 def _fetch_matching_thread_replies(
-    db: Session,
-    matched_comments: list[Comment],
-    included: dict[str, Comment],
-    accessible_channel_ids: list[str],
+    base_query,
+    included: dict,
+    matched_ids: set,
+    comment_filters: list,
+    include_context: bool = False,
     reply_limit: int = INITIAL_REPLY_LIMIT,
-) -> None:
-    """Include up to reply_limit direct replies for each matching top-level comment."""
+):
+    """
+    Fetch nonmatching contextual replies for included top-level comments.
+
+    Matching replies are already included in full by search_comments().
+    Context replies fill the remaining initial reply allowance.
+    """
+    if not include_context:
+        return
+
     thread_ids = {
         comment.id
-        for comment in matched_comments
+        for comment in included.values()
         if comment.parent_id is None
     }
 
@@ -242,15 +331,48 @@ def _fetch_matching_thread_replies(
         return
 
     for thread_id in thread_ids:
-        replies = (
-            _accessible_comment_query(db, accessible_channel_ids)
-            .filter(Comment.parent_id == thread_id)
-            .order_by(*_comment_order())
-            .limit(reply_limit)
+        thread_query = base_query.filter(
+            Comment.parent_id == thread_id
+        )
+
+        matched_reply_count = (
+            thread_query
+            .filter(*comment_filters)
+            .count()
+        )
+
+        context_limit = max(
+            0,
+            reply_limit - matched_reply_count,
+        )
+
+        if context_limit == 0:
+            continue
+
+        existing_ids = set(included)
+
+        context_query = thread_query.filter(
+            ~Comment.id.in_(existing_ids)
+        )
+
+        if comment_filters:
+            context_query = context_query.filter(
+                not_(and_(*comment_filters))
+            )
+        else:
+            continue
+
+        context_rows = (
+            context_query
+            .order_by(
+                Comment.published_at.desc().nulls_last(),
+                Comment.id.asc(),
+            )
+            .limit(context_limit)
             .all()
         )
 
-        for reply in replies:
+        for reply, _state in context_rows:
             included.setdefault(reply.id, reply)
 
 
@@ -441,35 +563,6 @@ def get_comment_parents(
     )
 
 
-def get_comment_replies(
-    db: Session,
-    comment_ids: list[str],
-    workspace_id: int,
-    accessible_channel_ids: list[str],
-) -> list[dict]:
-    """Return all accessible descendants of the specified comments."""
-    if not comment_ids or not accessible_channel_ids:
-        return []
-
-    included = {}
-
-    _fetch_descendants(
-        db,
-        set(comment_ids),
-        included,
-        accessible_channel_ids,
-        context_limit=10**9,
-    )
-
-    return _add_response_metadata(
-        db,
-        included,
-        matched_ids=set(),
-        workspace_id=workspace_id,
-        accessible_channel_ids=accessible_channel_ids,
-    )
-
-
 def search_comments(
     db: Session,
     workspace_id: int,
@@ -477,7 +570,10 @@ def search_comments(
     channel_id=None,
     video_id=None,
     text=None,
+    text_operator="OR",
+    text_case_sensitive=False,
     handle=None,
+    handle_operator="OR",
     exact_handle=False,
     author_channel_id=None,
     status="all",
@@ -494,8 +590,6 @@ def search_comments(
     show_parents=False,
     show_all_context=False,
 ):
-    now = datetime.now(timezone.utc)
-
     if not accessible_channel_ids:
         return {
             "items": [],
@@ -504,21 +598,17 @@ def search_comments(
             "page_size": page_size,
         }
 
-    state = aliased(WorkspaceCommentState)
-
-    is_reviewed = func.coalesce(state.is_reviewed, False)
-    needs_review = func.coalesce(state.needs_review, False)
-    is_hidden = func.coalesce(state.is_hidden, False)
-
-    comment_filters = _build_comment_filters(
-        Comment,
-        is_reviewed=is_reviewed,
-        needs_review=needs_review,
-        is_hidden=is_hidden,
+    base_query, comment_filters = _build_comment_query(
+        db,
+        workspace_id,
+        accessible_channel_ids,
         channel_id=channel_id,
         video_id=video_id,
         text=text,
+        text_operator=text_operator,
+        text_case_sensitive=text_case_sensitive,
         handle=handle,
+        handle_operator=handle_operator,
         exact_handle=exact_handle,
         author_channel_id=author_channel_id,
         status=status,
@@ -528,70 +618,107 @@ def search_comments(
         max_likes=max_likes,
         date_range=date_range,
         collected_within=collected_within,
-        now=now,
     )
 
-    query = (
-        db.query(Comment, state)
-        .join(Video, Video.id == Comment.video_id)
-        .outerjoin(
-            state,
-            (state.comment_id == Comment.id)
-            & (state.workspace_id == workspace_id),
-        )
-        .filter(
-            Video.channel_id.in_(accessible_channel_ids),
-            *comment_filters,
-        )
-    )
-
-    # Pagination and total apply only to matching comments.
-    total = query.count()
+    # Apply filters. Pagination and total apply only to matching comments.
+    query = base_query.filter(*comment_filters)
 
     if sort == "oldest":
-        query = query.order_by(
+        order_by = (
             Comment.published_at.asc().nulls_last(),
             Comment.id.asc(),
         )
     elif sort == "mostLiked":
-        query = query.order_by(
+        order_by = (
             Comment.like_count.desc(),
             Comment.published_at.desc().nulls_last(),
             Comment.id.asc(),
         )
     elif sort == "leastLiked":
-        query = query.order_by(
+        order_by = (
             Comment.like_count.asc(),
             Comment.published_at.desc().nulls_last(),
             Comment.id.asc(),
         )
     elif sort == "recentlyCollected":
-        query = query.order_by(
+        order_by = (
             Comment.updated_at.desc().nulls_last(),
             Comment.id.asc(),
         )
     else:
-        query = query.order_by(
+        order_by = (
             Comment.published_at.desc().nulls_last(),
             Comment.id.asc(),
         )
 
-    matched_rows = (
-        query
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-        .all()
-    )
+    if show_replies:
+        # Only top-level comments participate in pagination.
+        parent_query = (
+            query
+            .filter(Comment.parent_id.is_(None))
+        )
 
-    matched_comments = [
-        comment
-        for comment, _state in matched_rows
-    ]
+        total = parent_query.count()
 
-    matched_ids = {
-        comment.id
-        for comment in matched_comments
-    }
+        parent_rows = (
+            parent_query
+            .order_by(*order_by)
+            .offset((page - 1) * page_size)
+            .all()
+        )
+
+        matched_rows = []
+        included = {}
+        matched_ids = set()
+        displayed_count = 0
+
+        for parent, state in parent_rows:
+            # Include the parent.
+            matched_rows.append((parent, state))
+            included[parent.id] = parent
+            matched_ids.add(parent.id)
+            displayed_count += 1
+
+            # Include every matching direct reply to this parent.
+            reply_rows = (
+                query
+                .filter(Comment.parent_id == parent.id)
+                .order_by(*order_by)
+                .all()
+            )
+
+            for reply, reply_state in reply_rows:
+                matched_rows.append((reply, reply_state))
+                included[reply.id] = reply
+                matched_ids.add(reply.id)
+
+            displayed_count += len(reply_rows)
+
+            # Stop once this parent and its replies fill the page.
+            if displayed_count >= page_size:
+                break
+
+        matched_comments = [
+            comment for comment, _state in matched_rows
+        ]
+
+    else:
+        total = query.count()
+
+        matched_rows = (
+            query
+            .order_by(*order_by)
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+            .all()
+        )
+
+        matched_comments = [
+            comment for comment, _state in matched_rows
+        ]
+        matched_ids = {
+            comment.id for comment in matched_comments
+        }
 
     if not matched_comments:
         return {
@@ -601,10 +728,8 @@ def search_comments(
             "page_size": page_size,
         }
 
-    included = {
-        comment.id: comment
-        for comment in matched_comments
-    }
+    if not show_replies:
+        included = {comment.id: comment for comment in matched_comments}
 
     # Show all context includes ancestors and descendants.
     if show_all_context:
@@ -632,12 +757,13 @@ def search_comments(
             )
             included.update(ancestors)
 
-        if show_replies:
+        if show_replies and show_parents:
             _fetch_matching_thread_replies(
-                db,
-                matched_comments,
-                included,
-                accessible_channel_ids,
+                base_query=base_query,
+                included=included,
+                matched_ids=matched_ids,
+                comment_filters=comment_filters,
+                include_context=True,
                 reply_limit=INITIAL_REPLY_LIMIT,
             )
 
@@ -655,4 +781,529 @@ def search_comments(
         "total": total,
         "page": page,
         "page_size": page_size,
+    }
+
+
+def _bulk_filter_value(
+    filters: dict[str, Any],
+    *keys: str,
+    default=None,
+):
+    """Read a filter value, supporting frontend camelCase and API snake_case."""
+    for key in keys:
+        if key in filters:
+            value = filters[key]
+
+            if isinstance(value, list):
+                return ",".join(str(item) for item in value)
+
+            return value
+
+    return default
+
+
+def _build_bulk_comment_query(
+    db: Session,
+    workspace_id: int,
+    accessible_channel_ids: list[str],
+    filters: dict[str, Any],
+):
+    """Build an unpaginated query using the Comments page filter semantics."""
+    state = aliased(WorkspaceCommentState)
+
+    is_reviewed = func.coalesce(state.is_reviewed, False)
+    needs_review = func.coalesce(state.needs_review, False)
+    is_hidden = func.coalesce(state.is_hidden, False)
+
+    comment_filters = _build_comment_filters(
+        Comment,
+        is_reviewed=is_reviewed,
+        needs_review=needs_review,
+        is_hidden=is_hidden,
+        channel_id=_bulk_filter_value(filters, "channel_id"),
+        video_id=_bulk_filter_value(filters, "video_id"),
+        text=_bulk_filter_value(filters, "text"),
+        text_operator=_bulk_filter_value(
+            filters,
+            "text_operator",
+            "textOperator",
+            default="OR",
+        ),
+        text_case_sensitive=_bulk_filter_value(
+            filters,
+            "text_case_sensitive",
+            "textCaseSensitive",
+            default=False,
+        ),
+        handle=_bulk_filter_value(filters, "handle"),
+        handle_operator=_bulk_filter_value(
+            filters,
+            "handle_operator",
+            "handleOperator",
+            default="OR",
+        ),
+        exact_handle=_bulk_filter_value(
+            filters,
+            "exact_handle",
+            "exactHandle",
+            default=False,
+        ),
+        author_channel_id=_bulk_filter_value(
+            filters,
+            "author_channel_id",
+        ),
+        status=_bulk_filter_value(
+            filters,
+            "status",
+            default="all",
+        ),
+        visibility=_bulk_filter_value(
+            filters,
+            "visibility",
+            default="all",
+        ),
+        edited=_bulk_filter_value(
+            filters,
+            "edited",
+            default="all",
+        ),
+        date_range=_bulk_filter_value(
+            filters,
+            "date_range",
+            "dateRange",
+            default="any",
+        ),
+        collected_within=_bulk_filter_value(
+            filters,
+            "collected_within",
+            "collectedWithin",
+            default="any",
+        ),
+        min_likes=_bulk_optional_int(
+            _bulk_filter_value(filters, "min_likes", "minLikes")
+        ),
+        max_likes=_bulk_optional_int(
+            _bulk_filter_value(filters, "max_likes", "maxLikes")
+        ),
+    )
+
+    return (
+        db.query(Comment)
+        .join(Video, Video.id == Comment.video_id)
+        .outerjoin(
+            state,
+            (state.comment_id == Comment.id)
+            & (state.workspace_id == workspace_id),
+        )
+        .filter(
+            Video.channel_id.in_(accessible_channel_ids),
+            *comment_filters,
+        )
+    )
+
+
+def _build_bulk_video_query(
+    db: Session,
+    accessible_channel_ids: list[str],
+    filters: dict[str, Any],
+    channel_id: str | None = None,
+):
+    """Select every video matching the Video Management page filters."""
+    from sqlalchemy import or_
+
+    conditions = []
+
+    requested_channel = channel_id or _bulk_filter_value(
+        filters,
+        "channel_id",
+        "channelId",
+        "ch",
+    )
+
+    channel_ids = _split_filter_terms(requested_channel)
+
+    if channel_ids:
+        conditions.append(Video.channel_id.in_(channel_ids))
+
+    title_terms = _split_filter_terms(
+        _bulk_filter_value(filters, "title", "q")
+    )
+
+    title_operator = _bulk_filter_value(
+        filters,
+        "title_operator",
+        "titleOperator",
+        default="OR",
+    )
+
+    title_case_sensitive = _bulk_filter_value(
+        filters,
+        "title_case_sensitive",
+        "titleCaseSensitive",
+        default=False,
+    )
+
+    title_conditions = []
+
+    for term in title_terms:
+        if title_case_sensitive:
+            title_conditions.append(
+                func.coalesce(Video.title, "").like(f"%{term}%")
+            )
+        else:
+            title_conditions.append(
+                func.coalesce(Video.title, "").ilike(f"%{term}%")
+            )
+
+    _append_term_filter(
+        conditions,
+        title_conditions,
+        title_operator,
+    )
+
+    visibility = _bulk_filter_value(
+        filters,
+        "visibility",
+        default="all",
+    )
+
+    if visibility != "all":
+        conditions.append(Video.privacy_status == visibility)
+
+    excluded = _bulk_filter_value(
+        filters,
+        "excluded",
+        default="all",
+    )
+
+    if excluded in ("excluded", True):
+        conditions.append(Video.is_excluded.is_(True))
+    elif excluded in ("included", False):
+        conditions.append(Video.is_excluded.is_(False))
+
+    return (
+        db.query(Video.id)
+        .filter(
+            Video.channel_id.in_(accessible_channel_ids),
+            *conditions,
+        )
+    )
+
+
+def bulk_flag_comments(
+    db: Session,
+    workspace_id: int,
+    accessible_channel_ids: list[str],
+    flagged: bool,
+    scope: str,
+    filters: dict[str, Any],
+    include_parent_context: bool = False,
+    include_reply_context: bool = False,
+    channel_id: str | None = None,
+) -> dict:
+    """
+    Flag or unflag all comments matching the requested scope.
+
+    Pagination is intentionally not applied. Context comments are included
+    only for the comments scope.
+    """
+    if not accessible_channel_ids:
+        return {
+            "matched_count": 0,
+            "context_count": 0,
+            "updated_count": 0,
+            "already_in_requested_state": 0,
+        }
+
+    if scope == "comments":
+        matched_comments = (
+            _build_bulk_comment_query(
+                db,
+                workspace_id,
+                accessible_channel_ids,
+                filters,
+            )
+            .all()
+        )
+
+    elif scope == "videos":
+        matching_video_ids = {
+            row[0]
+            for row in _build_bulk_video_query(
+                db,
+                accessible_channel_ids,
+                filters,
+                channel_id,
+            ).all()
+        }
+
+        if not matching_video_ids:
+            matched_comments = []
+        else:
+            matched_comments = (
+                _accessible_comment_query(
+                    db,
+                    accessible_channel_ids,
+                )
+                .filter(Comment.video_id.in_(matching_video_ids))
+                .all()
+            )
+
+    else:
+        raise ValueError(f"Unsupported bulk flag scope: {scope}")
+
+    matched_ids = {
+        comment.id
+        for comment in matched_comments
+    }
+
+    included = {
+        comment.id: comment
+        for comment in matched_comments
+    }
+
+    if scope == "comments":
+        if include_parent_context and matched_ids:
+            included.update(
+                _fetch_ancestors(
+                    db,
+                    matched_ids,
+                    accessible_channel_ids,
+                )
+            )
+
+        if include_reply_context and matched_ids:
+            _fetch_descendants(
+                db,
+                matched_ids,
+                included,
+                accessible_channel_ids,
+                context_limit=10**9,
+            )
+
+    target_ids = set(included)
+    context_count = len(target_ids - matched_ids)
+
+    updated_count = 0
+    already_in_requested_state = 0
+
+    # Process in batches to avoid excessively large IN clauses.
+    target_id_list = list(target_ids)
+    batch_size = 500
+
+    for start in range(0, len(target_id_list), batch_size):
+        batch_ids = target_id_list[start:start + batch_size]
+
+        existing_states = (
+            db.query(WorkspaceCommentState)
+            .filter(
+                WorkspaceCommentState.workspace_id == workspace_id,
+                WorkspaceCommentState.comment_id.in_(batch_ids),
+            )
+            .all()
+        )
+
+        states_by_comment_id = {
+            state.comment_id: state
+            for state in existing_states
+        }
+
+        for comment_id in batch_ids:
+            state = states_by_comment_id.get(comment_id)
+
+            if state is None:
+                # A missing state represents an unflagged comment.
+                if flagged:
+                    db.add(
+                        WorkspaceCommentState(
+                            workspace_id=workspace_id,
+                            comment_id=comment_id,
+                            needs_review=True,
+                        )
+                    )
+                    updated_count += 1
+                else:
+                    already_in_requested_state += 1
+
+                continue
+
+            if state.needs_review == flagged:
+                already_in_requested_state += 1
+            else:
+                state.needs_review = flagged
+                updated_count += 1
+
+    return {
+        "matched_count": len(matched_ids),
+        "context_count": context_count,
+        "updated_count": updated_count,
+        "already_in_requested_state": already_in_requested_state,
+    }
+
+
+def _bulk_optional_int(value):
+    if value is None or value == "":
+        return None
+
+    return int(value)
+
+
+def _build_comment_query(
+    db: Session,
+    workspace_id: int,
+    accessible_channel_ids: list[str],
+    **filter_options,
+):
+    state = aliased(WorkspaceCommentState)
+
+    is_reviewed = func.coalesce(state.is_reviewed, False)
+    needs_review = func.coalesce(state.needs_review, False)
+    is_hidden = func.coalesce(state.is_hidden, False)
+
+    comment_filters = _build_comment_filters(
+        Comment,
+        is_reviewed=is_reviewed,
+        needs_review=needs_review,
+        is_hidden=is_hidden,
+        now=datetime.now(timezone.utc),
+        **filter_options,
+    )
+
+    query = (
+        db.query(Comment, state)
+        .join(Video, Video.id == Comment.video_id)
+        .outerjoin(
+            state,
+            (state.comment_id == Comment.id)
+            & (state.workspace_id == workspace_id),
+        )
+        .filter(
+            Video.channel_id.in_(accessible_channel_ids),
+        )
+    )
+
+    return query, comment_filters
+
+
+def get_comment_replies(
+    db: Session,
+    workspace_id: int,
+    accessible_channel_ids: list[str],
+    comment_id: str,
+    page_size: int = 15,
+    exclude_ids: list[str] | None = None,
+    **filter_options,
+):
+    if not accessible_channel_ids:
+        return {
+            "rows": [],
+            "total": 0,
+            "remaining": 0,
+        }
+
+    base_query, comment_filters = _build_comment_query(
+        db,
+        workspace_id,
+        accessible_channel_ids,
+        **filter_options,
+    )
+
+    base_query = base_query.filter(
+        Comment.parent_id == comment_id,
+    )
+
+    matched_query = base_query.filter(*comment_filters)
+
+    if comment_filters:
+        context_query = base_query.filter(
+            not_(and_(*comment_filters))
+        )
+    else:
+        context_query = base_query.filter(False)
+
+    matched_count = matched_query.count()
+    context_count = context_query.count()
+
+    exclude_ids = exclude_ids or []
+
+    # Subsequent request: retrieve additional contextual replies only.
+    if exclude_ids:
+        available_context_query = context_query.filter(
+            ~Comment.id.in_(exclude_ids)
+        )
+
+        available_count = available_context_query.count()
+
+        rows = (
+            available_context_query
+            .order_by(
+                Comment.published_at.desc().nulls_last(),
+                Comment.id.asc(),
+            )
+            .limit(page_size)
+            .all()
+        )
+
+        return {
+            "rows": [
+                (comment, state, False)
+                for comment, state in rows
+            ],
+            "total": matched_count + context_count,
+            "remaining": max(0, available_count - len(rows)),
+        }
+
+    # Initial request: include every matching reply.
+    matched_rows = (
+        matched_query
+        .order_by(
+            Comment.published_at.desc().nulls_last(),
+            Comment.id.asc(),
+        )
+        .all()
+    )
+
+    # Fill the initial batch with contextual replies.
+    context_limit = max(
+        0,
+        page_size - len(matched_rows),
+    )
+
+    context_rows = (
+        context_query
+        .order_by(
+            Comment.published_at.desc().nulls_last(),
+            Comment.id.asc(),
+        )
+        .limit(context_limit)
+        .all()
+    )
+
+    rows = [
+        (comment, state, True)
+        for comment, state in matched_rows
+    ]
+
+    rows.extend(
+        (comment, state, False)
+        for comment, state in context_rows
+    )
+
+    # Interleave matched and contextual replies newest-first.
+    rows.sort(
+        key=lambda row: (
+            row[0].published_at.timestamp()
+            if row[0].published_at is not None
+            else float("-inf")
+        ),
+        reverse=True,
+    )
+
+    return {
+        "rows": rows,
+        "total": matched_count + context_count,
+        "remaining": max(
+            0,
+            context_count - len(context_rows),
+        ),
     }

@@ -1,6 +1,7 @@
 # app/routers/comments.py
 from datetime import datetime, timezone
 from math import ceil
+from typing import Literal, Any
 
 from fastapi import (
     APIRouter,
@@ -9,7 +10,7 @@ from fastapi import (
     HTTPException,
     Query,
 )
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
@@ -22,6 +23,7 @@ from app.db.models import (
 from app.db.schemas.comment import (
     CommentContextRequest,
     CommentResponse,
+    BulkCommentFlagRequest,
 )
 from app.core.dependencies import get_current_account
 from app.services.workspace_access import (
@@ -30,6 +32,8 @@ from app.services.workspace_access import (
 from app.services.comment_service import (
     search_comments,
     get_comment_parents,
+    get_comment_replies,
+    bulk_flag_comments,
 )
 
 
@@ -60,6 +64,13 @@ def _get_accessible_channels(
             status_code=403,
             detail=str(exc),
         ) from exc
+    
+
+def _has_filter_terms(value: str | None) -> bool:
+    return any(
+        term.strip()
+        for term in (value or "").split(",")
+    )
 
 
 def _get_accessible_comment(
@@ -152,7 +163,10 @@ def get_comments(
     channel_id: str | None = None,
     video_id: str | None = None,
     text: str | None = None,
+    text_operator: Literal["AND", "OR", "NOT"] = "OR",
+    text_case_sensitive: bool = False,
     handle: str | None = None,
+    handle_operator: Literal["AND", "OR", "NOT"] = "OR",
     exact_handle: bool = False,
     author_channel_id: str | None = None,
     status: str = "all",
@@ -167,9 +181,22 @@ def get_comments(
     page_size: int = Query(50, ge=1, le=200),
     show_replies: bool = False,
     show_parents: bool = False,
+    show_all_context: bool = False,
     db: Session = Depends(get_db),
     current_account: Account = Depends(get_current_account),
 ):
+        # Author Handle and Comment Author ID are mutually exclusive.
+    if (
+        _has_filter_terms(handle)
+        and _has_filter_terms(author_channel_id)
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Author Handle and Comment Author ID "
+                "cannot be used together."
+            ),
+        )
     accessible_channel_ids = _get_accessible_channels(
         db,
         current_account.account_id,
@@ -183,7 +210,10 @@ def get_comments(
         channel_id=channel_id,
         video_id=video_id,
         text=text,
+        text_operator=text_operator,
+        text_case_sensitive=text_case_sensitive,
         handle=handle,
+        handle_operator=handle_operator,
         exact_handle=exact_handle,
         author_channel_id=author_channel_id,
         status=status,
@@ -198,6 +228,7 @@ def get_comments(
         page_size=page_size,
         show_replies=show_replies,
         show_parents=show_parents,
+        show_all_context=show_all_context,
     )
 
 
@@ -310,6 +341,10 @@ def update_comment_review(
     )
 
     state.is_reviewed = payload.reviewed
+
+    if payload.reviewed:
+        state.needs_review = False
+
     state.reviewer_account_id = current_account.account_id
     state.reviewed_at = (
         datetime.now(timezone.utc)
@@ -366,15 +401,45 @@ def update_comment_flag(
 
 
 @router.get("/{comment_id}/replies")
-def get_comment_replies(
+def get_comment_replies_route(
     comment_id: str,
     workspace_id: int = Query(..., ge=1),
     page: int = Query(1, ge=1),
     page_size: int = Query(15, ge=1, le=100),
     exclude_ids: list[str] = Query(default=[]),
+
+    channel_id: str | None = None,
+    video_id: str | None = None,
+    text: str | None = None,
+    text_operator: Literal["AND", "OR", "NOT"] = "OR",
+    text_case_sensitive: bool = False,
+    handle: str | None = None,
+    handle_operator: Literal["AND", "OR", "NOT"] = "OR",
+    exact_handle: bool = False,
+    author_channel_id: str | None = None,
+    status: str = "all",
+    visibility: str = "all",
+    edited: str = "all",
+    date_range: str = "any",
+    collected_within: str = "any",
+    min_likes: int | None = Query(None, ge=0),
+    max_likes: int | None = Query(None, ge=0),
+
     db: Session = Depends(get_db),
     current_account: Account = Depends(get_current_account),
 ):
+    if (
+        _has_filter_terms(handle)
+        and _has_filter_terms(author_channel_id)
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Author Handle and Comment Author ID "
+                "cannot be used together."
+            ),
+        )
+
     accessible_channel_ids = _get_accessible_channels(
         db,
         current_account.account_id,
@@ -393,60 +458,39 @@ def get_comment_replies(
             detail="Replies can only be loaded for top-level comments.",
         )
 
-    query = (
-        db.query(Comment)
-        .join(Video, Video.id == Comment.video_id)
-        .filter(
-            Comment.parent_id == comment_id,
-            Video.channel_id.in_(accessible_channel_ids),
-        )
+    result = get_comment_replies(
+        db=db,
+        workspace_id=workspace_id,
+        accessible_channel_ids=accessible_channel_ids,
+        comment_id=comment_id,
+        page_size=page_size,
+        exclude_ids=exclude_ids,
+        channel_id=channel_id,
+        video_id=video_id,
+        text=text,
+        text_operator=text_operator,
+        text_case_sensitive=text_case_sensitive,
+        handle=handle,
+        handle_operator=handle_operator,
+        exact_handle=exact_handle,
+        author_channel_id=author_channel_id,
+        status=status,
+        visibility=visibility,
+        edited=edited,
+        date_range=date_range,
+        collected_within=collected_within,
+        min_likes=min_likes,
+        max_likes=max_likes,
     )
-
-    if exclude_ids:
-        query = query.filter(
-            ~Comment.id.in_(exclude_ids)
-        )
-
-    total = query.count()
-
-    replies = (
-        query
-        .order_by(
-            Comment.published_at.asc().nulls_last(),
-            Comment.id.asc(),
-        )
-        .offset(0 if exclude_ids else (page - 1) * page_size)
-        .limit(page_size)
-        .all()
-    )
-
-    reply_ids = [reply.id for reply in replies]
-
-    states = (
-        db.query(WorkspaceCommentState)
-        .filter(
-            WorkspaceCommentState.workspace_id == workspace_id,
-            WorkspaceCommentState.comment_id.in_(reply_ids),
-        )
-        .all()
-    ) if reply_ids else []
-
-    states_by_comment_id = {
-        state.comment_id: state
-        for state in states
-    }
 
     items = []
 
-    for reply in replies:
-        item = _serialize_comment(
-            reply,
-            states_by_comment_id.get(reply.id),
-        )
+    for reply, state, is_matched in result["rows"]:
+        item = _serialize_comment(reply, state)
 
         item.update({
-            "is_matched": False,
-            "is_context": True,
+            "is_matched": is_matched,
+            "is_context": not is_matched,
             "reply_count": 0,
             "reply_page": 0,
             "replies": [],
@@ -454,7 +498,8 @@ def get_comment_replies(
 
         items.append(item)
 
-    remaining = max(0, total - len(replies))
+    total = result["total"]
+    remaining = result["remaining"]
 
     return {
         "items": items,
@@ -508,3 +553,38 @@ def fetch_comment_parents(
         workspace_id=workspace_id,
         accessible_channel_ids=accessible_channel_ids,
     )
+
+
+@router.post("/bulk-flag")
+def update_bulk_comment_flags(
+    workspace_id: int = Query(..., ge=1),
+    payload: BulkCommentFlagRequest = Body(...),
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    accessible_channel_ids = _get_accessible_channels(
+        db,
+        current_account.account_id,
+        workspace_id,
+    )
+
+    try:
+        result = bulk_flag_comments(
+            db=db,
+            workspace_id=workspace_id,
+            accessible_channel_ids=accessible_channel_ids,
+            flagged=payload.flagged,
+            scope=payload.scope,
+            filters=payload.filters,
+            include_parent_context=payload.include_parent_context,
+            include_reply_context=payload.include_reply_context,
+            channel_id=payload.channel_id,
+        )
+
+        db.commit()
+
+        return result
+
+    except Exception:
+        db.rollback()
+        raise

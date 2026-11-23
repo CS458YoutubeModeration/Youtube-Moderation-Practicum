@@ -1,6 +1,8 @@
 # app/db/schemas/comment.py
 from datetime import datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -51,3 +53,12 @@ class CommentContextRequest(BaseModel):
         min_length=1,
         max_length=1000,
     )
+
+
+class BulkCommentFlagRequest(BaseModel):
+    scope: Literal["comments", "videos"] = "comments"
+    flagged: bool
+    filters: dict[str, object] = Field(default_factory=dict)
+    include_parent_context: bool = False
+    include_reply_context: bool = False
+    channel_id: str | None = None

@@ -1,0 +1,215 @@
+
+/* Page actions */
+
+.moderators-page__actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.moderators-page__invite-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border: none;
+    border-radius: 6px;
+    background: var(--brand-red, #c30027);
+    color: white;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+    .moderators-page__invite-button:hover {
+        background: #a80021;
+    }
+
+    .moderators-page__invite-button span {
+        font-size: 19px;
+        line-height: 14px;
+    }
+
+
+/* Overview */
+
+.moderators-overview {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+}
+
+.moderators-stat-card {
+    padding: 18px 20px;
+}
+
+.moderators-stat-card__label {
+    margin: 0 0 8px;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.moderators-stat-card__value {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 26px;
+    font-weight: 600;
+}
+
+
+/* Member list */
+
+.moderators-list-section {
+    width: 100%;
+}
+
+.moderators-list-section__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+    .moderators-list-section__header h2 {
+        margin: 0 0 5px;
+        color: var(--text-primary);
+        font-size: 18px;
+        font-weight: 600;
+    }
+
+    .moderators-list-section__header p {
+        margin: 0;
+        color: var(--text-secondary);
+        font-size: 13px;
+    }
+
+.moderators-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+
+/* Individual moderator */
+
+.moderator-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    min-width: 0;
+    padding: 16px 18px;
+    transition: border-color 0.15s ease;
+}
+
+.moderator-card__avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.moderator-card__identity {
+    flex: 1;
+    min-width: 0;
+}
+
+    .moderator-card__identity h3 {
+        margin: 0 0 5px;
+        color: var(--text-primary);
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    .moderator-card__identity p {
+        margin: 0;
+        overflow: hidden;
+        color: var(--text-secondary);
+        font-size: 13px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+.moderator-card__details {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.moderator-card__role {
+    padding: 4px 9px;
+    border-radius: 4px;
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.moderator-card__role--owner {
+    background: rgba(195, 0, 39, 0.12);
+    color: var(--brand-red, #c30027);
+}
+
+.moderator-card__role--administrator {
+    background: rgba(70, 120, 200, 0.13);
+    color: #6b9ee8;
+}
+
+.moderator-card__joined {
+    color: var(--text-secondary);
+    font-size: 11px;
+}
+
+.moderator-card__menu {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-left: 4px;
+}
+
+
+/* Responsive layout */
+
+@media (max-width: 650px) {
+    .moderators-overview {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .moderator-card {
+        gap: 10px;
+        padding: 13px;
+    }
+
+    .moderator-card__details {
+        align-items: flex-start;
+    }
+
+    .moderator-card__joined {
+        display: none;
+    }
+}
+
+@media (max-width: 450px) {
+    .moderators-overview {
+        grid-template-columns: 1fr;
+    }
+
+    .moderator-card__avatar {
+        width: 36px;
+        height: 36px;
+    }
+}

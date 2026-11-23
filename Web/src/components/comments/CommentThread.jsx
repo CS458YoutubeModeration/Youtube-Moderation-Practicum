@@ -5,8 +5,28 @@ import "../../styles/comments/CommentThread.css";
 
 const REPLY_PAGE_SIZE = 15;
 
+// Sort replies by creation time, newest first.
+// Use published_at as the primary timestamp and timestamp as fallback.
+function sortReplies(replies) {
+    return [...replies].sort((a, b) => {
+        const dateA = Date.parse(
+            a.published_at ?? a.timestamp ?? ""
+        );
+
+        const dateB = Date.parse(
+            b.published_at ?? b.timestamp ?? ""
+        );
+
+        const validA = Number.isFinite(dateA) ? dateA : 0;
+        const validB = Number.isFinite(dateB) ? dateB : 0;
+
+        return validA - validB;
+    });
+}
+
 function CommentThread({
     comment,
+    bulkFlagUpdate,
     depth = 0,
     onToggleReviewed,
     onToggleFlag,
@@ -18,15 +38,44 @@ function CommentThread({
     allowLoadReplies = true,
 }) {
     const [expanded, setExpanded] = useState(true);
-    const [replies, setReplies] = useState(comment.replies ?? []);
+
+    const [replies, setReplies] = useState(() =>
+        sortReplies(comment.replies ?? [])
+    );
+
     const [remainingReplyCount, setRemainingReplyCount] = useState(
         comment.reply_count ?? 0
     );
+
     const [loadingReplies, setLoadingReplies] = useState(false);
     const [replyError, setReplyError] = useState(null);
+    const [displayComment, setDisplayComment] = useState(comment);
+
+    useEffect(() => {
+        setDisplayComment(comment);
+    }, [comment]);
+
+    function shouldUpdateBulkFlag(comment, includeParents, includeReplies) {
+        if (comment.is_matched) {
+            return true;
+        }
+
+        if (!comment.is_context) {
+            return false;
+        }
+
+        // Contextual comments with a parent_id are replies.
+        if (comment.parent_id) {
+            return includeReplies;
+        }
+
+        // Contextual comments without a parent_id are parent comments.
+        return includeParents;
+    }
 
     // Merge replies supplied by the parent without discarding replies
-    // that have already been loaded incrementally
+    // that have already been loaded incrementally.
+    // Always sort the complete collection after merging.
     useEffect(() => {
         setReplies((current) => {
             const merged = new Map(
@@ -39,32 +88,69 @@ function CommentThread({
                 merged.set(
                     reply.id,
                     existing
-                        ? { ...reply, ...existing }
+                        ? { ...existing, ...reply }
                         : reply
                 );
             }
 
-            return Array.from(merged.values());
+            return sortReplies(Array.from(merged.values()));
         });
     }, [comment.replies]);
 
-    // The backend reports the number of replies remaining to load
     useEffect(() => {
-        setRemainingReplyCount(comment.reply_count ?? 0);
-    }, [comment.reply_count]);
+        if (!bulkFlagUpdate) return;
+
+        const {
+            flagged,
+            includeParents,
+            includeReplies,
+        } = bulkFlagUpdate;
+
+        const shouldUpdate = (comment) =>
+            shouldUpdateBulkFlag(
+                comment,
+                includeParents,
+                includeReplies
+            );
+
+        setDisplayComment((current) =>
+            shouldUpdate(current)
+                ? {
+                    ...current,
+                    needs_review: flagged,
+                    needsReview: flagged,
+                }
+                : current
+        );
+
+        setReplies((current) =>
+            current.map((reply) =>
+                shouldUpdate(reply)
+                    ? {
+                        ...reply,
+                        needs_review: flagged,
+                        needsReview: flagged,
+                    }
+                    : reply
+            )
+        );
+    }, [bulkFlagUpdate]);
+
+    // The backend reports the number of replies remaining to load.
+    useEffect(() => {
+        if (comment.reply_count != null) {
+            setRemainingReplyCount(comment.reply_count);
+        }
+    }, [comment.id, comment.reply_count]);
 
     const isContext = !!comment.is_context;
     const isMatched = comment.is_matched === true;
 
     const displayedReplyCount = replies.length;
-    const matchingReplyCount = replies.filter(
-        (reply) => reply.is_matched === true
-    ).length;
-
     const hasDisplayedReplies = displayedReplyCount > 0;
 
-    // YouTube api only seems to support direct replies to the top-level comment. 
-    // ergo not attempting to load replies for a reply.
+    // YouTube API only seems to support direct replies to the top-level
+    // comment, so replies are not loaded recursively.
     const hasMoreReplies =
         allowLoadReplies &&
         depth === 0 &&
@@ -107,16 +193,20 @@ function CommentThread({
                     replies: [],
                 }));
 
+            // Merge newly loaded replies with existing matching and
+            // previously loaded replies, then sort the entire collection.
             setReplies((current) => {
-                const currentIds = new Set(
-                    current.map((reply) => reply.id)
+                const merged = new Map(
+                    current.map((reply) => [reply.id, reply])
                 );
 
-                const additions = uniqueReplies.filter(
-                    (reply) => !currentIds.has(reply.id)
-                );
+                for (const reply of uniqueReplies) {
+                    if (!merged.has(reply.id)) {
+                        merged.set(reply.id, reply);
+                    }
+                }
 
-                return [...current, ...additions];
+                return sortReplies(Array.from(merged.values()));
             });
 
             const remaining =
@@ -142,6 +232,57 @@ function CommentThread({
         }
     };
 
+    const handleToggleReviewed = async (targetComment, reviewed) => {
+        const updated = await onToggleReviewed?.(targetComment, reviewed);
+
+        if (updated) {
+            setDisplayComment((current) =>
+                mergeCommentUpdate(current, updated)
+            );
+        }
+
+        return updated;
+    };
+
+    const handleToggleFlag = async (targetComment, flagged) => {
+        const updated = await onToggleFlag?.(targetComment, flagged);
+
+        if (updated) {
+            setDisplayComment((current) =>
+                mergeCommentUpdate(current, updated)
+            );
+        }
+
+        return updated;
+    };
+
+    function mergeCommentUpdate(current, updated) {
+        const merged = {
+            ...current,
+            ...updated,
+
+            // Preserve comment-thread metadata.
+            reply_count: current.reply_count,
+            parent_id: current.parent_id,
+            replies: current.replies,
+        };
+
+        // Keep both naming conventions synchronized.
+        if ("needs_review" in updated) {
+            merged.needsReview = updated.needs_review;
+        } else if ("needsReview" in updated) {
+            merged.needs_review = updated.needsReview;
+        }
+
+        if ("is_reviewed" in updated) {
+            merged.isReviewed = updated.is_reviewed;
+        } else if ("isReviewed" in updated) {
+            merged.is_reviewed = updated.isReviewed;
+        }
+
+        return merged;
+    }
+
     return (
         <div
             className={[
@@ -158,13 +299,17 @@ function CommentThread({
         >
             <div className="comment-thread__card">
                 <CommentCard
-                    comment={comment}
+                    comment={displayComment}
                     isReply={depth > 0}
                     isContext={isContext}
                     isMatched={isMatched}
                     hasReplies={hasDisplayedReplies || hasMoreReplies}
-                    onToggleReviewed={onToggleReviewed}
-                    onToggleFlag={onToggleFlag}
+                    onToggleReviewed={
+                        onToggleReviewed ? handleToggleReviewed : undefined
+                    }
+                    onToggleFlag={
+                        onToggleFlag ? handleToggleFlag : undefined
+                    }
                     onRefresh={onRefresh}
                     onFilterByVideo={onFilterByVideo}
                     onFilterByAuthor={onFilterByAuthor}
@@ -173,19 +318,17 @@ function CommentThread({
             </div>
 
             {hasDisplayedReplies && (
-                <>
-                    <button
-                        type="button"
-                        className="comment-thread__toggle"
-                        onClick={() =>
-                            setExpanded((current) => !current)
-                        }
-                        aria-expanded={expanded}
-                    >
-                        {expanded ? "Hide" : "Show"} replies
-                        {" "}({displayedReplyCount})
-                    </button>
-                </>
+                <button
+                    type="button"
+                    className="comment-thread__toggle"
+                    onClick={() =>
+                        setExpanded((current) => !current)
+                    }
+                    aria-expanded={expanded}
+                >
+                    {expanded ? "Hide" : "Show"} replies
+                    {" "}({displayedReplyCount})
+                </button>
             )}
 
             {replyError && (
@@ -200,6 +343,7 @@ function CommentThread({
                         <CommentThread
                             key={reply.id}
                             comment={reply}
+                            bulkFlagUpdate={bulkFlagUpdate}
                             depth={depth + 1}
                             onToggleReviewed={onToggleReviewed}
                             onToggleFlag={onToggleFlag}
