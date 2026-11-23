@@ -147,11 +147,11 @@
 .comment-card__status {
     display: inline-flex;
     align-items: center;
-    padding: 3px 7px;
+    padding: 2px 6px;
     border-radius: 4px;
-    font-family: "Roboto", sans-serif;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 500;
+    white-space: nowrap;
 }
 
 .comment-card__status--reviewed {
@@ -224,15 +224,17 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 2px 5px;
     border: none;
-    border-radius: 4px;
     background: transparent;
     color: var(--text-secondary, #777);
     font: inherit;
-    font-size: 12px;
     cursor: pointer;
     transition: color 0.15s ease, background 0.15s ease;
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+    font-weight: var(--weight-medium);
+    white-space: nowrap;
 }
 
     .comment-card__flag-button:hover {
@@ -242,7 +244,6 @@
 
 .comment-card__flag-button--active {
     color: #c30027;
-    font-weight: 600;
 }
 
     .comment-card__flag-button--active:hover {
@@ -295,8 +296,8 @@
 }
 
 .comment-card__context-label {
-    background: var(--secondary-background, #eaeaea);
-    color: var(--text-secondary, #666);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
 }
 
 .comment-card__matched-label {

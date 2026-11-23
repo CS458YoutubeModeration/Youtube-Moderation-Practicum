@@ -3,7 +3,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_account
@@ -43,6 +43,17 @@ def _get_channel_access(
         ) from exc
 
 
+def _split_filter_terms(value: str | None) -> list[str]:
+    if not value:
+        return []
+
+    return [
+        term.strip()
+        for term in value.split(",")
+        if term.strip()
+    ]
+
+
 def _serialize_video(video: Video, is_excluded: bool) -> dict:
     data = {
         column.key: getattr(video, column.key)
@@ -80,6 +91,8 @@ def get_videos(
 
     ch: str | None = None,
     q: str | None = None,
+    title_operator: Literal["AND", "OR", "NOT"] = "OR",
+    title_case_sensitive: bool = False,
 
     sort: Literal[
         "newest",
@@ -119,10 +132,29 @@ def get_videos(
     if ch:
         query = query.where(Video.channel_id == ch)
 
-    if q:
-        query = query.where(
-            Video.title.ilike(f"%{q.strip()}%")
-        )
+    title_terms = _split_filter_terms(q)
+
+    if title_terms:
+        title_conditions = []
+
+        for term in title_terms:
+            title_column = func.coalesce(Video.title, "")
+            pattern = f"%{term}%"
+
+            condition = (
+                title_column.like(pattern)
+                if title_case_sensitive
+                else title_column.ilike(pattern)
+            )
+
+            title_conditions.append(condition)
+
+        if title_operator == "AND":
+            query = query.where(*title_conditions)
+        elif title_operator == "NOT":
+            query = query.where(~or_(*title_conditions))
+        else:
+            query = query.where(or_(*title_conditions))
 
     if visibility == "unknown":
         query = query.where(

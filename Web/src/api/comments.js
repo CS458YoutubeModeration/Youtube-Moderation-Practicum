@@ -97,6 +97,7 @@ export async function getCommentReplies(
         page = 1,
         pageSize = 15,
         excludeIds = [],
+        filters = {},
         signal,
     } = {}
 ) {
@@ -105,6 +106,14 @@ export async function getCommentReplies(
         page: String(page),
         page_size: String(pageSize),
     });
+
+    for (const [key, value] of Object.entries(filters)) {
+        if (value === undefined || value === null || value === "") {
+            continue;
+        }
+
+        params.append(key, String(value));
+    }
 
     for (const id of excludeIds) {
         params.append("exclude_ids", id);
@@ -118,7 +127,6 @@ export async function getCommentReplies(
         }
     );
 
-    // Support either a paginated response or a bare list.
     if (Array.isArray(response.data)) {
         return response.data.map(normalizeComment);
     }
@@ -163,4 +171,41 @@ export async function flagComment(
     );
 
     return normalizeComment(response.data);
+}
+
+export async function bulkFlagComments({
+    workspaceId,
+    scope = "comments",
+    flagged,
+    filters = {},
+    includeParents = false,
+    includeReplies = false,
+    channelId = null,
+}) {
+    if (typeof flagged !== "boolean") {
+        throw new Error("A flagged boolean is required.");
+    }
+
+    if (!["comments", "videos"].includes(scope)) {
+        throw new Error("Invalid bulk comment flag scope.");
+    }
+
+    const response = await api.post(
+        "/comments/bulk-flag",
+        {
+            scope,
+            flagged,
+            filters,
+            include_parent_context: scope === "comments" && includeParents,
+            include_reply_context: scope === "comments" && includeReplies,
+            channel_id: scope === "videos" ? channelId : null,
+        },
+        {
+            params: {
+                workspace_id: requireWorkspaceId(workspaceId),
+            },
+        }
+    );
+
+    return response.data;
 }
