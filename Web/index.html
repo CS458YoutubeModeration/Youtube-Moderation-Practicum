@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -6,9 +7,27 @@
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" type="image/png" href="/src/assets/logo.png" />
     <title>ChannelSide</title>
+
+    <script>
+        (() => {
+            const savedTheme = localStorage.getItem("channelside-theme");
+
+            const theme = ["system", "light", "dark"].includes(savedTheme)
+                ? savedTheme
+                : "system";
+
+            const activeTheme = theme === "system"
+                ? (window.matchMedia("(prefers-color-scheme: dark)").matches
+                    ? "dark"
+                    : "light")
+                : theme;
+
+            document.documentElement.setAttribute("data-theme", activeTheme);
+        })();
+    </script>
 </head>
-  <body>
+<body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
-  </body>
+</body>
 </html>

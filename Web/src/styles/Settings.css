@@ -1,0 +1,370 @@
+
+/* Settings Page */
+.settings-page {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: var(--space-5) var(--space-4) var(--space-6);
+    color: var(--text-primary);
+    font-family: "Roboto", sans-serif;
+}
+
+.settings-page *,
+.settings-page *::before,
+.settings-page *::after {
+    box-sizing: border-box;
+}
+
+/* Header */
+.settings-header {
+    margin-bottom: var(--space-6);
+}
+
+.settings-header h1 {
+    margin: 0;
+    font-size: var(--text-h1);
+    font-weight: var(--weight-bold);
+}
+
+.settings-header p {
+    margin: var(--space-2) 0 0;
+    color: var(--text-secondary);
+    font-size: var(--font-body);
+}
+
+/* Sections */
+.settings-section {
+    margin-bottom: var(--space-6);
+}
+
+.settings-section h2 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-h2);
+    font-weight: var(--weight-semibold);
+}
+
+.settings-description {
+    margin: 0 0 var(--space-4);
+    color: var(--text-secondary);
+    font-size: var(--font-body);
+}
+
+/* General settings rows */
+.settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-4) 0;
+    border-bottom: var(--border-width) solid var(--border-color);
+}
+
+.settings-row-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.settings-row-info h3 {
+    margin: 0 0 var(--space-1);
+    font-size: var(--font-body);
+    font-weight: var(--weight-semibold);
+}
+
+.settings-row-info p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: var(--font-small);
+}
+
+/* Select controls */
+.settings-page select {
+    width: auto;
+    min-width: 180px;
+    min-height: 40px;
+    padding: var(--space-2) var(--space-3);
+    color: var(--text-primary);
+    background: var(--bg-primary);
+    border: var(--border-width) solid var(--border-color);
+    border-radius: var(--radius-md);
+    font-family: inherit;
+    font-size: var(--font-body);
+}
+
+.settings-page select:hover {
+    border-color: var(--text-muted);
+}
+
+/* Scanning mode choices */
+.settings-scan-mode {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.settings-radio-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background: var(--bg-secondary);
+    border: var(--border-width) solid var(--border-color);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition:
+        background-color var(--transition-speed) ease,
+        border-color var(--transition-speed) ease;
+}
+
+.settings-radio-row:hover {
+    background: var(--bg-tertiary);
+}
+
+.settings-radio-row input {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    margin: 2px 0 0;
+    padding: 0;
+    accent-color: var(--brand-red);
+    cursor: pointer;
+}
+
+.settings-radio-row h3 {
+    margin: 0 0 var(--space-1);
+    font-size: var(--font-body);
+    font-weight: var(--weight-semibold);
+}
+
+.settings-radio-row p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: var(--font-small);
+    line-height: var(--line-height-body);
+}
+
+/* Simple scanning configuration */
+.settings-scan-configuration {
+    margin-top: var(--space-4);
+    padding: var(--space-4);
+    background: var(--bg-secondary);
+    border: var(--border-width) solid var(--border-color);
+    border-radius: var(--radius-md);
+}
+
+.settings-scan-configuration > .settings-frequency {
+    justify-content: space-between;
+    padding: 0 0 var(--space-4);
+    border-bottom: var(--border-width) solid var(--border-color);
+}
+
+/* Frequency controls */
+.settings-frequency {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
+}
+
+.settings-frequency > label {
+    color: var(--text-secondary);
+    font-size: var(--font-small);
+    font-weight: var(--weight-medium);
+}
+
+.settings-frequency select {
+    min-width: 180px;
+}
+
+/* Custom frequency */
+.settings-custom-frequency {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.settings-custom-frequency input {
+    width: 80px;
+    min-height: 40px;
+}
+
+.settings-custom-frequency select {
+    min-width: 120px;
+}
+
+/* New / All scanning options */
+.settings-scope-group {
+    padding-top: var(--space-4);
+}
+
+.settings-scope-group > h3 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--font-body);
+    font-weight: var(--weight-semibold);
+}
+
+.settings-scope {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-3) 0;
+    border-bottom: var(--border-width) solid var(--border-color);
+    font-size: var(--font-body);
+}
+
+.settings-scope:last-child {
+    border-bottom: none;
+}
+
+.settings-scope-options {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.settings-scope-options label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    cursor: pointer;
+}
+
+.settings-scope-options input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--brand-red);
+    cursor: pointer;
+}
+
+.settings-scope-fixed {
+    color: var(--text-secondary);
+    font-size: var(--font-small);
+}
+
+/* Advanced scanning */
+.settings-advanced {
+    margin-top: var(--space-4);
+    padding-left: var(--space-4);
+    border-left: 2px solid var(--border-color);
+}
+
+.settings-scan-category {
+    padding: var(--space-3) 0;
+    border-bottom: var(--border-width) solid var(--border-color);
+}
+
+.settings-scan-category:last-child {
+    border-bottom: none;
+}
+
+.settings-included {
+    flex-shrink: 0;
+    color: var(--text-secondary);
+    font-size: var(--font-small);
+    font-weight: var(--weight-medium);
+}
+
+/* Advanced category frequency */
+.settings-scan-category .settings-frequency {
+    justify-content: flex-end;
+}
+
+.settings-scan-category .settings-scope {
+    padding-top: var(--space-2);
+}
+
+/* Form control focus */
+.settings-page input:focus-visible,
+.settings-page select:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
+
+
+/* Responsive */
+@media (max-width: 760px) {
+    .settings-page {
+        padding: var(--space-4) var(--space-3) var(--space-5);
+    }
+
+    .settings-header h1 {
+        font-size: 24px;
+    }
+}
+
+@media (max-width: 460px) {
+    .settings-row {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .settings-page select {
+        width: 100%;
+        max-width: none;
+    }
+
+    .settings-frequency {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .settings-frequency select {
+        width: 100%;
+    }
+
+    .settings-custom-frequency {
+        width: 100%;
+    }
+
+    .settings-custom-frequency input {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .settings-scope {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .settings-advanced {
+        padding-left: var(--space-3);
+    }
+
+    .settings-scan-configuration {
+        padding: var(--space-3);
+    }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    .settings-page *,
+    .settings-page *::before,
+    .settings-page *::after {
+        transition: none !important;
+    }
+}
+.settings-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    color: var(--text-primary);
+    font-size: var(--font-body);
+    font-weight: var(--weight-medium);
+}
+
+.settings-toggle-button {
+    min-width: 64px;
+    padding: var(--space-2) var(--space-4);
+    font-size: var(--font-body);
+    font-weight: var(--weight-medium);
+}
+
+.settings-toggle-button:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+}

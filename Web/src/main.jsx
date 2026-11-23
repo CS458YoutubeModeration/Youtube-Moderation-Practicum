@@ -5,15 +5,19 @@ import App from "./App";
 import { WorkspaceProvider } from "./contexts/WorkspaceContext";
 import { NotificationProvider } from "./contexts/NotificationContext";
 import { AuthProvider } from "./contexts/AuthContext";
+import { ThemeProvider } from "./contexts/ThemeContext.jsx";
 
 createRoot(document.getElementById("root")).render(
     <React.StrictMode>
-        <NotificationProvider>
+        <ThemeProvider>
+            <NotificationProvider>
             <AuthProvider>
                 <WorkspaceProvider>
-                    <App />
+                        <App />
                 </WorkspaceProvider>
             </AuthProvider>
-        </NotificationProvider>
+            </NotificationProvider>
+        </ThemeProvider>
     </React.StrictMode>
 );
+;

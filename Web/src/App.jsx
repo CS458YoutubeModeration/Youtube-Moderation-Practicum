@@ -17,6 +17,7 @@ import Videos from "./pages/VideoManagement";
 import TestPage from "./pages/TestPage";
 import Statistics from "./pages/Statistics";
 import Moderators from "./pages/Moderators";
+import Settings from './pages/Settings';
 
 function App() {
     return (
@@ -32,7 +33,7 @@ function App() {
                         <Route path="/" element={<Dashboard />} />
                         <Route path="/comments" element={<Comments />} />
                         <Route path="/channels" element={<Channels />} />
-                        <Route path="/profile" element={<UserProfile />} />
+                        <Route path="/settings" element={<Settings />} />
                         <Route path="/moderators" element={<Moderators />} />
                         <Route path="/videos" element={<Videos />} />
                         <Route path="/test" element={<TestPage />} />

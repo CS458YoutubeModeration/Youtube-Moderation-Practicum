@@ -1,0 +1,348 @@
+
+/* Moderators Page */
+
+.users {
+    --users-border: var(--border-color);
+    --users-muted: var(--text-muted);
+    --users-surface: var(--bg-secondary);
+    --users-text: var(--text-primary);
+    --users-accent: var(--accent);
+    --users-hover: var(--bg-tertiary);
+
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 28px 24px 48px;
+    box-sizing: border-box;
+    color: var(--users-text);
+    font-family: "Roboto", sans-serif;
+}
+
+.users *,
+.users *::before,
+.users *::after {
+    box-sizing: border-box;
+}
+
+/* Header */
+
+.users-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-4);
+    margin-bottom: var(--space-5);
+}
+
+.users-header h1 {
+    margin: 0;
+    font-size: var(--text-h1);
+    font-weight: var(--weight-semibold);
+    letter-spacing: -0.5px;
+}
+
+.users-header p {
+    margin: var(--space-2) 0 0;
+    color: var(--users-muted);
+    font-size: var(--font-body);
+}
+
+/* Add Moderator Button */
+
+.add-moderator-btn {
+    background: var(--accent);
+    color: #ffffff;
+    border: none;
+    border-radius: var(--radius-md);
+    padding: 10px var(--space-4);
+    font-family: inherit;
+    font-size: var(--font-body);
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+    transition: background-color var(--transition-speed) ease;
+}
+
+.add-moderator-btn:hover:not(:disabled) {
+    background: var(--accent-hover);
+}
+
+/* Statistics */
+
+.users-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+}
+
+.users-card {
+    padding: 20px;
+    border: var(--border-width) solid var(--users-border);
+    border-radius: var(--radius-lg);
+    background: var(--users-surface);
+    color: var(--users-text);
+}
+
+.users-card h3 {
+    margin: 0 0 var(--space-3);
+    font-size: var(--font-body);
+    font-weight: var(--weight-semibold);
+}
+
+.users-stat-number {
+    margin: 0;
+    font-size: 28px;
+    font-weight: var(--weight-bold);
+}
+
+/* Moderator List */
+
+.users-section {
+    margin-top: 30px;
+}
+
+.users-section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-4);
+    margin-bottom: var(--space-3);
+}
+
+.users-section-header h2 {
+    margin: 0;
+    font-size: var(--text-h2);
+    font-weight: var(--weight-semibold);
+}
+
+.users-section-header input {
+    width: 240px;
+    min-width: 0;
+    padding: var(--space-2) var(--space-3);
+    border: var(--border-width) solid var(--users-border);
+    border-radius: var(--radius-md);
+    background: var(--bg-primary);
+    color: var(--users-text);
+    font-family: inherit;
+    font-size: 13px;
+}
+
+.users-section-header input:focus {
+    border-color: var(--users-accent);
+    outline: 2px solid color-mix(in srgb, var(--users-accent) 18%, transparent);
+    outline-offset: 1px;
+}
+
+.users-section-header input::placeholder {
+    color: var(--users-muted);
+}
+
+/* Individual Moderator */
+
+.moderator-list {
+    padding: 0 var(--space-4);
+    border: var(--border-width) solid var(--users-border);
+    border-radius: var(--radius-lg);
+    background: var(--users-surface);
+}
+
+.moderator-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: 14px 0;
+    color: var(--users-text);
+}
+
+.moderator-row + .moderator-row {
+    border-top: var(--border-width) solid var(--users-border);
+}
+
+.moderator-avatar {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border: var(--border-width) solid var(--users-border);
+    border-radius: 50%;
+    background: var(--bg-tertiary);
+    color: var(--users-text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: var(--weight-semibold);
+}
+
+.moderator-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.moderator-name {
+    color: var(--users-text);
+    font-size: var(--font-body);
+    font-weight: var(--weight-medium);
+}
+
+.moderator-username {
+    color: var(--users-muted);
+    font-size: var(--font-small);
+}
+
+.moderator-role {
+    color: var(--users-muted);
+    font-size: var(--font-small);
+}
+
+.no-moderators {
+    padding: var(--space-5) 0;
+    color: var(--users-muted);
+    text-align: center;
+    font-size: var(--font-body);
+}
+
+/* Add Moderator Modal */
+
+.users-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-4);
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.users-modal {
+    width: 100%;
+    max-width: 420px;
+    padding: var(--space-5);
+    border: var(--border-width) solid var(--users-border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-secondary);
+    color: var(--users-text);
+}
+
+.users-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.users-modal-header h2 {
+    margin: 0;
+    font-size: var(--text-h2);
+    font-weight: var(--weight-semibold);
+}
+
+.users-modal-header button {
+    border: none;
+    background: transparent;
+    color: var(--users-muted);
+    font-size: 24px;
+    cursor: pointer;
+}
+
+.users-modal > p {
+    margin: var(--space-2) 0 var(--space-5);
+    color: var(--users-muted);
+    font-size: var(--font-body);
+}
+
+.users-modal form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.users-modal label {
+    color: var(--users-text);
+    font-size: var(--font-body);
+    font-weight: var(--weight-medium);
+}
+
+.users-modal input,
+.users-modal select {
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-2);
+    border: var(--border-width) solid var(--users-border);
+    border-radius: var(--radius-md);
+    background: var(--bg-primary);
+    color: var(--users-text);
+    font-family: inherit;
+    font-size: var(--font-body);
+}
+
+.users-modal input:focus,
+.users-modal select:focus {
+    border-color: var(--users-accent);
+    outline: 2px solid color-mix(in srgb, var(--users-accent) 18%, transparent);
+    outline-offset: 1px;
+}
+
+.users-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+}
+
+.users-cancel-btn {
+    padding: 10px var(--space-4);
+    border: var(--border-width) solid var(--users-border);
+    border-radius: var(--radius-md);
+    background: var(--bg-primary);
+    color: var(--users-text);
+    font-family: inherit;
+    font-size: var(--font-body);
+    cursor: pointer;
+}
+
+.users-cancel-btn:hover:not(:disabled) {
+    background: var(--users-hover);
+}
+
+/* Responsive Layout */
+
+@media (max-width: 760px) {
+    .users {
+        padding: 20px 14px 36px;
+    }
+
+    .users-stats {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 460px) {
+    .users-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: var(--space-4);
+    }
+
+    .users-header h1 {
+        font-size: 23px;
+    }
+
+    .users-section-header {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .users-section-header input {
+        width: 100%;
+    }
+}
+
+/* Respect reduced-motion preferences */
+
+@media (prefers-reduced-motion: reduce) {
+    .add-moderator-btn {
+        transition: none;
+    }
+}
