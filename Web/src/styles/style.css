@@ -25,7 +25,7 @@
   - Respect reduced-motion preferences.
 */
 
-/* 1. Typography */
+/* 1. Typography and default light theme */
 :root {
   font-family: "Roboto", sans-serif;
 
@@ -45,12 +45,10 @@
   --line-height-body: 1.5;
   --line-height-heading: 1.25;
 
-  /* 2. Brand colors */
   --brand-red: #c30027;
   --brand-red-hover: #a90022;
   --brand-red-soft: #fde8ed;
 
-  /* 3. Shared UI tokens */
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
@@ -64,74 +62,24 @@
 
   --border-width: 1px;
   --transition-speed: 150ms;
-}
 
-/* 4. Dark theme */
-[data-theme="dark"] {
-  color-scheme: dark;
-
-  --bg-primary: #121212;
-  --bg-secondary: #252525;
-  --bg-tertiary: #383838;
-
-  --text-primary: #f5f5f5;
-  --text-secondary: #b8b8b8;
-  --text-muted: #909090;
-
-  --border-color: #444444;
-  --accent: var(--brand-red);
-  --accent-hover: var(--brand-red-hover);
-  --accent-soft: #491c29;
-
-  --button-secondary-bg: #383838;
-  --button-secondary-text: #ffffff;
-
-  --focus-ring: #ff6b85;
-
-  --comment-link: #82b7f5;
-  --comment-hover: #383838;
-
-  --button-hover: #383838;
-  --management-border: #444444;
-  --management-focus: #82b7f5;
-  --management-surface: #252525;
-  --management-text: #f5f5f5;
-  --management-danger: #ff7777;
-  --management-danger-hover: #492528;
-
-  --comment-divider: #444444;
-  --comment-muted: #b8b8b8;
-  --comment-background: #252525;
-  --comment-text: #f5f5f5;
-  --comment-link: #82b7f5;
-  --comment-hover: #383838;
-}
-
-/* 5. Light theme */
-[data-theme="light"] {
+  /* Default light palette. ThemeContext overrides this when needed. */
   color-scheme: light;
-
   --bg-primary: #ffffff;
   --bg-secondary: #f4f4f5;
   --bg-tertiary: #e4e4e7;
-
   --text-primary: #18181b;
   --text-secondary: #52525b;
   --text-muted: #71717a;
-
   --border-color: #d4d4d8;
   --accent: var(--brand-red);
   --accent-hover: var(--brand-red-hover);
   --accent-soft: var(--brand-red-soft);
-
   --button-secondary-bg: #e4e4e7;
   --button-secondary-text: #18181b;
-
   --focus-ring: #c30027;
-
   --comment-link: #2768a6;
   --comment-hover: #eeeeee;
-
   --management-hover: #eeeeee;
   --management-border: #e9e9ee;
   --management-focus: #3978c5;
@@ -139,16 +87,76 @@
   --management-text: #25252b;
   --management-danger: #c62828;
   --management-danger-hover: #fff0f0;
+  --comment-divider: #dedede;
+  --comment-muted: #777777;
+  --comment-background: #ffffff;
+  --comment-text: #242424;
+}
 
+/* 2. Dark theme */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-primary: #121212;
+  --bg-secondary: #252525;
+  --bg-tertiary: #383838;
+  --text-primary: #f5f5f5;
+  --text-secondary: #b8b8b8;
+  --text-muted: #909090;
+  --border-color: #444444;
+  --accent: var(--brand-red);
+  --accent-hover: var(--brand-red-hover);
+  --accent-soft: #491c29;
+  --button-secondary-bg: #383838;
+  --button-secondary-text: #ffffff;
+  --focus-ring: #ff6b85;
+  --comment-link: #82b7f5;
+  --comment-hover: #383838;
+  --button-hover: #383838;
+  --management-border: #444444;
+  --management-focus: #82b7f5;
+  --management-surface: #252525;
+  --management-text: #f5f5f5;
+  --management-danger: #ff7777;
+  --management-danger-hover: #492528;
+  --comment-divider: #444444;
+  --comment-muted: #b8b8b8;
+  --comment-background: #252525;
+  --comment-text: #f5f5f5;
+}
+
+/* 3. Explicit light theme */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-primary: #ffffff;
+  --bg-secondary: #f4f4f5;
+  --bg-tertiary: #e4e4e7;
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+  --border-color: #d4d4d8;
+  --accent: var(--brand-red);
+  --accent-hover: var(--brand-red-hover);
+  --accent-soft: var(--brand-red-soft);
+  --button-secondary-bg: #e4e4e7;
+  --button-secondary-text: #18181b;
+  --focus-ring: #c30027;
+  --comment-link: #2768a6;
+  --comment-hover: #eeeeee;
+  --management-hover: #eeeeee;
+  --management-border: #e9e9ee;
+  --management-focus: #3978c5;
+  --management-surface: #ffffff;
+  --management-text: #25252b;
+  --management-danger: #c62828;
+  --management-danger-hover: #fff0f0;
   --comment-divider: #dedede;
   --comment-muted: #777777;
   --comment-background: #ffffff;
   --comment-text: #242424;
   --comment-link: #2768a6;
-  --comment-hover: #eeeeee;
 }
 
-/* 6. Global defaults */
+/* 4. Global defaults */
 * {
   box-sizing: border-box;
 }
@@ -177,7 +185,7 @@ textarea {
   font: inherit;
 }
 
-/* 7. Headings */
+/* 5. Headings */
 h1, h2, h3, h4, h5, h6 {
   color: var(--text-primary);
   line-height: var(--line-height-heading);
@@ -208,14 +216,13 @@ small,
   color: var(--text-secondary);
 }
 
-/* 8. Links */
+/* 6. Links */
 a {
   color: var(--accent);
   text-decoration: none;
 }
 
-
-/* 9. Buttons */
+/* 7. Buttons */
 button {
   cursor: pointer;
   border: var(--border-width) solid transparent;
@@ -247,7 +254,7 @@ button:disabled {
   border-color: var(--border-color);
 }
 
-/* 10. Form controls */
+/* 8. Form controls */
 input,
 select,
 textarea {
@@ -264,7 +271,7 @@ textarea::placeholder {
   color: var(--text-muted);
 }
 
-/* 11. Cards and containers */
+/* 9. Cards and containers */
 .card {
   background: var(--bg-secondary);
   border: var(--border-width) solid var(--border-color);
@@ -277,13 +284,13 @@ textarea::placeholder {
   border-top: var(--border-width) solid var(--border-color);
 }
 
-/* 12. Keyboard accessibility */
+/* 10. Keyboard accessibility */
 :focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
-/* 13. Tables */
+/* 11. Tables */
 table {
   width: 100%;
   border-collapse: collapse;
@@ -300,96 +307,12 @@ th {
   font-weight: var(--weight-semibold);
 }
 
-/* 14. Respect reduced-motion preferences */
+/* 12. Respect reduced-motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-}
-/* Automatically follow browser theme */
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-
-    --bg-primary: #121212;
-    --bg-secondary: #252525;
-    --bg-tertiary: #383838;
-
-    --text-primary: #f5f5f5;
-    --text-secondary: #b8b8b8;
-    --text-muted: #909090;
-
-    --border-color: #444444;
-    --accent: var(--brand-red);
-    --accent-hover: var(--brand-red-hover);
-    --accent-soft: #491c29;
-
-    --button-secondary-bg: #383838;
-    --button-secondary-text: #ffffff;
-
-    --focus-ring: #ffffff;
-
-    --comment-link: #82b7f5;
-    --comment-hover: #383838;
-
-    --button-hover: #383838;
-    --management-border: #444444;
-    --management-focus: #82b7f5;
-    --management-surface: #252525;
-    --management-text: #f5f5f5;
-    --management-danger: #ff7777;
-    --management-danger-hover: #492528;
-
-    --comment-divider: #444444;
-    --comment-muted: #b8b8b8;
-    --comment-background: #252525;
-    --comment-text: #f5f5f5;
-    --comment-link: #82b7f5;
-    --comment-hover: #383838;
-  }
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    color-scheme: light;
-
-    --bg-primary: #ffffff;
-    --bg-secondary: #f4f4f5;
-    --bg-tertiary: #e4e4e7;
-
-    --text-primary: #18181b;
-    --text-secondary: #52525b;
-    --text-muted: #71717a;
-
-    --border-color: #d4d4d8;
-    --accent: var(--brand-red);
-    --accent-hover: var(--brand-red-hover);
-    --accent-soft: var(--brand-red-soft);
-
-    --button-secondary-bg: #e4e4e7;
-    --button-secondary-text: #18181b;
-
-    --focus-ring: #18181b;
-
-    --comment-link: #2768a6;
-    --comment-hover: #eeeeee;
-
-    --management-hover: #eeeeee;
-    --management-border: #e9e9ee;
-    --management-focus: #3978c5;
-    --management-surface: #ffffff;
-    --management-text: #25252b;
-    --management-danger: #c62828;
-    --management-danger-hover: #fff0f0;
-
-    --comment-divider: #dedede;
-    --comment-muted: #777777;
-    --comment-background: #ffffff;
-    --comment-text: #242424;
-    --comment-link: #2768a6;
-    --comment-hover: #eeeeee;
   }
 }

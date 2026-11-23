@@ -4,11 +4,10 @@
     gap: 16px;
     width: 100%;
     padding: 16px;
-    border: 1px solid var(--comments-border, #d5d5d5);
+    border: 1px solid var(--border-color);
     border-radius: 8px;
-    background: var(--comment-background, #ffffff);
-    color: var(--comment-text, #242424);
-    border-color: var(--comment-divider, #dedede);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
     box-sizing: border-box;
 }
 
@@ -28,7 +27,7 @@
     aspect-ratio: 16 / 9;
     overflow: hidden;
     border-radius: 6px;
-    background: var(--comments-hover, #eeeeee);
+    background: var(--bg-tertiary);
 }
 
 .video-card__thumbnail a,
@@ -71,6 +70,7 @@
 .video-card__title {
     margin: 0;
     overflow-wrap: anywhere;
+    color: var(--text-primary);
     font-size: 17px;
     font-weight: 600;
     line-height: 1.4;
@@ -80,7 +80,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px 16px;
-    color: var(--comments-muted, #666);
+    color: var(--text-muted);
     font-size: 13px;
 }
 
@@ -99,10 +99,10 @@
     justify-content: center;
     min-height: 36px;
     padding: 8px 12px;
-    border: 1px solid var(--comments-border, #d5d5d5);
+    border: 1px solid var(--border-color);
     border-radius: 6px;
     background: transparent;
-    color: inherit;
+    color: var(--text-primary);
     font: inherit;
     font-size: 13px;
     text-decoration: none;
@@ -111,8 +111,8 @@
 
 .video-card__comments-button:hover,
 .video-card__youtube-link:hover {
-    background: var(--comment-hover, #eeeeee);
-    color: var(--comment-text, #242424);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
 }
 
 @media (max-width: 600px) {

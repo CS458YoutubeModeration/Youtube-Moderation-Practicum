@@ -109,7 +109,7 @@ function Dashboard() {
                     onClick={() => navigate("/users")}
                 >
                     <h3>Moderators</h3>
-                    <p className="dashboard-stat-number">0</p>
+                    <p className="dashboard-stat-number">4</p>
                     <span className="dashboard-card-link">
                         Manage
                     </span>

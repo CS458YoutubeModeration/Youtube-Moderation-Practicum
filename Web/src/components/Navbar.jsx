@@ -16,7 +16,7 @@ const navigationGroups = [
         label: 'MANAGEMENT',
         items: [
             { name: 'Moderators', path: '/users', icon: '♙' },
-            { name: 'Settings', path: '/profile', icon: '⚙' },
+            { name: 'Settings', path: '/settings', icon: '⚙' },
         ],
     },
 ]
