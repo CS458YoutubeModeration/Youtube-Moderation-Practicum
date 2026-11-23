@@ -1,4 +1,15 @@
-import axios from "../AxiosConfig";
+// src/api/comments.js
+import api from "./axios";
+
+function requireWorkspaceId(workspaceId) {
+    if (workspaceId === undefined || workspaceId === null) {
+        throw new Error(
+            "A workspace ID is required for comment API requests."
+        );
+    }
+
+    return workspaceId;
+}
 
 export function normalizeComment(comment) {
     if (!comment) return null;
@@ -32,56 +43,17 @@ export function normalizeComment(comment) {
     };
 }
 
-export async function getComments(params = {}) {
-    const response = await axios.get("/comments/", { params });
-
-    return {
-        ...response.data,
-        items: response.data.items.map(normalizeComment),
-    };
-}
-
-export async function getComment(commentId) {
-    const response = await axios.get(
-        `/comments/${encodeURIComponent(commentId)}`
+export async function getComments(params = {}, workspaceId) {
+    const resolvedWorkspaceId = requireWorkspaceId(
+        workspaceId ?? params.workspace_id
     );
 
-    return normalizeComment(response.data);
-}
-
-export async function getCommentParents(commentIds) {
-    const response = await api.post("/comments/context/parents", {
-        comment_ids: commentIds,
+    const response = await api.get("/comments/", {
+        params: {
+            ...params,
+            workspace_id: resolvedWorkspaceId,
+        },
     });
-
-    return response.data;
-}
-
-export async function getCommentReplies(
-    commentId,
-    {
-        page = 1,
-        pageSize = 15,
-        excludeIds = [],
-        signal,
-    } = {}
-) {
-    const params = new URLSearchParams({
-        page: String(page),
-        page_size: String(pageSize),
-    });
-
-    for (const id of excludeIds) {
-        params.append("exclude_ids", id);
-    }
-
-    const response = await axios.get(
-        `/comments/${encodeURIComponent(commentId)}/replies`,
-        {
-            params,
-            signal,
-        }
-    );
 
     return {
         ...response.data,
@@ -89,20 +61,151 @@ export async function getCommentReplies(
     };
 }
 
-export async function markCommentReviewed(commentId, reviewed) {
-    const response = await axios.patch(
-        `/comments/${encodeURIComponent(commentId)}/review`,
-        { reviewed }
+export async function getComment(commentId, workspaceId) {
+    const response = await api.get(
+        `/comments/${encodeURIComponent(commentId)}`,
+        {
+            params: {
+                workspace_id: requireWorkspaceId(workspaceId),
+            },
+        }
     );
 
     return normalizeComment(response.data);
 }
 
-export async function flagComment(commentId, flagged) {
-    const response = await axios.patch(
-        `/comments/${encodeURIComponent(commentId)}/flag`,
-        { flagged }
+export async function getCommentParents(commentIds, workspaceId) {
+    const response = await api.post(
+        "/comments/context/parents",
+        {
+            comment_ids: commentIds,
+        },
+        {
+            params: {
+                workspace_id: requireWorkspaceId(workspaceId),
+            },
+        }
+    );
+
+    return (response.data ?? []).map(normalizeComment);
+}
+
+export async function getCommentReplies(
+    commentId,
+    {
+        workspaceId,
+        page = 1,
+        pageSize = 15,
+        excludeIds = [],
+        filters = {},
+        signal,
+    } = {}
+) {
+    const params = new URLSearchParams({
+        workspace_id: String(requireWorkspaceId(workspaceId)),
+        page: String(page),
+        page_size: String(pageSize),
+    });
+
+    for (const [key, value] of Object.entries(filters)) {
+        if (value === undefined || value === null || value === "") {
+            continue;
+        }
+
+        params.append(key, String(value));
+    }
+
+    for (const id of excludeIds) {
+        params.append("exclude_ids", id);
+    }
+
+    const response = await api.get(
+        `/comments/${encodeURIComponent(commentId)}/replies`,
+        {
+            params,
+            signal,
+        }
+    );
+
+    if (Array.isArray(response.data)) {
+        return response.data.map(normalizeComment);
+    }
+
+    return {
+        ...response.data,
+        items: (response.data.items ?? []).map(normalizeComment),
+    };
+}
+
+export async function markCommentReviewed(
+    commentId,
+    reviewed,
+    workspaceId
+) {
+    const response = await api.patch(
+        `/comments/${encodeURIComponent(commentId)}/review`,
+        { reviewed },
+        {
+            params: {
+                workspace_id: requireWorkspaceId(workspaceId),
+            },
+        }
     );
 
     return normalizeComment(response.data);
+}
+
+export async function flagComment(
+    commentId,
+    flagged,
+    workspaceId
+) {
+    const response = await api.patch(
+        `/comments/${encodeURIComponent(commentId)}/flag`,
+        { flagged },
+        {
+            params: {
+                workspace_id: requireWorkspaceId(workspaceId),
+            },
+        }
+    );
+
+    return normalizeComment(response.data);
+}
+
+export async function bulkFlagComments({
+    workspaceId,
+    scope = "comments",
+    flagged,
+    filters = {},
+    includeParents = false,
+    includeReplies = false,
+    channelId = null,
+}) {
+    if (typeof flagged !== "boolean") {
+        throw new Error("A flagged boolean is required.");
+    }
+
+    if (!["comments", "videos"].includes(scope)) {
+        throw new Error("Invalid bulk comment flag scope.");
+    }
+
+    const response = await api.post(
+        "/comments/bulk-flag",
+        {
+            scope,
+            flagged,
+            filters,
+            include_parent_context: scope === "comments" && includeParents,
+            include_reply_context: scope === "comments" && includeReplies,
+            channel_id: scope === "videos" ? channelId : null,
+        },
+        {
+            params: {
+                workspace_id: requireWorkspaceId(workspaceId),
+            },
+        }
+    );
+
+    return response.data;
 }

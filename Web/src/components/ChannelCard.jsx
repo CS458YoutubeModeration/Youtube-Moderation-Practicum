@@ -1,5 +1,6 @@
 
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from "react-router-dom";
 import ContextMenu from "./ContextMenu";
 import '../styles/ChannelCard.css';
 
@@ -14,6 +15,7 @@ function ChannelCard({
     onRemove,
     onManageModerators,
 }) {
+    const navigate = useNavigate();
     const [menuOpen, setMenuOpen] = useState(false);
     const menuRef = useRef(null);
 
@@ -94,7 +96,7 @@ function ChannelCard({
                             {
                                 id: "manage-moderators",
                                 label: "Manage moderators",
-                                onClick: onManageModerators,
+                                onClick: () => navigate("/users"),
                             },
                             {
                                 id: "remove",

@@ -1,6 +1,8 @@
+// src/pages/Dashboard.jsx
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getComments } from "../api/comments";
+import { useWorkspace } from "../contexts/WorkspaceContext";
 import "../styles/style.css";
 import "../styles/Dashboard.css";
 
@@ -12,57 +14,68 @@ const topCommenters = [
 
 function Dashboard() {
     const navigate = useNavigate();
+    const { activeWorkspaceId } = useWorkspace();
 
     const [unreviewedCount, setUnreviewedCount] = useState(0);
+    const [markedCount, setMarkedCount] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
-    const [markedCount, setMarkedCount] = useState(0);
-    
 
     useEffect(() => {
-    let cancelled = false;
+        let cancelled = false;
 
-    async function fetchDashboardCounts() {
-        try {
-            const [unreviewedData, markedData] = await Promise.all([
-                getComments({
-                    status: "unreviewed",
-                    page: 1,
-                    page_size: 1,
-                }),
-                getComments({
-                    status: "review",
-                    page: 1,
-                    page_size: 1,
-                }),
-            ]);
-
-            if (!cancelled) {
-                setUnreviewedCount(unreviewedData.total ?? 0);
-                setMarkedCount(markedData.total ?? 0);
-            }
-        } catch (err) {
-            if (!cancelled) {
-                setError("Unable to load dashboard comment counts.");
-                console.error("Dashboard comments error:", err);
-            }
-        } finally {
-            if (!cancelled) {
+        async function fetchDashboardCounts() {
+            if (!activeWorkspaceId) {
                 setLoading(false);
+                return;
+            }
+
+            setLoading(true);
+            setError(null);
+
+            try {
+                const [unreviewedData, markedData] = await Promise.all([
+                    getComments({
+                        workspace_id: activeWorkspaceId,
+                        status: "unreviewed",
+                        page: 1,
+                        page_size: 1,
+                    }),
+                    getComments({
+                        workspace_id: activeWorkspaceId,
+                        status: "review",
+                        page: 1,
+                        page_size: 1,
+                    }),
+                ]);
+
+                if (!cancelled) {
+                    setUnreviewedCount(unreviewedData.total ?? 0);
+                    setMarkedCount(markedData.total ?? 0);
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    setError("Unable to load dashboard comment counts.");
+                    console.error("Dashboard comments error:", err);
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
             }
         }
-    }
 
-    fetchDashboardCounts();
+        fetchDashboardCounts();
 
-    return () => {
-        cancelled = true;
-    };
-}, []);
+        return () => {
+            cancelled = true;
+        };
+    }, [activeWorkspaceId]);
 
     const openUnreviewedComments = () => {
         navigate("/comments?sort=newest&status=unreviewed");
     };
+
     const openMarkedComments = () => {
         navigate("/comments?sort=newest&status=review");
     };
@@ -84,9 +97,7 @@ function Dashboard() {
                     <p className="dashboard-stat-number">
                         {loading ? "..." : error ? "--" : unreviewedCount}
                     </p>
-                    <span className="dashboard-card-link">
-                        View
-                    </span>
+                    <span className="dashboard-card-link">View</span>
                 </button>
 
                 <button
@@ -98,9 +109,7 @@ function Dashboard() {
                     <p className="dashboard-stat-number">
                         {loading ? "..." : error ? "--" : markedCount}
                     </p>
-                    <span className="dashboard-card-link">
-                        View
-                    </span>
+                    <span className="dashboard-card-link">View</span>
                 </button>
 
                 <button
@@ -109,10 +118,8 @@ function Dashboard() {
                     onClick={() => navigate("/users")}
                 >
                     <h3>Moderators</h3>
-                    <p className="dashboard-stat-number">4</p>
-                    <span className="dashboard-card-link">
-                        Manage
-                    </span>
+                    <p className="dashboard-stat-number">0</p>
+                    <span className="dashboard-card-link">Manage</span>
                 </button>
             </section>
 

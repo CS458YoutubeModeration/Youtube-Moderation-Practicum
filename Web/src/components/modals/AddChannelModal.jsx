@@ -1,4 +1,4 @@
-
+// src/components/modals/AddChannelModal.jsx
 import { useEffect, useState } from "react";
 import {
     Alert,
@@ -21,10 +21,12 @@ export default function AddChannelModal({
     open,
     onClose,
     onChannelAdded,
+    workspaceId,
 }) {
     const [channelInput, setChannelInput] = useState("");
     const [error, setError] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [channels, setChannels] = useState([]);
 
     const { notify } = useNotification();
 
@@ -57,11 +59,16 @@ export default function AddChannelModal({
             return;
         }
 
+        if (!workspaceId) {
+            setError("Select a workspace before adding a channel.");
+            return;
+        }
+
         setIsSubmitting(true);
         setError("");
 
         try {
-            const channel = await addChannel(input);
+            const channel = await addChannel(input, workspaceId);
 
             onChannelAdded(channel);
             notify(`Channel "${channel.name}" added successfully.`, "success", 3000);

@@ -1,3 +1,4 @@
+# alembic/env.py
 import sys
 from pathlib import Path
 
@@ -14,16 +15,7 @@ from app.core.config import settings
 from app.db.database import Base
 
 # Import every model so Base.metadata contains every table.
-from app.db.models import (
-    Channel,
-    Moderator,
-    Video,
-    Comment,
-    Post,
-    Account,
-    ModLog,
-)
-
+from app.db import models
 
 config = context.config
 

@@ -1,4 +1,4 @@
-
+// src/components/VideoCard.jsx
 import { useMemo } from "react";
 import ContextMenu from "./ContextMenu";
 import "../styles/VideoCard.css";

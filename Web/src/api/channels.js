@@ -1,6 +1,5 @@
 // src/api/channels.js
-
-import axios from "../AxiosConfig.jsx";
+import api from "./axios";
 
 const CHANNELS_ENDPOINT = "/channels/";
 
@@ -17,19 +16,45 @@ function mapChannel(channel) {
     };
 }
 
-export async function getChannels() {
-    const response = await axios.get(CHANNELS_ENDPOINT);
+export async function getChannels(workspaceId) {
+    if (!workspaceId) {
+        throw new Error("A workspace ID is required.");
+    }
+
+    const response = await api.get(CHANNELS_ENDPOINT, {
+        params: { workspace_id: workspaceId },
+    });
+
     return response.data.map(mapChannel);
 }
 
-export async function addChannel(channelInput) {
-    const response = await axios.post(CHANNELS_ENDPOINT, {
-        channel_input: channelInput.trim(),
-    });
+export async function addChannel(channelInput, workspaceId) {
+    if (!workspaceId) {
+        throw new Error("A workspace ID is required.");
+    }
+
+    const response = await api.post(
+        CHANNELS_ENDPOINT,
+        {
+            channel_input: channelInput.trim(),
+        },
+        {
+            params: { workspace_id: workspaceId },
+        }
+    );
 
     return mapChannel(response.data);
 }
 
-export async function deleteChannel(channelId) {
-    await axios.delete(`${CHANNELS_ENDPOINT}${encodeURIComponent(channelId)}`);
+export async function deleteChannel(channelId, workspaceId) {
+    if (!workspaceId) {
+        throw new Error("A workspace ID is required.");
+    }
+
+    await api.delete(
+        `${CHANNELS_ENDPOINT}${encodeURIComponent(channelId)}`,
+        {
+            params: { workspace_id: workspaceId },
+        }
+    );
 }

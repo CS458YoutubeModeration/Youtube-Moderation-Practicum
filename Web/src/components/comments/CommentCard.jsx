@@ -58,13 +58,13 @@ function CommentCard({
         0;
 
     const needsReview =
-        comment.needsReview ??
         comment.needs_review ??
+        comment.needsReview ??
         false;
 
     const isReviewed =
-        comment.isReviewed ??
         comment.is_reviewed ??
+        comment.isReviewed ??
         false;
 
     const isHidden =
@@ -228,35 +228,41 @@ function CommentCard({
                         </span>
                     )}
 
-                    {onToggleFlag && (
-                        <button
-                            type="button"
-                            className={[
-                                "comment-card__flag-button",
-                                needsReview
-                                    ? "comment-card__flag-button--active"
-                                    : "",
-                            ]
-                                .filter(Boolean)
-                                .join(" ")}
-                            onClick={() =>
-                                onToggleFlag(comment, !needsReview)
-                            }
-                            aria-label={
-                                needsReview
-                                    ? "Remove review flag"
-                                    : "Flag comment for review"
-                            }
-                            aria-pressed={!!needsReview}
-                            title={
-                                needsReview
-                                    ? "Remove review flag"
-                                    : "Flag comment for review"
-                            }
-                        >
-                            <span aria-hidden="true">⚑</span>
-                            {needsReview ? "Flagged" : "Flag"}
-                        </button>
+                    {isReviewed ? (
+                        <span className="comment-card__status comment-card__status--reviewed">
+                            Reviewed
+                        </span>
+                    ) : (
+                        onToggleFlag && (
+                            <button
+                                type="button"
+                                className={[
+                                    "comment-card__flag-button",
+                                    needsReview
+                                        ? "comment-card__flag-button--active"
+                                        : "",
+                                ]
+                                    .filter(Boolean)
+                                    .join(" ")}
+                                onClick={() =>
+                                    onToggleFlag(comment, !needsReview)
+                                }
+                                aria-label={
+                                    needsReview
+                                        ? "Remove review flag"
+                                        : "Flag comment for review"
+                                }
+                                aria-pressed={!!needsReview}
+                                title={
+                                    needsReview
+                                        ? "Remove review flag"
+                                        : "Flag comment for review"
+                                }
+                            >
+                                <span aria-hidden="true">⚑</span>
+                                {needsReview ? "Flagged" : "Flag"}
+                            </button>
+                        )
                     )}
                 </header>
 
@@ -272,12 +278,6 @@ function CommentCard({
                 </div>
 
                 <div className="comment-card__statuses">
-                    {isReviewed && (
-                        <span className="comment-card__status comment-card__status--reviewed">
-                            Reviewed
-                        </span>
-                    )}
-
                     {isHidden && (
                         <span className="comment-card__status comment-card__status--hidden">
                             Hidden locally

@@ -1,11 +1,10 @@
+# app/db/schemas/video.py
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 
 
 class VideoResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: str
     url: str
     title: str | None

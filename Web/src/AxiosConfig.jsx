@@ -1,3 +1,4 @@
+// src/AxiosConfig.jsx
 import axios from 'axios';
 
 // Set the base URL for your FastAPI backend

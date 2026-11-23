@@ -1,4 +1,4 @@
-
+// src/components/modals/RemoveChannelModal.jsx
 import {
     Button,
     CircularProgress,
@@ -38,14 +38,13 @@ export default function RemoveChannelDialog({
             <DialogContent>
                 <Typography className="remove-channel-warning">
                     You are about to remove{" "}
-                    <strong>{channel.name}</strong> from your moderation
-                    workspace.
+                    <strong>{channel.name}</strong> from your moderation workspace.
                 </Typography>
 
                 <Typography className="remove-channel-warning-detail">
-                    This action will permanently delete the channel and all
-                    associated videos and comments from your database.
-                    This data cannot be recovered.
+                    The channel will no longer be accessible from this workspace.
+                    Its collected videos, comments, and associated data will remain
+                    in the database. You can add the channel again later.
                 </Typography>
             </DialogContent>
 

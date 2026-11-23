@@ -1,3 +1,4 @@
+// src/components/modals/ScanSelectionModal.jsx
 import { useEffect, useId, useState } from "react";
 
 import {
@@ -12,6 +13,8 @@ import {
     FormGroup,
     Typography,
 } from "@mui/material";
+
+import { useWorkspace } from "../../contexts/WorkspaceContext";
 
 import "../../styles/Modal.css";
 

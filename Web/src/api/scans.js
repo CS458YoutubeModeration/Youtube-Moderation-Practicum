@@ -1,23 +1,37 @@
-import axios from "../AxiosConfig.jsx";
+// src/api/scans.js
 
-export async function startChannelScan(channelId, scans) {
-    const response = await axios.post(
+import api from "./axios";
+
+export async function startChannelScan(channelId, scans, workspaceId) {
+    const response = await api.post(
         `/channels/${encodeURIComponent(channelId)}/scan`,
-        { scans }
+        { scans },
+        {
+            params: { workspace_id: workspaceId },
+        }
     );
 
     return response.data;
 }
 
-export async function startAllChannelsScan(scans) {
-    const response = await axios.post("/channels/scan", { scans });
+export async function startAllChannelsScan(scans, workspaceId) {
+    const response = await api.post(
+        "/channels/scan",
+        { scans },
+        {
+            params: { workspace_id: workspaceId },
+        }
+    );
 
     return response.data;
 }
 
-export async function getScanStatus(scanId) {
-    const response = await axios.get(
-        `/scans/${encodeURIComponent(scanId)}`
+export async function getScanStatus(scanId, workspaceId) {
+    const response = await api.get(
+        `/scans/${encodeURIComponent(scanId)}`,
+        {
+            params: { workspace_id: workspaceId },
+        }
     );
 
     return response.data;

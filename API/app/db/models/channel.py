@@ -1,3 +1,4 @@
+# app/db/models/channel.py
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, BigInteger, Integer, String

@@ -1,41 +1,51 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import Navbar from './components/Navbar'
+// src/App.jsx
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+
 import "./styles/style.css";
 
-import AppLayout from './layouts/AppLayout'
+import AppLayout from "./layouts/AppLayout";
+import ProtectedRoute from "./components/ProtectedRoute";
 
-import Dashboard from './pages/Dashboard'
-import Login from './pages/Login'
-import Comments from './pages/Comments'
-import Channels from './pages/Channels'
-import UserProfile from './pages/UserProfile'
-import Users from './pages/UserManagement'
-import Videos from './pages/VideoManagement'
-import TestPage from './pages/TestPage'
-import Statistics from './pages/Statistics'
+import Dashboard from "./pages/Dashboard";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import Comments from "./pages/Comments";
+import Channels from "./pages/Channels";
+import UserProfile from "./pages/UserProfile";
+import Users from "./pages/UserManagement";
+import Videos from "./pages/VideoManagement";
+import TestPage from "./pages/TestPage";
+import Statistics from "./pages/Statistics";
+import Moderators from "./pages/Moderators";
 import Settings from './pages/Settings';
+
 function App() {
     return (
         <BrowserRouter>
             <Routes>
-                {/* Pages without the application navbar */}
-                
+                {/* Public pages */}
                 <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
 
-                {/* Pages using the application layout */}
-                <Route element={<AppLayout />}>
-                    <Route path="/" element={<Dashboard />} />
-                    <Route path="/comments" element={<Comments />} />
-                    <Route path="/channels" element={<Channels />} />
-                    <Route path="/settings" element={<Settings />} />
-                    <Route path="/users" element={<Users />} />
-                    <Route path="/videos" element={<Videos />} />
-                    <Route path="/test" element={<TestPage />} />
-                    <Route path="/Statistics" element={<Statistics />} />
+                {/* Authenticated application */}
+                <Route element={<ProtectedRoute />}>
+                    <Route element={<AppLayout />}>
+                        <Route path="/" element={<Dashboard />} />
+                        <Route path="/comments" element={<Comments />} />
+                        <Route path="/channels" element={<Channels />} />
+                        <Route path="/settings" element={<Settings />} />
+                        <Route path="/moderators" element={<Moderators />} />
+                        <Route path="/videos" element={<Videos />} />
+                        <Route path="/test" element={<TestPage />} />
+                        <Route path="/statistics" element={<Statistics />} />
+                    </Route>
                 </Route>
+
+                {/* Unknown routes */}
+                <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
         </BrowserRouter>
-    )
+    );
 }
 
-export default App
+export default App;
