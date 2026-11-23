@@ -2,6 +2,8 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import SidePanel from "./SidePanel";
+
+import "./styles/theme.css";
 import "./styles/SidePanel.css";
 
 createRoot(document.getElementById("root")).render(
