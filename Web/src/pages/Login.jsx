@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
+import "../styles/AuthPages.css";
 
 function Login() {
     const { login, isAuthenticated, loading } = useAuth();
@@ -13,7 +14,7 @@ function Login() {
     const [submitting, setSubmitting] = useState(false);
 
     if (loading) {
-        return <div>Loading...</div>;
+        return <div className="auth-page">Loading...</div>;
     }
 
     if (isAuthenticated) {
@@ -38,41 +39,60 @@ function Login() {
     }
 
     return (
-        <div className="login-page">
-            <form className="login-form" onSubmit={handleSubmit}>
-                <h1>Sign in</h1>
+        <main className="auth-page">
+            <section className="auth-card card">
+                <header className="auth-header">
+                    <h1>Sign in</h1>
+                    <p>Access your workspaces, channels, and moderation tools.</p>
+                </header>
 
-                {error && <p className="error-message">{error}</p>}
+                <form className="auth-form" onSubmit={handleSubmit}>
+                    {error && (
+                        <p className="auth-error" role="alert">
+                            {error}
+                        </p>
+                    )}
 
-                <label htmlFor="email">Email</label>
-                <input
-                    id="email"
-                    type="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    autoComplete="email"
-                    required
-                />
+                    <label className="auth-field" htmlFor="email">
+                        <span>Email</span>
+                        <input
+                            id="email"
+                            type="email"
+                            value={email}
+                            onChange={(event) => setEmail(event.target.value)}
+                            autoComplete="email"
+                            required
+                        />
+                    </label>
 
-                <label htmlFor="password">Password</label>
-                <input
-                    id="password"
-                    type="password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    autoComplete="current-password"
-                    required
-                />
+                    <label className="auth-field" htmlFor="password">
+                        <span>Password</span>
+                        <input
+                            id="password"
+                            type="password"
+                            value={password}
+                            onChange={(event) => setPassword(event.target.value)}
+                            autoComplete="current-password"
+                            required
+                        />
+                    </label>
 
-                <button type="submit" disabled={submitting}>
-                    {submitting ? "Signing in..." : "Sign in"}
-                </button>
+                    <div className="auth-actions">
+                        <button
+                            type="submit"
+                            className="auth-submit"
+                            disabled={submitting}
+                        >
+                            {submitting ? "Signing in..." : "Sign in"}
+                        </button>
+                    </div>
+                </form>
 
-                <p>
-                    Don't have an account? <Link to="/register">Register</Link>
+                <p className="auth-footer">
+                    Don&apos;t have an account? <Link to="/register">Register</Link>
                 </p>
-            </form>
-        </div>
+            </section>
+        </main>
     );
 }
 

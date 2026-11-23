@@ -3,7 +3,6 @@ alembic==1.20.0
 annotated-doc==0.0.5
 annotated-types==0.8.0
 anyio==4.15.1
--e file:///C:/Users/kocht9229/YouTube%20Moderation%20REPO/API
 certifi==2026.10.18
 cffi==2.1.1
 charset-normalizer==3.5.2
