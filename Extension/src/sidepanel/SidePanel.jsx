@@ -5,7 +5,6 @@ import {
     setCommentFlag,
     setCommentReviewed
 } from "../api/comments";
-import "./styles/SidePanel.css";
 
 function getYouTubeCommentUrl(comment) {
     return `https://www.youtube.com/watch?v=${encodeURIComponent(
@@ -148,12 +147,14 @@ function SidePanel() {
     const markCurrentRead = useCallback(async () => {
         if (!currentComment) return;
 
-        await setCommentReviewed(currentComment.id, true);
+        const reviewed = !currentComment.is_reviewed;
+
+        await setCommentReviewed(currentComment.id, reviewed);
 
         setQueue(previous =>
             previous.map(comment =>
                 comment.id === currentComment.id
-                    ? { ...comment, is_reviewed: true }
+                    ? { ...comment, is_reviewed: reviewed }
                     : comment
             )
         );
@@ -240,90 +241,232 @@ function SidePanel() {
     return (
         <main className="side-panel">
             <header className="side-panel-header">
-                <h1>ChannelSide</h1>
-                <p>YouTube moderation review</p>
+                <div className="side-panel-brand">
+                    <div className="side-panel-brand-icon">C</div>
+
+                    <div>
+                        <h1>ChannelSide</h1>
+                        <span>YouTube moderation</span>
+                    </div>
+                </div>
+
+                <div className={`session-indicator ${session ? "active" : ""}`}>
+                    <span className="session-indicator-dot" />
+                    {session ? "Session active" : "No active session"}
+                </div>
             </header>
 
             <section className="side-panel-content">
-                <div className="review-summary">
-                    <span>Flagged comments remaining</span>
-                    <strong>{total}</strong>
+                <div className="queue-heading">
+                    <div>
+                        <h2>Review Queue</h2>
+                        <p>Comments requiring your attention</p>
+                    </div>
+
+                    <button
+                        type="button"
+                        className="icon-button"
+                        onClick={loadQueue}
+                        disabled={loading}
+                        aria-label="Refresh review queue"
+                        title="Refresh queue"
+                    >
+                        <span className={loading ? "refresh-icon spinning" : "refresh-icon"}>
+                            ↻
+                        </span>
+                    </button>
+                </div>
+
+                <div className="queue-summary card">
+                    <div className="queue-summary-count">
+                        <strong>{total}</strong>
+                        <span>Flagged comments remaining</span>
+                    </div>
+
+                    <div className="queue-summary-progress">
+                        <div className="queue-progress-track">
+                            <div
+                                className="queue-progress-fill"
+                                style={{
+                                    width: total > 0
+                                        ? `${Math.min(
+                                            100,
+                                            ((total - queue.length + index) / total) * 100
+                                        )}%`
+                                        : "0%"
+                                }}
+                            />
+                        </div>
+
+                        <span>
+                            {queue.length > 0
+                                ? `Comment ${index + 1} of ${queue.length} loaded`
+                                : "Queue status"}
+                        </span>
+                    </div>
                 </div>
 
                 {error && (
-                    <p className="error-message">{error}</p>
+                    <div className="side-panel-error" role="alert">
+                        <strong>Unable to load review queue</strong>
+                        <p>{error}</p>
+                        <button
+                            type="button"
+                            className="button-secondary"
+                            onClick={loadQueue}
+                            disabled={loading}
+                        >
+                            Try again
+                        </button>
+                    </div>
                 )}
 
-                {loading && <p>Loading review queue...</p>}
-
-                {!loading && !currentComment && (
-                    <p>No flagged comments available.</p>
+                {loading && (
+                    <div className="queue-status">
+                        <span className="loading-spinner" />
+                        Loading review queue...
+                    </div>
                 )}
-                
-                <div className="review-queue-controls">
-                    <button
-                        type="button"
-                        onClick={loadQueue}
-                        disabled={loading}
-                    >
-                        {loading ? "Refreshing..." : "Refresh Queue"}
-                    </button>
-                </div>
-                
+
+                {!loading && !error && !currentComment && (
+                    <div className="empty-queue card">
+                        <div className="empty-queue-icon">✓</div>
+                        <h3>Queue is empty</h3>
+                        <p>
+                            There are currently no flagged comments waiting
+                            for review.
+                        </p>
+
+                        <button
+                            type="button"
+                            className="button-secondary"
+                            onClick={loadQueue}
+                        >
+                            Refresh queue
+                        </button>
+                    </div>
+                )}
 
                 {currentComment && (
-                    <>
-                        <div className="comment-card">
-                            <div className="comment-author">
-                                {currentComment.author_display_name}
-                            </div>
-
-                            <p>{currentComment.text_display}</p>
-
-                            <small>
-                                {index + 1} of {queue.length}
-                            </small>
+                    <section className="current-comment-section">
+                        <div className="section-label">
+                            <h3>Current Comment</h3>
 
                             {currentComment.is_reviewed && (
-                                <span>Read</span>
+                                <span className="status-pill reviewed">
+                                    Read
+                                </span>
                             )}
                         </div>
 
+                        <article className="current-comment card">
+                            <div className="comment-author-row">
+                                {currentComment.author_profile_image_url ? (
+                                    <img
+                                        className="comment-avatar"
+                                        src={currentComment.author_profile_image_url}
+                                        alt=""
+                                    />
+                                ) : (
+                                    <div className="comment-avatar-placeholder">
+                                        {(
+                                            currentComment.author_display_name || "?"
+                                        ).charAt(0).toUpperCase()}
+                                    </div>
+                                )}
+
+                                <div className="comment-author-details">
+                                    <strong>
+                                        {currentComment.author_display_name ||
+                                            "Unknown author"}
+                                    </strong>
+
+                                    <span>
+                                        {currentComment.author_channel_id
+                                            ? "YouTube user"
+                                            : "Comment author"}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <p className="comment-text">
+                                {currentComment.text_display ||
+                                    "No comment text available."}
+                            </p>
+
+                            <div className="comment-metadata">
+                                <span>
+                                    {currentComment.like_count ?? 0} likes
+                                </span>
+
+                                <span className="metadata-divider" />
+
+                                <span>
+                                    {index + 1} / {queue.length}
+                                </span>
+                            </div>
+                        </article>
+
                         <div className="review-actions">
-                            <button onClick={markCurrentRead}>
-                                Mark Read
+                            <button
+                                type="button"
+                                className="button-secondary"
+                                onClick={markCurrentRead}
+                            >
+                                {currentComment.is_reviewed
+                                    ? "Mark Unread"
+                                    : "Mark Read"}
                             </button>
 
-                            <button onClick={unflagCurrent}>
+                            <button
+                                type="button"
+                                className="button-secondary button-danger"
+                                onClick={unflagCurrent}
+                            >
                                 Unflag
                             </button>
 
-                            <button onClick={nextComment}>
+                            <button
+                                type="button"
+                                className="button-secondary"
+                                onClick={nextComment}
+                                disabled={index >= queue.length - 1}
+                            >
                                 Next
                             </button>
 
-                            <button onClick={unflagAndNext}>
+                            <button
+                                type="button"
+                                className="button-primary"
+                                onClick={unflagAndNext}
+                            >
                                 Unflag & Next
                             </button>
                         </div>
 
                         <button
-                            className="primary-button"
+                            type="button"
+                            className="button-primary open-comment-button"
                             onClick={startSession}
                         >
-                            Open First Flagged Comment
+                            Open in YouTube
                         </button>
-                    </>
+                    </section>
                 )}
 
-                {session && (
-                    <button
-                        className="end-session-button"
-                        onClick={endSession}
-                    >
-                        End Session
-                    </button>
-                )}
+                <footer className="side-panel-footer">
+                    {session ? (
+                        <button
+                            type="button"
+                            className="button-secondary end-session-button"
+                            onClick={endSession}
+                        >
+                            End Review Session
+                        </button>
+                    ) : (
+                        <span>Start a session by opening a flagged comment.</span>
+                    )}
+                </footer>
             </section>
         </main>
     );
