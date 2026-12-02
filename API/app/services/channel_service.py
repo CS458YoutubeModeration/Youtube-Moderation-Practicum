@@ -1,4 +1,5 @@
 # app/services/channel_service.py
+import math
 from datetime import datetime, timezone
 import re
 from urllib.parse import urlparse
@@ -10,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.models.channel import Channel
+from app.db.models.video import Video
 from app.db.models.workspace_channel import WorkspaceChannel
 from app.db.models.workspace_channel_access import WorkspaceChannelAccess
 from app.services.workspace_access import (
@@ -100,7 +102,12 @@ def fetch_youtube_channel(channel_input: str) -> dict | None:
     )
 
 
-def serialize_channel(channel: Channel) -> dict:
+def serialize_channel(
+    channel: Channel,
+    video_comment_summary: dict | None = None,
+) -> dict:
+    summary = video_comment_summary or {}
+
     return {
         "channel_id": channel.channel_id,
         "channel_name": channel.channel_name,
@@ -111,6 +118,22 @@ def serialize_channel(channel: Channel) -> dict:
         "sub_count": channel.sub_count,
         "date_created": channel.date_created.isoformat(),
         "is_bot": channel.is_bot,
+        "saved_video_count": summary.get("saved_video_count", 0),
+        "videos_with_comment_count": summary.get(
+            "videos_with_comment_count",
+            0,
+        ),
+        "video_comment_metadata_complete": summary.get(
+            "video_comment_metadata_complete",
+            False,
+        ),
+        "estimated_comment_thread_pages": summary.get(
+            "estimated_comment_thread_pages"
+        ),
+        "videos_missing_comment_count": summary.get(
+            "videos_missing_comment_count",
+            0,
+        ),
     }
 
 
@@ -149,7 +172,66 @@ def list_channels(
         .order_by(Channel.channel_name)
     ).all()
 
-    return [serialize_channel(channel) for channel in channels]
+    video_comment_summaries = {}
+    video_rows = db.execute(
+        select(Video.channel_id, Video.comment_count).where(
+            Video.channel_id.in_(accessible_ids)
+        )
+    ).all()
+
+    for channel_id, comment_count in video_rows:
+        summary = video_comment_summaries.setdefault(
+            channel_id,
+            {
+                "saved_video_count": 0,
+                "videos_with_comment_count": 0,
+                "videos_missing_comment_count": 0,
+                "estimated_comment_thread_pages": 0,
+            },
+        )
+        summary["saved_video_count"] += 1
+
+        if comment_count is None:
+            summary["videos_missing_comment_count"] += 1
+        else:
+            summary["videos_with_comment_count"] += 1
+            # commentThreads.list returns up to 100 threads per page.
+            # YouTube's video comment total includes replies, so this is a
+            # rough page estimate rather than an exact request count.
+            summary["estimated_comment_thread_pages"] += max(
+                1,
+                (max(0, comment_count) + 99) // 100,
+            )
+
+    for summary in video_comment_summaries.values():
+        known_video_count = summary["videos_with_comment_count"]
+        missing_video_count = summary["videos_missing_comment_count"]
+        summary["video_comment_metadata_complete"] = (
+            summary["saved_video_count"] > 0
+            and missing_video_count == 0
+        )
+
+        if known_video_count > 0 and missing_video_count > 0:
+            # Use the known videos' average page count to estimate saved
+            # videos whose comment totals have not been fetched yet.
+            average_pages_per_video = (
+                summary["estimated_comment_thread_pages"]
+                / known_video_count
+            )
+            summary["estimated_comment_thread_pages"] = math.ceil(
+                summary["estimated_comment_thread_pages"]
+                + average_pages_per_video * missing_video_count
+            )
+        elif known_video_count == 0 and summary["saved_video_count"] > 0:
+            summary["estimated_comment_thread_pages"] = None
+
+    return [
+        serialize_channel(
+            channel,
+            video_comment_summaries.get(channel.channel_id),
+        )
+        for channel in channels
+    ]
 
 
 def add_channel(

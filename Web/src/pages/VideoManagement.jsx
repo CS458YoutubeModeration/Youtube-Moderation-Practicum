@@ -156,7 +156,7 @@ function Videos({ channelId }) {
         }
     };
 
-    function viewComments(video) {
+    function viewComments(video, filters = {}) {
         if (!video?.youtubeVideoId) {
             console.error("Cannot view comments: video ID is missing.", video);
             return;
@@ -165,6 +165,17 @@ function Videos({ channelId }) {
         const params = new URLSearchParams({
             video_id: video.youtubeVideoId,
         });
+
+        if (filters.status) {
+            params.set("status", filters.status);
+        }
+
+        if (filters.collectionStatus) {
+            params.set("collection_status", filters.collectionStatus);
+            if (filters.estimatedCount != null) {
+                params.set("unscanned_estimate", String(filters.estimatedCount));
+            }
+        }
 
         navigate(`/comments?${params.toString()}`);
     }

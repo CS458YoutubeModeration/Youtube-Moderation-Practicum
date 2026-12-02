@@ -3,12 +3,18 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_account
 from app.db.database import get_db
-from app.db.models import Account, Video, WorkspaceVideoState
+from app.db.models import (
+    Account,
+    Comment,
+    Video,
+    WorkspaceCommentState,
+    WorkspaceVideoState,
+)
 from app.db.schemas.video import (
     PaginatedVideosResponse,
     VideoResponse,
@@ -54,12 +60,21 @@ def _split_filter_terms(value: str | None) -> list[str]:
     ]
 
 
-def _serialize_video(video: Video, is_excluded: bool) -> dict:
+def _serialize_video(
+    video: Video,
+    is_excluded: bool,
+    comments_collected_count: int = 0,
+    comments_unreviewed_count: int = 0,
+    comments_flagged_count: int = 0,
+) -> dict:
     data = {
         column.key: getattr(video, column.key)
         for column in Video.__table__.columns
     }
     data["is_excluded"] = is_excluded
+    data["comments_collected_count"] = comments_collected_count
+    data["comments_unreviewed_count"] = comments_unreviewed_count
+    data["comments_flagged_count"] = comments_flagged_count
     return data
 
 
@@ -80,6 +95,70 @@ def _video_with_workspace_state(workspace_id: int):
             ),
         )
     )
+
+
+def _comment_counts_for_videos(
+    db: Session,
+    workspace_id: int,
+    video_ids: list[str],
+) -> dict[str, tuple[int, int, int]]:
+    if not video_ids:
+        return {}
+
+    rows = db.execute(
+        select(
+            Comment.video_id,
+            func.count(Comment.id),
+            func.sum(
+                case(
+                    (
+                        func.coalesce(
+                            WorkspaceCommentState.is_reviewed,
+                            False,
+                        ).is_(False),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            func.sum(
+                case(
+                    (
+                        func.coalesce(
+                            WorkspaceCommentState.needs_review,
+                            False,
+                        ).is_(True),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+        )
+        .select_from(Comment)
+        .outerjoin(
+            WorkspaceCommentState,
+            and_(
+                WorkspaceCommentState.comment_id == Comment.id,
+                WorkspaceCommentState.workspace_id == workspace_id,
+            ),
+        )
+        .where(Comment.video_id.in_(video_ids))
+        .group_by(Comment.video_id)
+    ).all()
+
+    return {
+        video_id: (
+            collected_count or 0,
+            unreviewed_count or 0,
+            flagged_count or 0,
+        )
+        for (
+            video_id,
+            collected_count,
+            unreviewed_count,
+            flagged_count,
+        ) in rows
+    }
 
 
 @router.get(
@@ -197,9 +276,18 @@ def get_videos(
     rows = db.execute(
         query.offset(offset).limit(page_size)
     ).all()
+    comment_counts = _comment_counts_for_videos(
+        db,
+        workspace_id,
+        [video.id for video, _ in rows],
+    )
 
     items = [
-        _serialize_video(video, is_excluded)
+        _serialize_video(
+            video,
+            is_excluded,
+            *comment_counts.get(video.id, (0, 0, 0)),
+        )
         for video, is_excluded in rows
     ]
 
@@ -245,8 +333,17 @@ def get_video(
         )
 
     video, is_excluded = row
+    comment_counts = _comment_counts_for_videos(
+        db,
+        workspace_id,
+        [video.id],
+    ).get(video.id, (0, 0, 0))
 
-    return _serialize_video(video, is_excluded)
+    return _serialize_video(
+        video,
+        is_excluded,
+        *comment_counts,
+    )
 
 
 @router.patch(
@@ -299,4 +396,18 @@ def update_video(
 
     db.commit()
 
-    return _serialize_video(video, state.is_excluded)
+    row = db.execute(
+        _video_with_workspace_state(workspace_id).where(Video.id == video_id)
+    ).one()
+    video, is_excluded = row
+    comment_counts = _comment_counts_for_videos(
+        db,
+        workspace_id,
+        [video.id],
+    ).get(video.id, (0, 0, 0))
+
+    return _serialize_video(
+        video,
+        is_excluded,
+        *comment_counts,
+    )

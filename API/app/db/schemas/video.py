@@ -22,6 +22,11 @@ class VideoResponse(BaseModel):
     like_count: int | None
     comment_count: int | None
 
+    last_scanned_at: datetime | None = None
+    comments_collected_count: int = 0
+    comments_unreviewed_count: int = 0
+    comments_flagged_count: int = 0
+
     fetched_at: datetime | None
     completed_scrape: bool
     is_excluded: bool
