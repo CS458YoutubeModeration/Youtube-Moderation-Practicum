@@ -1,6 +1,6 @@
 // src/pages/Comments.jsx
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useNotification } from "../hooks/useNotification";
 import { useWorkspace } from "../contexts/WorkspaceContext";
 import MultiValueInput from "../components/filters/MultiValueInput";
@@ -76,6 +76,10 @@ function Comments() {
     const { notify } = useNotification();
     const { activeWorkspaceId } = useWorkspace();
     const [searchParams, setSearchParams] = useSearchParams();
+    const navigate = useNavigate();
+    const collectionStatus = searchParams.get("collection_status");
+    const unscannedEstimate = searchParams.get("unscanned_estimate");
+    const selectedVideoId = searchParams.get("video_id");
     const [flagResultsOpen, setFlagResultsOpen] = useState(false);
 
     const initialFilters = getInitialFilters(searchParams);
@@ -274,6 +278,18 @@ function Comments() {
             }
         }
 
+        if (collectionStatus === "unscanned") {
+            setResult({
+                items: [],
+                total: 0,
+                page: 1,
+                page_size: pageSize,
+            });
+            setLoading(false);
+            setError(null);
+            return undefined;
+        }
+
         let cancelled = false;
 
         async function fetchComments() {
@@ -324,7 +340,7 @@ function Comments() {
         return () => {
             cancelled = true;
         };
-    }, [appliedFilters, page, pageSize, activeWorkspaceId]);
+    }, [appliedFilters, page, pageSize, activeWorkspaceId, collectionStatus]);
 
     // Keep shareable URL parameters synchronized with filters.
     useEffect(() => {
@@ -393,8 +409,20 @@ function Comments() {
             params.set("show_parents", "true");
         }
 
+        if (collectionStatus === "unscanned") {
+            params.set("collection_status", "unscanned");
+            if (unscannedEstimate != null) {
+                params.set("unscanned_estimate", unscannedEstimate);
+            }
+        }
+
         setSearchParams(params, { replace: true });
-    }, [appliedFilters, setSearchParams]);
+    }, [
+        appliedFilters,
+        collectionStatus,
+        unscannedEstimate,
+        setSearchParams,
+    ]);
 
     const totalPages = Math.max(
         1,
@@ -600,6 +628,82 @@ function Comments() {
              setPageInput(String(page)); 
         }, [page]);
 
+    if (collectionStatus === "unscanned") {
+        const parsedEstimate = unscannedEstimate == null
+            ? null
+            : Number(unscannedEstimate);
+        const hasEstimate = Number.isFinite(parsedEstimate) && parsedEstimate >= 0;
+        const formattedEstimate = hasEstimate
+            ? new Intl.NumberFormat().format(parsedEstimate)
+            : null;
+
+        return (
+            <main className="management-page">
+                <header className="management-page__header">
+                    <div>
+                        <h1>Unscanned comments</h1>
+                        <p>
+                            {selectedVideoId
+                                ? `Video ${selectedVideoId}`
+                                : "Video comment collection status"}
+                        </p>
+                    </div>
+                </header>
+
+                <section className="comments-unscanned-state">
+                    <div className="comments-unscanned-state__icon" aria-hidden="true">
+                        ↻
+                    </div>
+                    {hasEstimate ? (
+                        <h2>
+                            {parsedEstimate === 0
+                                ? "No unscanned comments are estimated"
+                                : `About ${formattedEstimate} comments are not collected yet`}
+                        </h2>
+                    ) : (
+                        <h2>The number of unscanned comments is unknown</h2>
+                    )}
+                    <p>
+                        This estimate compares YouTube’s reported comment total
+                        with comments saved in the app. YouTube’s total can be
+                        rounded or stale.
+                    </p>
+                    <p>
+                        Comments that have not been collected do not have saved
+                        text or IDs to show here. After a scan, you can review
+                        the collected comments for this video.
+                    </p>
+                    <div className="comments-unscanned-state__actions">
+                        <button
+                            type="button"
+                            className="management-button management-button--primary"
+                            onClick={() => {
+                                if (!selectedVideoId) {
+                                    navigate("/comments");
+                                    return;
+                                }
+
+                                const params = new URLSearchParams({
+                                    video_id: selectedVideoId,
+                                });
+                                navigate(`/comments?${params.toString()}`);
+                            }}
+                        >
+                            View collected comments
+                        </button>
+                        <button
+                            type="button"
+                            className="management-button"
+                            onClick={() => navigate("/videos")}
+                        >
+                            Back to videos
+                        </button>
+                    </div>
+                </section>
+            </main>
+        );
+    }
+
     return (
         <main className="management-page">
             <header className="management-page__header">
@@ -727,6 +831,7 @@ function Comments() {
                             <option value="all">All comments</option>
                             <option value="review">Reviewed</option>
                             <option value="unreviewed">Unreviewed</option>
+                            <option value="flagged">Flagged</option>
                         </select>
                     </label>
                 </div>

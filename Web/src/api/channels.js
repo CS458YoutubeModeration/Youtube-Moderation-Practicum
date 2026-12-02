@@ -13,6 +13,15 @@ function mapChannel(channel) {
         subscriberCount: channel.sub_count ?? 0,
         viewCount: channel.total_views ?? 0,
         commentCount: channel.comment_count ?? 0,
+        savedVideoCount: channel.saved_video_count ?? 0,
+        videosWithCommentCount:
+            channel.videos_with_comment_count ?? 0,
+        videoCommentMetadataComplete:
+            channel.video_comment_metadata_complete ?? false,
+        estimatedCommentThreadPages:
+            channel.estimated_comment_thread_pages ?? null,
+        videosMissingCommentCount:
+            channel.videos_missing_comment_count ?? 0,
     };
 }
 

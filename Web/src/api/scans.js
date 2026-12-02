@@ -26,11 +26,12 @@ export async function startAllChannelsScan(scans, workspaceId) {
     return response.data;
 }
 
-export async function getScanStatus(scanId, workspaceId) {
+export async function getScanStatus(scanId, workspaceId, signal) {
     const response = await api.get(
         `/scans/${encodeURIComponent(scanId)}`,
         {
             params: { workspace_id: workspaceId },
+            signal,
         }
     );
 

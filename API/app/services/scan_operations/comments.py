@@ -180,6 +180,11 @@ def sync_video_comments(
         result["status"] = "failed"
         result["error"] = str(exc)
 
+    if result["status"] in {"completed", "skipped"}:
+        video.last_scanned_at = datetime.now(timezone.utc).replace(
+            tzinfo=None
+        )
+
     return result
 
 

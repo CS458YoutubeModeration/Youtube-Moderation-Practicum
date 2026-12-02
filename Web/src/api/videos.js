@@ -32,6 +32,10 @@ function normalizeVideo(video) {
         viewCount: video.view_count,
         likeCount: video.like_count,
         commentCount: video.comment_count,
+        lastScannedAt: video.last_scanned_at,
+        commentsCollectedCount: video.comments_collected_count ?? 0,
+        commentsUnreviewedCount: video.comments_unreviewed_count ?? 0,
+        commentsFlaggedCount: video.comments_flagged_count ?? 0,
         privacyStatus: video.privacy_status,
         isExcluded: video.is_excluded,
     };

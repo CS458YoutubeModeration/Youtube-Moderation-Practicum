@@ -129,6 +129,9 @@ def refresh_video_information(db: Session, channel_id: str) -> dict:
         video.comment_count = int(statistics["commentCount"]) if "commentCount" in statistics else None
 
         video.fetched_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        video.last_scanned_at = datetime.now(timezone.utc).replace(
+            tzinfo=None
+        )
 
     result["videos_not_found"] = (
         result["videos_discovered"] - result["videos_returned"]
