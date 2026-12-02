@@ -115,7 +115,7 @@ function Dashboard() {
                 <button
                     type="button"
                     className="dashboard-card dashboard-card--clickable"
-                    onClick={() => navigate("/users")}
+                    onClick={() => navigate("/moderators")}
                 >
                     <h3>Moderators</h3>
                     <p className="dashboard-stat-number">0</p>
