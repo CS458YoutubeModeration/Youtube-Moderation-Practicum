@@ -1,6 +1,6 @@
 // pages/VideoManagement.jsx
 import { useEffect, useState, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import VideoCard from "../components/VideoCard";
 import { getVideos, updateVideo } from "../api/videos";
 import { bulkFlagComments } from "../api/comments";
@@ -22,7 +22,10 @@ const DEFAULT_FILTERS = {
 };
 const DEFAULT_PAGE_SIZE = 24;
 
-function Videos({ channelId }) {
+function Videos({ channelId: channelIdProp }) {
+    const [searchParams] = useSearchParams();
+    const channelId = channelIdProp || searchParams.get("channelId");
+
     const {
         draftFilters,
         appliedFilters,

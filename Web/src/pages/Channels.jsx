@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useNotification } from "../hooks/useNotification";
+import { useBackgroundScans } from "../hooks/useBackgroundScans";
 import { useWorkspace } from "../contexts/WorkspaceContext";
 
 import AddChannelModal from "../components/modals/AddChannelModal";
@@ -16,7 +17,6 @@ import {
     startChannelScan,
     startAllChannelsScan,
 } from "../api/scans";
-import { waitForScan } from "../api/scanPolling";
 
 import "../styles/ManagementPage.css";
 import "../styles/ChannelsPage.css";
@@ -88,11 +88,119 @@ const channelScanOptions = [
     },
 ];
 
+function estimateYoutubeQuota(scanTypes, targetChannels) {
+    if (scanTypes.length === 0 || targetChannels.length === 0) {
+        return null;
+    }
+
+    const selected = new Set(scanTypes);
+    const channelCount = targetChannels.length;
+    const videoCounts = targetChannels.map((channel) =>
+        Math.max(0, Number(channel.videoCount) || 0)
+    );
+    const details = [];
+    let units = 0;
+
+    if (selected.has("channel_info")) {
+        units += channelCount;
+        details.push(`${channelCount} channel information request${channelCount === 1 ? "" : "s"}`);
+    }
+
+    if (selected.has("video_info")) {
+        const channelLookups = channelCount;
+        const uploadPages = videoCounts.reduce(
+            (sum, count) => sum + Math.max(1, Math.ceil(count / 50)),
+            0
+        );
+        const videoBatches = videoCounts.reduce(
+            (sum, count) => sum + Math.ceil(count / 50),
+            0
+        );
+
+        units += channelLookups + uploadPages + videoBatches;
+        details.push(
+            `${channelLookups} channel lookups, ${uploadPages} upload-list pages, and ${videoBatches} video metadata batches`
+        );
+    }
+
+    let commentEstimateAvailable = true;
+    let estimatedMissingVideoCount = 0;
+    let channelsWithoutCommentMetadata = 0;
+    let commentEstimateNote = "";
+
+    if (selected.has("comment_info")) {
+        const channelsWithCommentMetadata = targetChannels.filter(
+            (channel) => channel.videosWithCommentCount > 0
+        );
+        const channelsWithoutMetadata = targetChannels.filter((channel) =>
+            channel.savedVideoCount > 0
+                ? channel.videosWithCommentCount === 0
+                : channel.videoCount > 0
+        );
+        const commentThreadPages = channelsWithCommentMetadata.reduce(
+            (sum, channel) =>
+                sum + (channel.estimatedCommentThreadPages ?? 0),
+            0
+        );
+
+        estimatedMissingVideoCount =
+            channelsWithCommentMetadata.reduce(
+                (sum, channel) =>
+                    sum + (channel.videosMissingCommentCount ?? 0),
+                0
+            );
+        channelsWithoutCommentMetadata = channelsWithoutMetadata.length;
+        commentEstimateAvailable = channelsWithoutMetadata.length === 0;
+        units += commentThreadPages;
+
+        if (channelsWithCommentMetadata.length > 0) {
+            details.push(
+                `about ${commentThreadPages} comment-thread pages estimated from saved per-video comment totals`
+            );
+        }
+        if (estimatedMissingVideoCount > 0) {
+            details.push(
+                `average-based estimates for ${estimatedMissingVideoCount} saved video${estimatedMissingVideoCount === 1 ? "" : "s"} with missing totals`
+            );
+        }
+        if (channelsWithoutCommentMetadata > 0) {
+            details.push(
+                `comment usage unknown for ${channelsWithoutCommentMetadata} channel${channelsWithoutCommentMetadata === 1 ? "" : "s"} with no saved per-video totals`
+            );
+        }
+
+        commentEstimateNote =
+            "The estimate uses saved per-video YouTube comment totals, which may be stale or rounded. " +
+            (estimatedMissingVideoCount > 0
+                ? "Videos missing totals are estimated using the average for videos in the same channel. "
+                : "") +
+            (channelsWithoutCommentMetadata > 0
+                ? `Comment usage is unknown for ${channelsWithoutCommentMetadata} channel${channelsWithoutCommentMetadata === 1 ? "" : "s"} with no saved totals${selected.has("video_info") ? "; the selected video information scan may provide them. " : "; run a video information scan first. "}`
+                : "") +
+            "Reply lookup requests are not included because video totals do not show which threads have replies." +
+            (selected.has("video_info")
+                ? " The selected video information scan may change these totals."
+                : "");
+    }
+
+    return {
+        units,
+        includesCommentScan: selected.has("comment_info"),
+        commentEstimateAvailable,
+        estimatedMissingVideoCount,
+        channelsWithoutCommentMetadata,
+        commentEstimateNote,
+        videoInfoSelected: selected.has("video_info"),
+        breakdown: details.join(" + "),
+    };
+}
+
 
 function Channels() {
     const navigate = useNavigate();
     const { activeWorkspaceId } = useWorkspace();
     const { notify } = useNotification();
+    const { trackScan, lastCompletedScan } = useBackgroundScans();
 
     // Channel state
     const [channels, setChannels] = useState([]);
@@ -109,8 +217,6 @@ function Channels() {
     const [scanTarget, setScanTarget] = useState(null);
     const [initialScanSelection, setInitialScanSelection] = useState([]);
     const [isScanning, setIsScanning] = useState(false);
-    const [activeScan, setActiveScan] = useState(null);
-    const [scanError, setScanError] = useState(null);
 
 
     // Load channels whenever the active workspace changes.
@@ -162,6 +268,32 @@ function Channels() {
         };
     }, [activeWorkspaceId]);
 
+    useEffect(() => {
+        if (
+            !activeWorkspaceId ||
+            lastCompletedScan?.workspaceId !== activeWorkspaceId
+        ) {
+            return undefined;
+        }
+
+        let cancelled = false;
+
+        getChannels(activeWorkspaceId)
+            .then((data) => {
+                if (!cancelled) setChannels(data);
+            })
+            .catch((error) => {
+                console.warn(
+                    "Unable to refresh channels after a scan:",
+                    error
+                );
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [activeWorkspaceId, lastCompletedScan?.scanId]);
+
 
     // Add channel
     function handleChannelAdded(channel) {
@@ -201,7 +333,6 @@ function Channels() {
         });
 
         setInitialScanSelection([]);
-        setScanError(null);
         setScanDialogOpen(true);
     }
 
@@ -214,7 +345,6 @@ function Channels() {
             channelScanOptions.map((option) => option.id)
         );
 
-        setScanError(null);
         setScanDialogOpen(true);
     }
 
@@ -229,22 +359,21 @@ function Channels() {
         if (!scanTarget || selectedIds.length === 0) return;
 
         if (!activeWorkspaceId) {
-            setScanError("Cannot start a scan without an active workspace.");
+            notify(
+                "Cannot start a scan without an active workspace.",
+                "error",
+                6000
+            );
             return;
         }
 
         setIsScanning(true);
-        setScanError(null);
-
-        setActiveScan({
-            status: "submitting",
-            message: "Submitting scan...",
-        });
 
         try {
-            const scan = scanTarget.type === "channel"
+            const target = scanTarget;
+            const scan = target.type === "channel"
                 ? await startChannelScan(
-                    scanTarget.channel.id,
+                    target.channel.id,
                     selectedIds,
                     activeWorkspaceId
                 )
@@ -253,53 +382,29 @@ function Channels() {
                     activeWorkspaceId
                 );
 
-            setActiveScan({
-                scanId: scan.scan_id,
-                status: scan.status,
-                message: scan.message,
-            });
+            const label = target.type === "channel"
+                ? `Scan for ${target.channel.name}`
+                : "Scan for all channels";
 
-            const result = await waitForScan(scan.scan_id, {
-                workspaceId: activeWorkspaceId,
-                interval: 2000,
-                onUpdate: (updatedScan) => {
-                    setActiveScan({
-                        scanId: updatedScan.scan_id,
-                        status: updatedScan.status,
-                        results: updatedScan.results,
-                        error: updatedScan.error,
-                    });
-                },
-            });
-
-            if (result.status === "failed") {
-                throw new Error(
-                    result.error || "The scan failed without providing an error message."
-                );
+            if (!trackScan(scan, { workspaceId: activeWorkspaceId, label })) {
+                throw new Error("The scan was accepted but could not be tracked.");
             }
 
-            setActiveScan({
-                scanId: result.scan_id,
-                status: result.status,
-                results: result.results,
-                error: result.error,
-            });
-
             setScanDialogOpen(false);
+            setScanTarget(null);
 
             notify(
-                result.status === "partially_completed"
-                    ? "The scan finished, but some operations failed."
-                    : "Scan completed successfully.",
-                result.status === "partially_completed" ? "warning" : "success",
-                4000
+                `${label} started in the background. You can keep using the app while it runs.`,
+                "info",
+                5000
             );
 
         } catch (error) {
-            console.error("Scan failed:", error);
-
-            setScanError(
-                getErrorMessage(error, "Unable to complete the scan")
+            console.error("Unable to start scan:", error);
+            notify(
+                getErrorMessage(error, "Unable to start the scan"),
+                "error",
+                6000
             );
         } finally {
             setIsScanning(false);
@@ -381,6 +486,12 @@ function Channels() {
         (total, channel) => total + (channel.viewCount ?? 0),
         0
     );
+
+    const scanEstimateChannels = scanTarget?.type === "all"
+        ? channels
+        : scanTarget?.channel
+            ? [scanTarget.channel]
+            : [];
 
 
     return (
@@ -519,30 +630,6 @@ function Channels() {
                 )}
 
 
-                {activeScan && (
-                    <div className="scan-status">
-                        <span>
-                            Scan status:{" "}
-                            {activeScan.status.replaceAll("_", " ")}
-                        </span>
-
-                        {activeScan.status === "running" && (
-                            <span>Refreshing channel information...</span>
-                        )}
-
-                        {activeScan.status === "partially_completed" && (
-                            <span>
-                                Some scan operations failed. Check the scan results.
-                            </span>
-                        )}
-                    </div>
-                )}
-
-                {scanError && (
-                    <div className="scan-error" role="alert">
-                        {scanError}
-                    </div>
-                )}
             </section>
 
 
@@ -571,6 +658,9 @@ function Channels() {
                 description="Select the information you want to refresh."
                 options={channelScanOptions}
                 initialSelected={initialScanSelection}
+                getQuotaEstimate={(selectedIds) =>
+                    estimateYoutubeQuota(selectedIds, scanEstimateChannels)
+                }
                 isSubmitting={isScanning}
                 confirmLabel="Start scan"
                 onConfirm={handleScanConfirm}

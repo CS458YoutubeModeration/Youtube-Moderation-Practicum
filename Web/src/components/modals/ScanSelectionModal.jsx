@@ -24,6 +24,7 @@ function ScanSelectionModal({
     description,
     options = [],
     initialSelected = [],
+    getQuotaEstimate,
     isSubmitting = false,
     confirmLabel = "Start scan",
     cancelLabel = "Cancel",
@@ -58,6 +59,7 @@ function ScanSelectionModal({
     const selectedEnabledCount = enabledOptionIds.filter((id) =>
         selectedIds.includes(id)
     ).length;
+    const quotaEstimate = getQuotaEstimate?.(selectedIds) ?? null;
 
     const allSelected =
         enabledOptionIds.length > 0 &&
@@ -182,6 +184,43 @@ function ScanSelectionModal({
                         );
                     })}
                 </FormGroup>
+
+                {getQuotaEstimate && (
+                    <Box
+                        className="scan-quota-estimate"
+                        role="status"
+                        aria-live="polite"
+                    >
+                        {quotaEstimate ? (
+                            <>
+                                <Box className="scan-quota-estimate__heading">
+                                    <Typography className="scan-quota-estimate__label">
+                                        Estimated YouTube API quota
+                                    </Typography>
+                                    <Typography className="scan-quota-estimate__value">
+                                        {!quotaEstimate.commentEstimateAvailable
+                                            ? quotaEstimate.units > 0
+                                                ? `Partial estimate: about ${new Intl.NumberFormat().format(quotaEstimate.units)} units + unknown comment usage`
+                                                : "Comment estimate unavailable"
+                                            : `About ${new Intl.NumberFormat().format(quotaEstimate.units)} units`}
+                                    </Typography>
+                                </Box>
+                                <Typography className="scan-quota-estimate__breakdown">
+                                    {quotaEstimate.breakdown}
+                                </Typography>
+                                <Typography className="scan-quota-estimate__note">
+                                    {quotaEstimate.includesCommentScan
+                                        ? quotaEstimate.commentEstimateNote
+                                        : "This counts YouTube quota units, not billing or AI tokens. List requests and each additional page use quota."}
+                                </Typography>
+                            </>
+                        ) : (
+                            <Typography className="scan-quota-estimate__note">
+                                Select one or more scan types to estimate quota usage.
+                            </Typography>
+                        )}
+                    </Box>
+                )}
             </DialogContent>
 
             <DialogActions>
