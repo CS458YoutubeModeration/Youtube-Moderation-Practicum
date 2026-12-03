@@ -67,6 +67,12 @@
     outline-offset: 2px;
 }
 
+.auth-hint {
+    font-size: var(--font-small, 0.85em);
+    font-weight: normal;
+    color: var(--text-muted);
+}
+
 .auth-actions {
     display: flex;
     justify-content: flex-end;

@@ -10,13 +10,14 @@ from app.integrations.youtube.channels import get_youtube_channel
 def refresh_channel_information(
     db: Session,
     channel_id: str,
+    api_key: str,
 ) -> dict:
     channel = db.get(Channel, channel_id)
 
     if channel is None:
         raise ValueError(f"Channel {channel_id} was not found.")
 
-    youtube_channel = get_youtube_channel(channel_id)
+    youtube_channel = get_youtube_channel(api_key, channel_id)
 
     if youtube_channel is None:
         raise ValueError(

@@ -34,6 +34,7 @@ Rename `.env.example` to `.env` and fill in the required environment variables:
 DATABASE_URL=postgresql+psycopg://username:password@localhost:5432/Youtube
 YOUTUBE_API_KEY=your_youtube_api_key
 SECRET_KEY=your_secret_key
+ENCRYPTION_KEY=your_fernet_key
 ```
 
 **Environment variables:**
@@ -41,8 +42,9 @@ SECRET_KEY=your_secret_key
 | Variable | Description |
 |---|---|
 | `DATABASE_URL` | Connection string for the PostgreSQL database. |
-| `YOUTUBE_API_KEY` | API key used to access the YouTube Data API v3. |
+| `YOUTUBE_API_KEY` | Optional. Fallback YouTube Data API v3 key, used only by workspaces that haven't saved their own key in Settings. |
 | `SECRET_KEY` | Secret used for application security, including JWT authentication. |
+| `ENCRYPTION_KEY` | Fernet key used to encrypt per-workspace YouTube API keys in the database. Generate with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Changing it makes saved keys unreadable. |
 
 You must generate your own `SECRET_KEY`. You can generate one using Python:
 

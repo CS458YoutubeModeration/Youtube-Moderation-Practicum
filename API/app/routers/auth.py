@@ -30,6 +30,10 @@ from app.db.schemas.auth import (
     AccountResponse,
 )
 from app.core.config import settings
+from app.services.youtube_key_service import (
+    set_workspace_api_key,
+    validate_youtube_api_key,
+)
 from app.core.dependencies import get_current_account
 from app.core.security import (
     hash_password,
@@ -119,6 +123,11 @@ def register(
     request: Request,
     db: Session = Depends(get_db),
 ):
+    # Check the optional key before creating anything, so a bad key
+    # leaves no half-registered account behind.
+    if data.youtube_api_key:
+        validate_youtube_api_key(data.youtube_api_key)
+
     account = Account(
         username=data.username.strip(),
         email=str(data.email).lower(),
@@ -137,6 +146,9 @@ def register(
 
         db.add(workspace)
         db.flush()
+
+        if data.youtube_api_key:
+            set_workspace_api_key(workspace, data.youtube_api_key)
 
         owner_membership = WorkspaceMember(
             workspace_id=workspace.id,

@@ -9,7 +9,10 @@ BASE_DIR = Path(__file__).resolve().parents[3]
 
 class Settings(BaseSettings):
     database_url: str
+    # Fallback key for workspaces that have not saved their own.
     youtube_api_key: str | None = None
+    # Fernet key used to encrypt per-workspace secrets at rest.
+    encryption_key: str | None = None
 
     secret_key: str
 

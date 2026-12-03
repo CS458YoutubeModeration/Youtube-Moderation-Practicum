@@ -9,6 +9,7 @@ from app.db.database import SessionLocal
 from app.db.models.channel import Channel
 from app.db.models.scan_job import ScanJob
 
+from app.services.youtube_key_service import get_workspace_api_key
 from app.services.workspace_access import (
     get_accessible_channel_ids,
 )
@@ -166,6 +167,15 @@ def process_scan(scan_id: str) -> None:
             db.commit()
             return
 
+        try:
+            api_key = get_workspace_api_key(db, job.workspace_id)
+        except Exception as exc:
+            job.status = "failed"
+            job.error = str(exc)
+            job.completed_at = utc_now_naive()
+            db.commit()
+            return
+
         job.status = "running"
         job.started_at = utc_now_naive()
         db.commit()
@@ -205,7 +215,7 @@ def process_scan(scan_id: str) -> None:
                         continue
 
                     try:
-                        operation_result = operation(db, channel_id)
+                        operation_result = operation(db, channel_id, api_key)
                         db.commit()
 
                         results[channel_id][scan_type] = {
