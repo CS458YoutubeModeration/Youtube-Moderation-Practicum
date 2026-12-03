@@ -210,7 +210,7 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
                                     <span>{workspaceError}</span>
                                     <button
                                         type="button"
-                                        onClick={refreshWorkspaces}
+                                        onClick={() => refreshWorkspaces()}
                                     >
                                         Retry
                                     </button>

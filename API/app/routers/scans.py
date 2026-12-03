@@ -25,9 +25,34 @@ from app.services.scan_service import (
 from app.services.workspace_access import (
     get_accessible_channel_ids,
 )
+from app.services.permission_service import require_permission
 
 
 router = APIRouter(tags=["Scans"])
+
+
+SCAN_PERMISSION_MAP = {
+    "channel_info": ("scan_channel_metadata",),
+    # This operation discovers new uploads and refreshes all saved video metadata.
+    "video_info": ("scan_all_video_metadata", "scan_new_videos"),
+    "comment_info": ("scan_all_comments",),
+}
+
+
+def _require_scan_permissions(db, account_id, workspace_id, scans):
+    try:
+        for scan in scans:
+            scan_type = scan.value if hasattr(scan, "value") else str(scan)
+            for permission in SCAN_PERMISSION_MAP.get(scan_type, ()):
+                require_permission(
+                    db,
+                    account_id,
+                    workspace_id,
+                    permission,
+                    "workspace",
+                )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
 
 @router.post(
@@ -43,6 +68,12 @@ def scan_channel(
     db: Session = Depends(get_db),
     current_account=Depends(get_current_account),
 ):
+    _require_scan_permissions(
+        db,
+        current_account.account_id,
+        workspace_id,
+        request.scans,
+    )
     try:
         job = create_channel_scan(
             db=db,
@@ -83,6 +114,12 @@ def scan_all_channels(
     db: Session = Depends(get_db),
     current_account=Depends(get_current_account),
 ):
+    _require_scan_permissions(
+        db,
+        current_account.account_id,
+        workspace_id,
+        request.scans,
+    )
     try:
         job = create_all_channels_scan(
             db=db,

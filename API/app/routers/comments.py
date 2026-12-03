@@ -35,6 +35,7 @@ from app.services.comment_service import (
     get_comment_replies,
     bulk_flag_comments,
 )
+from app.services.permission_service import require_channel_permission
 
 
 router = APIRouter(prefix="/comments", tags=["Comments"])
@@ -333,6 +334,16 @@ def update_comment_review(
         comment_id,
         accessible_channel_ids,
     )
+    try:
+        require_channel_permission(
+            db,
+            current_account.account_id,
+            workspace_id,
+            comment.channel_id,
+            "mark_comments_reviewed",
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
     state = _get_or_create_comment_state(
         db,
@@ -345,7 +356,9 @@ def update_comment_review(
     if payload.reviewed:
         state.needs_review = False
 
-    state.reviewer_account_id = current_account.account_id
+    state.reviewer_account_id = (
+        current_account.account_id if payload.reviewed else None
+    )
     state.reviewed_at = (
         datetime.now(timezone.utc)
         if payload.reviewed
@@ -381,6 +394,16 @@ def update_comment_flag(
         comment_id,
         accessible_channel_ids,
     )
+    try:
+        require_channel_permission(
+            db,
+            current_account.account_id,
+            workspace_id,
+            comment.channel_id,
+            "mark_comments_flagged",
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
     state = _get_or_create_comment_state(
         db,
@@ -389,6 +412,11 @@ def update_comment_flag(
     )
 
     state.needs_review = payload.flagged
+
+    if payload.flagged:
+        state.is_reviewed = False
+        state.reviewer_account_id = None
+        state.reviewed_at = None
 
     try:
         db.commit()
@@ -568,6 +596,19 @@ def update_bulk_comment_flags(
         workspace_id,
     )
 
+    def has_flag_permission(channel_id: str) -> bool:
+        try:
+            require_channel_permission(
+                db,
+                current_account.account_id,
+                workspace_id,
+                channel_id,
+                "mark_comments_flagged",
+            )
+            return True
+        except PermissionError:
+            return False
+
     try:
         result = bulk_flag_comments(
             db=db,
@@ -579,12 +620,16 @@ def update_bulk_comment_flags(
             include_parent_context=payload.include_parent_context,
             include_reply_context=payload.include_reply_context,
             channel_id=payload.channel_id,
+            can_flag_channel=has_flag_permission,
         )
 
         db.commit()
 
         return result
 
+    except PermissionError as exc:
+        db.rollback()
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except Exception:
         db.rollback()
         raise

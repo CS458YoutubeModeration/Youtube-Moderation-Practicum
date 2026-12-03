@@ -24,53 +24,65 @@ export function WorkspaceProvider({ children }) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    const refreshWorkspaces = useCallback(async () => {
-        if (!account?.account_id) {
-            setWorkspaces([]);
-            setActiveWorkspaceId(null);
-            setError(null);
-            setLoading(false);
-            return;
-        }
-
-        setLoading(true);
-        setError(null);
-
-        try {
-            const results = await getWorkspaces();
-
-            setWorkspaces(results);
-
-            const storageKey = getStorageKey(account.account_id);
-            const storedId = localStorage.getItem(storageKey);
-
-            const storedWorkspace = results.find(
-                (workspace) => String(workspace.id) === storedId
-            );
-
-            const selectedWorkspace = storedWorkspace || results[0] || null;
-
-            setActiveWorkspaceId(selectedWorkspace?.id ?? null);
-
-            if (selectedWorkspace) {
-                localStorage.setItem(
-                    storageKey,
-                    String(selectedWorkspace.id)
-                );
-            } else {
-                localStorage.removeItem(storageKey);
+    const refreshWorkspaces = useCallback(
+        async (preferredWorkspaceId = null) => {
+            if (!account?.account_id) {
+                setWorkspaces([]);
+                setActiveWorkspaceId(null);
+                setError(null);
+                setLoading(false);
+                return [];
             }
-        } catch (err) {
-            setError(
-                err.response?.data?.detail ||
-                "Unable to load workspaces."
-            );
-            setWorkspaces([]);
-            setActiveWorkspaceId(null);
-        } finally {
-            setLoading(false);
-        }
-    }, [account?.account_id]);
+
+            setLoading(true);
+            setError(null);
+
+            try {
+                const results = await getWorkspaces();
+
+                setWorkspaces(results);
+
+                const storageKey = getStorageKey(account.account_id);
+                const storedId = localStorage.getItem(storageKey);
+
+                const storedWorkspace = results.find(
+                    (workspace) => String(workspace.id) === storedId
+                );
+
+                const preferredWorkspace = results.find(
+                    (workspace) =>
+                        String(workspace.id) === String(preferredWorkspaceId)
+                );
+
+                const selectedWorkspace =
+                    preferredWorkspace || storedWorkspace || results[0] || null;
+
+                setActiveWorkspaceId(selectedWorkspace?.id ?? null);
+
+                if (selectedWorkspace) {
+                    localStorage.setItem(
+                        storageKey,
+                        String(selectedWorkspace.id)
+                    );
+                } else {
+                    localStorage.removeItem(storageKey);
+                }
+
+                return results;
+            } catch (err) {
+                setError(
+                    err.response?.data?.detail ||
+                        "Unable to load workspaces."
+                );
+                setWorkspaces([]);
+                setActiveWorkspaceId(null);
+                return [];
+            } finally {
+                setLoading(false);
+            }
+        },
+        [account?.account_id]
+    );
 
     useEffect(() => {
         if (authLoading) {
