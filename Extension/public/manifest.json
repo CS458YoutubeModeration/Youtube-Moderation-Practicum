@@ -8,6 +8,22 @@
     "storage",
     "tabs"
   ],
+  "host_permissions": [
+    "http://localhost:8000/*",
+    "http://127.0.0.1:8000/*",
+    "https://www.youtube.com/*",
+    "https://studio.youtube.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://studio.youtube.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
   "background": {
     "service_worker": "background.js"
   },
@@ -36,7 +52,7 @@
       "suggested_key": {
         "default": "Alt+Shift+R"
       },
-      "description": "Mark current comment as read"
+      "description": "Mark as reviewed and unflag current comment"
     },
     "next-flagged-comment": {
       "suggested_key": {

@@ -1135,11 +1135,24 @@ def bulk_flag_comments(
 
                 continue
 
-            if state.needs_review == flagged:
-                already_in_requested_state += 1
-            else:
-                state.needs_review = flagged
+            changed = state.needs_review != flagged
+
+            if flagged and (
+                state.is_reviewed
+                or state.reviewed_at is not None
+                or state.reviewer_account_id is not None
+            ):
+                state.is_reviewed = False
+                state.reviewed_at = None
+                state.reviewer_account_id = None
+                changed = True
+
+            state.needs_review = flagged
+
+            if changed:
                 updated_count += 1
+            else:
+                already_in_requested_state += 1
 
     return {
         "matched_count": len(matched_ids),

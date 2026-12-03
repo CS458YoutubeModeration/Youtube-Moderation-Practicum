@@ -356,7 +356,9 @@ def update_comment_review(
     if payload.reviewed:
         state.needs_review = False
 
-    state.reviewer_account_id = current_account.account_id
+    state.reviewer_account_id = (
+        current_account.account_id if payload.reviewed else None
+    )
     state.reviewed_at = (
         datetime.now(timezone.utc)
         if payload.reviewed
@@ -410,6 +412,11 @@ def update_comment_flag(
     )
 
     state.needs_review = payload.flagged
+
+    if payload.flagged:
+        state.is_reviewed = False
+        state.reviewer_account_id = None
+        state.reviewed_at = None
 
     try:
         db.commit()

@@ -4,12 +4,14 @@ from uuid import uuid4
 
 from fastapi import (
     APIRouter,
+    Body,
     Depends,
     HTTPException,
     Response,
     Request,
     status,
 )
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
@@ -43,6 +45,14 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 REFRESH_COOKIE = "refresh_token"
 
 
+class RefreshTokenPayload(BaseModel):
+    refresh_token: str | None = None
+
+
+def is_extension_request(request: Request) -> bool:
+    return request.headers.get("origin", "").startswith("chrome-extension://")
+
+
 def set_refresh_cookie(response: Response, token: str):
     response.set_cookie(
         key=REFRESH_COOKIE,
@@ -55,13 +65,13 @@ def set_refresh_cookie(response: Response, token: str):
     )
 
 
-def clear_refresh_cookie(response: Response):
+def clear_refresh_cookie(response: Response, cross_site: bool = False):
     response.delete_cookie(
         key=REFRESH_COOKIE,
         path="/auth",
         httponly=True,
-        secure=settings.cookie_secure,
-        samesite="lax",
+        secure=settings.cookie_secure or cross_site,
+        samesite="none" if cross_site else "lax",
     )
 
 
@@ -98,12 +108,13 @@ def create_auth_response(account: Account) -> AuthResponse:
 
 @router.post(
     "/register",
-    response_model=AuthResponse,
+    response_model=None,
     status_code=status.HTTP_201_CREATED,
 )
 def register(
     data: RegisterRequest,
     response: Response,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     account = Account(
@@ -149,15 +160,22 @@ def register(
             detail="Username or email is already registered",
         )
 
+    auth_response = create_auth_response(account)
+    if is_extension_request(request):
+        return {
+            **auth_response.model_dump(),
+            "refresh_token": refresh_token,
+        }
+
     set_refresh_cookie(response, refresh_token)
+    return auth_response
 
-    return create_auth_response(account)
 
-
-@router.post("/login", response_model=AuthResponse)
+@router.post("/login", response_model=None)
 def login(
     data: LoginRequest,
     response: Response,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     email = str(data.email).lower()
@@ -183,18 +201,28 @@ def login(
 
     db.commit()
 
+    auth_response = create_auth_response(account)
+    if is_extension_request(request):
+        return {
+            **auth_response.model_dump(),
+            "refresh_token": refresh_token,
+        }
+
     set_refresh_cookie(response, refresh_token)
+    return auth_response
 
-    return create_auth_response(account)
 
-
-@router.post("/refresh", response_model=AuthResponse)
+@router.post("/refresh", response_model=None)
 def refresh(
     response: Response,
     request: Request,
+    payload: RefreshTokenPayload | None = Body(None),
     db: Session = Depends(get_db),
 ):
-    token = request.cookies.get(REFRESH_COOKIE)
+    extension_request = is_extension_request(request)
+    token = (
+        payload.refresh_token if extension_request and payload else None
+    ) or request.cookies.get(REFRESH_COOKIE)
 
     if not token:
         raise HTTPException(
@@ -228,7 +256,7 @@ def refresh(
         )
         db.commit()
 
-        clear_refresh_cookie(response)
+        clear_refresh_cookie(response, cross_site=extension_request)
 
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -239,7 +267,7 @@ def refresh(
         session.revoked_at = now
         db.commit()
 
-        clear_refresh_cookie(response)
+        clear_refresh_cookie(response, cross_site=extension_request)
 
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -256,7 +284,7 @@ def refresh(
         )
         db.commit()
 
-        clear_refresh_cookie(response)
+        clear_refresh_cookie(response, cross_site=extension_request)
 
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -283,18 +311,28 @@ def refresh(
 
     db.commit()
 
-    set_refresh_cookie(response, new_token)
+    auth_response = create_auth_response(account)
+    if extension_request:
+        return {
+            **auth_response.model_dump(),
+            "refresh_token": new_token,
+        }
 
-    return create_auth_response(account)
+    set_refresh_cookie(response, new_token)
+    return auth_response
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(
     response: Response,
     request: Request,
+    payload: RefreshTokenPayload | None = Body(None),
     db: Session = Depends(get_db),
 ):
-    token = request.cookies.get(REFRESH_COOKIE)
+    extension_request = is_extension_request(request)
+    token = (
+        payload.refresh_token if extension_request and payload else None
+    ) or request.cookies.get(REFRESH_COOKIE)
 
     if token:
         session = db.scalar(
@@ -309,7 +347,7 @@ def logout(
             session.revoked_at = datetime.now(timezone.utc)
             db.commit()
 
-    clear_refresh_cookie(response)
+    clear_refresh_cookie(response, cross_site=extension_request)
 
 
 @router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
