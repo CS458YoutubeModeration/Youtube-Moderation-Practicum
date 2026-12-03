@@ -1,6 +1,14 @@
 # app/main.py
 from fastapi import FastAPI
-from app.routers import comments, videos, channels, scans, auth, workspaces
+from app.routers import (
+    auth,
+    channels,
+    comments,
+    invitations,
+    scans,
+    videos,
+    workspaces,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 
@@ -24,3 +32,4 @@ app.include_router(channels.router)
 app.include_router(scans.router)
 app.include_router(auth.router)
 app.include_router(workspaces.router)
+app.include_router(invitations.router)

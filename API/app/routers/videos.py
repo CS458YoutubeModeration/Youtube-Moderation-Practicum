@@ -20,6 +20,7 @@ from app.db.schemas.video import (
     VideoResponse,
 )
 from app.services.workspace_access import get_accessible_channel_ids
+from app.services.permission_service import require_channel_permission
 
 router = APIRouter(
     prefix="/videos",
@@ -376,6 +377,17 @@ def update_video(
             status_code=404,
             detail="Video not found",
         )
+
+    try:
+        require_channel_permission(
+            db,
+            current_account.account_id,
+            workspace_id,
+            video.channel_id,
+            "exclude_videos",
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
     state = db.scalar(
         select(WorkspaceVideoState).where(

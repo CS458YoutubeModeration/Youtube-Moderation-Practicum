@@ -7,6 +7,205 @@
     gap: 10px;
 }
 
+.moderators-empty {
+    padding: var(--space-5);
+}
+
+.invitation-accept-card {
+    max-width: 640px;
+    margin: 0 auto;
+}
+
+.invitation-accept-card h1 {
+    margin: 0 0 var(--space-3);
+    color: var(--text-primary);
+    font-size: var(--text-h1);
+}
+
+.invitation-accept-card p {
+    color: var(--text-secondary);
+    line-height: var(--line-height-body);
+}
+
+.invitation-accept-card button {
+    margin-top: var(--space-3);
+}
+
+.invitation-dialog__form,
+.invitation-created {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.invitation-dialog__description {
+    color: var(--text-secondary);
+    font-size: var(--font-body);
+    line-height: var(--line-height-body);
+}
+
+.invitation-duration-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-width: 220px;
+    color: var(--text-primary);
+    font-size: var(--font-body);
+    font-weight: var(--weight-medium);
+}
+
+.invitation-link-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.invitation-link-row input {
+    min-width: 0;
+    font-size: var(--font-small);
+}
+
+.invitation-copy-button {
+    flex: 0 0 auto;
+    text-transform: none;
+}
+
+.moderator-permissions-dialog__description {
+    margin-bottom: var(--space-4);
+    color: var(--text-secondary);
+    font-size: var(--font-body);
+    line-height: var(--line-height-body);
+}
+
+.moderator-permission-option {
+    width: 100%;
+    margin: 0;
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+}
+
+.moderator-permissions-dialog .MuiCheckbox-root {
+    color: var(--text-secondary);
+}
+
+.moderator-permissions-dialog .MuiCheckbox-root.Mui-checked {
+    color: var(--accent);
+}
+
+.moderator-permission-option__label {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.moderator-permission-option__title {
+    color: var(--text-primary);
+    font-size: var(--font-body);
+    font-weight: var(--weight-semibold);
+}
+
+.moderator-permission-option__description {
+    color: var(--text-secondary);
+    font-size: var(--font-small);
+    line-height: var(--line-height-body);
+}
+
+.permission-picker {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    max-height: 56vh;
+    overflow: auto;
+    padding: var(--space-1);
+}
+
+.permission-picker__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.permission-picker__heading {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: var(--text-h3);
+    font-weight: var(--weight-semibold);
+}
+
+.permission-picker__group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+}
+
+.permission-picker__group-title {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: var(--font-small);
+    font-weight: var(--weight-semibold);
+}
+
+.permission-picker__options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: var(--space-1) var(--space-3);
+}
+
+.permission-picker__option {
+    min-width: 0;
+    margin: 0;
+    color: var(--text-primary);
+    font-size: var(--font-body);
+}
+
+.permission-picker__option .MuiCheckbox-root {
+    color: var(--text-secondary);
+}
+
+.permission-picker__option .MuiCheckbox-root.Mui-checked {
+    color: var(--accent);
+}
+
+.permission-picker__channel {
+    overflow: hidden;
+    border: var(--border-width) solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-primary);
+}
+
+.permission-picker__channel summary {
+    padding: var(--space-3);
+    color: var(--text-primary);
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+}
+
+.permission-picker__channel[open] summary {
+    border-bottom: var(--border-width) solid var(--border-color);
+}
+
+.permission-picker__channel > .permission-picker__group {
+    margin: var(--space-3);
+}
+
+.invitation-permissions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.invitation-permissions h2 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: var(--text-h3);
+}
+
 .moderators-page__invite-button {
     display: inline-flex;
     align-items: center;

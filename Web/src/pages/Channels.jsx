@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { useNotification } from "../hooks/useNotification";
 import { useBackgroundScans } from "../hooks/useBackgroundScans";
 import { useWorkspace } from "../contexts/WorkspaceContext";
+import { getWorkspaceMembers } from "../api/invitations";
 
 import AddChannelModal from "../components/modals/AddChannelModal";
 import RemoveChannelModal from "../components/modals/RemoveChannelModal";
@@ -204,6 +205,9 @@ function Channels() {
 
     // Channel state
     const [channels, setChannels] = useState([]);
+    const [canAddChannel, setCanAddChannel] = useState(false);
+    const [canManageChannels, setCanManageChannels] = useState(false);
+    const [workspacePermissions, setWorkspacePermissions] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState("");
 
@@ -267,6 +271,53 @@ function Channels() {
             cancelled = true;
         };
     }, [activeWorkspaceId]);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        if (!activeWorkspaceId) {
+            setCanAddChannel(false);
+            setCanManageChannels(false);
+            setWorkspacePermissions([]);
+            return undefined;
+        }
+
+        getWorkspaceMembers(activeWorkspaceId)
+            .then((result) => {
+                if (!cancelled) {
+                    setCanAddChannel(result.can_add_channel);
+                    setCanManageChannels(result.can_manage_permissions);
+                    setWorkspacePermissions(result.grantable_permissions ?? []);
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setCanAddChannel(false);
+                    setCanManageChannels(false);
+                    setWorkspacePermissions([]);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [activeWorkspaceId]);
+
+    const hasWorkspacePermission = (permission) =>
+        workspacePermissions.some(
+            (grant) => grant.permission === permission &&
+                grant.scope_type === "workspace"
+        );
+    const availableChannelScanOptions = channelScanOptions.filter((option) => {
+        if (option.id === "channel_info") {
+            return hasWorkspacePermission("scan_channel_metadata");
+        }
+        if (option.id === "video_info") {
+            return hasWorkspacePermission("scan_all_video_metadata") &&
+                hasWorkspacePermission("scan_new_videos");
+        }
+        return hasWorkspacePermission("scan_all_comments");
+    });
 
     useEffect(() => {
         if (
@@ -342,7 +393,7 @@ function Channels() {
         });
 
         setInitialScanSelection(
-            channelScanOptions.map((option) => option.id)
+            availableChannelScanOptions.map((option) => option.id)
         );
 
         setScanDialogOpen(true);
@@ -506,27 +557,30 @@ function Channels() {
                 </div>
 
                 <div className="channels-page__actions">
-                    <button
-                        type="button"
-                        className="channels-add-button"
-                        onClick={openScanAll}
-                        disabled={
-                            isLoading ||
-                            channels.length === 0 ||
-                            !activeWorkspaceId
-                        }
-                    >
-                        Scan all
-                    </button>
+                    {availableChannelScanOptions.length > 0 && (
+                        <button
+                            type="button"
+                            className="channels-add-button"
+                            onClick={openScanAll}
+                            disabled={
+                                isLoading ||
+                                channels.length === 0 ||
+                                !activeWorkspaceId
+                            }
+                        >
+                            Scan all
+                        </button>
+                    )}
 
-                    <button
-                        type="button"
-                        className="channels-add-button"
-                        onClick={() => setIsAddModalOpen(true)}
-                        disabled={!activeWorkspaceId}
-                    >
-                        Add channel
-                    </button>
+                    {canAddChannel && (
+                        <button
+                            type="button"
+                            className="channels-add-button"
+                            onClick={() => setIsAddModalOpen(true)}
+                        >
+                            Add channel
+                        </button>
+                    )}
                 </div>
             </header>
 
@@ -623,6 +677,8 @@ function Channels() {
                                 onOpenVideos={() => openVideos(channel)}
                                 onManageModerators={() => openModerators(channel)}
                                 onRescan={() => openChannelScan(channel)}
+                                canRescan={availableChannelScanOptions.length > 0}
+                                canRemove={canManageChannels}
                                 onRemove={() => handleRemoveRequest(channel)}
                             />
                         ))}
@@ -656,7 +712,7 @@ function Channels() {
                         : "Rescan channel"
                 }
                 description="Select the information you want to refresh."
-                options={channelScanOptions}
+                options={availableChannelScanOptions}
                 initialSelected={initialScanSelection}
                 getQuotaEstimate={(selectedIds) =>
                     estimateYoutubeQuota(selectedIds, scanEstimateChannels)

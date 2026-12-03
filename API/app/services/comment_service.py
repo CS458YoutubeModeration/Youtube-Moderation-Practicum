@@ -1000,6 +1000,7 @@ def bulk_flag_comments(
     include_parent_context: bool = False,
     include_reply_context: bool = False,
     channel_id: str | None = None,
+    can_flag_channel=None,
 ) -> dict:
     """
     Flag or unflag all comments matching the requested scope.
@@ -1082,6 +1083,13 @@ def bulk_flag_comments(
             )
 
     target_ids = set(included)
+    if can_flag_channel is not None and any(
+        not can_flag_channel(included[comment_id].channel_id)
+        for comment_id in target_ids
+    ):
+        raise PermissionError(
+            "You do not have permission to flag comments on every matched channel."
+        )
     context_count = len(target_ids - matched_ids)
 
     updated_count = 0

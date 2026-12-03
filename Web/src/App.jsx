@@ -18,6 +18,7 @@ import TestPage from "./pages/TestPage";
 import Statistics from "./pages/Statistics";
 import Moderators from "./pages/Moderators";
 import Settings from './pages/Settings';
+import AcceptInvitation from "./pages/AcceptInvitation";
 
 function App() {
     return (
@@ -38,6 +39,10 @@ function App() {
                         <Route path="/videos" element={<Videos />} />
                         <Route path="/test" element={<TestPage />} />
                         <Route path="/statistics" element={<Statistics />} />
+                        <Route
+                            path="/invitations/accept/:token"
+                            element={<AcceptInvitation />}
+                        />
                     </Route>
                 </Route>
 

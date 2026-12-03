@@ -1,12 +1,16 @@
 // src/pages/Login.jsx
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import "../styles/AuthPages.css";
 
 function Login() {
     const { login, isAuthenticated, loading } = useAuth();
     const navigate = useNavigate();
+    const location = useLocation();
+    const returnTo = location.state?.from?.startsWith("/")
+        ? location.state.from
+        : "/";
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -18,7 +22,7 @@ function Login() {
     }
 
     if (isAuthenticated) {
-        return <Navigate to="/" replace />;
+        return <Navigate to={returnTo} replace />;
     }
 
     async function handleSubmit(event) {
@@ -28,7 +32,7 @@ function Login() {
 
         try {
             await login(email, password);
-            navigate("/", { replace: true });
+            navigate(returnTo, { replace: true });
         } catch (err) {
             setError(
                 err.response?.data?.detail || "Unable to log in."
@@ -89,7 +93,7 @@ function Login() {
                 </form>
 
                 <p className="auth-footer">
-                    Don&apos;t have an account? <Link to="/register">Register</Link>
+                    Don&apos;t have an account? <Link to="/register" state={{ from: returnTo }}>Register</Link>
                 </p>
             </section>
         </main>

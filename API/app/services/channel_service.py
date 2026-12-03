@@ -14,10 +14,12 @@ from app.db.models.channel import Channel
 from app.db.models.video import Video
 from app.db.models.workspace_channel import WorkspaceChannel
 from app.db.models.workspace_channel_access import WorkspaceChannelAccess
+from app.db.models.workspace_permission import WorkspacePermission
 from app.services.workspace_access import (
     get_active_membership,
     get_accessible_channel_ids,
 )
+from app.services.permission_service import require_permission
 from app.integrations.youtube.channels import (
     get_youtube_channel,
     get_youtube_channel_by_handle,
@@ -146,7 +148,7 @@ def _require_workspace_owner(
 
     if membership.role != "owner":
         raise PermissionError(
-            "Only workspace owners can add or remove channels."
+            "Only workspace owners can remove channels."
         )
 
     return membership
@@ -240,7 +242,13 @@ def add_channel(
     workspace_id: int,
     channel_input: str,
 ) -> dict:
-    _require_workspace_owner(db, account_id, workspace_id)
+    require_permission(
+        db,
+        account_id,
+        workspace_id,
+        "add_channel",
+        "workspace",
+    )
 
     try:
         youtube_channel = fetch_youtube_channel(channel_input)
@@ -329,6 +337,16 @@ def add_channel(
     db.add(association)
 
     try:
+        db.flush()
+        membership = get_active_membership(db, account_id, workspace_id)
+        if membership.role != "owner":
+            db.add(
+                WorkspaceChannelAccess(
+                    workspace_member_id=membership.id,
+                    workspace_channel_id=association.id,
+                    can_access=True,
+                )
+            )
         db.commit()
         db.refresh(channel)
     except IntegrityError as exc:
@@ -368,6 +386,12 @@ def remove_channel(
             delete(WorkspaceChannelAccess).where(
                 WorkspaceChannelAccess.workspace_channel_id
                 == association.id
+            )
+        )
+        db.execute(
+            delete(WorkspacePermission).where(
+                WorkspacePermission.scope_type == "channel",
+                WorkspacePermission.scope_id == association.id,
             )
         )
 
