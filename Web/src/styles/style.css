@@ -78,7 +78,7 @@
   --button-secondary-bg: #e4e4e7;
   --button-secondary-text: #18181b;
   --focus-ring: #c30027;
-  --comment-link: #2768a6;
+  --comment-link: #c30027;
   --comment-hover: #eeeeee;
   --management-hover: #eeeeee;
   --management-border: #e9e9ee;
@@ -109,7 +109,7 @@
   --button-secondary-bg: #383838;
   --button-secondary-text: #ffffff;
   --focus-ring: #ff6b85;
-  --comment-link: #82b7f5;
+  --comment-link: #c30027;
   --comment-hover: #383838;
   --button-hover: #383838;
   --management-border: #444444;
@@ -140,7 +140,7 @@
   --button-secondary-bg: #e4e4e7;
   --button-secondary-text: #18181b;
   --focus-ring: #c30027;
-  --comment-link: #2768a6;
+  --comment-link: #c30027;
   --comment-hover: #eeeeee;
   --management-hover: #eeeeee;
   --management-border: #e9e9ee;
@@ -153,7 +153,7 @@
   --comment-muted: #777777;
   --comment-background: #ffffff;
   --comment-text: #242424;
-  --comment-link: #2768a6;
+  --comment-link: #c30027;
 }
 
 /* 4. Global defaults */
