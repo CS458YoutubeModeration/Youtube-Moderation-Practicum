@@ -128,27 +128,8 @@ function Moderators() {
                 </div>
             ) : workspaceMembers ? (
                 <>
-                    <section
-                        className="moderators-overview"
-                        aria-label="Workspace membership summary"
-                    >
-                        <StatCard label="Workspace members" value={members.length} />
-                        <StatCard label="Owners" value={ownerCount} />
-                        <StatCard label="Moderators" value={moderatorCount} />
-                    </section>
 
                     <section className="moderators-list-section">
-                        <div className="moderators-list-section__header">
-                            <div>
-                                <h2>Workspace members</h2>
-                                <p>
-                                    {workspaceMembers.can_manage_permissions
-                                        ? "Choose what each moderator can do in the workspace and on individual channels."
-                                        : "Members and their workspace roles."}
-                                </p>
-                            </div>
-                        </div>
-
                         {members.length > 0 ? (
                             <div className="moderators-list">
                                 {members.map((member) => (

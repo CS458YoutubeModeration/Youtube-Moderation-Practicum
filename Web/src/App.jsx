@@ -12,7 +12,6 @@ import Register from "./pages/Register";
 import Comments from "./pages/Comments";
 import Channels from "./pages/Channels";
 import UserProfile from "./pages/UserProfile";
-import Users from "./pages/UserManagement";
 import Videos from "./pages/VideoManagement";
 import TestPage from "./pages/TestPage";
 import Statistics from "./pages/Statistics";
