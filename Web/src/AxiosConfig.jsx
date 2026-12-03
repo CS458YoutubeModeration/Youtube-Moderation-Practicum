@@ -2,7 +2,7 @@
 import axios from 'axios';
 
 // Set the base URL for your FastAPI backend
-axios.defaults.baseURL = 'http://localhost:8000';
+axios.defaults.baseURL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
 
 // Optionally set other defaults, like headers or timeout
 axios.defaults.headers.common['Content-Type'] = 'application/json';

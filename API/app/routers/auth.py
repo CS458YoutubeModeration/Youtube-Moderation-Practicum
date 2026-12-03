@@ -59,7 +59,9 @@ def set_refresh_cookie(response: Response, token: str):
         value=token,
         httponly=True,
         secure=settings.cookie_secure,
-        samesite="lax",
+        # Frontend and API on different domains (e.g. two onrender.com
+        # subdomains) need SameSite=None, which browsers only allow with Secure.
+        samesite="none" if settings.cookie_secure else "lax",
         max_age=settings.refresh_token_expire_days * 86400,
         path="/auth",
     )
@@ -71,7 +73,7 @@ def clear_refresh_cookie(response: Response, cross_site: bool = False):
         path="/auth",
         httponly=True,
         secure=settings.cookie_secure or cross_site,
-        samesite="none" if cross_site else "lax",
+        samesite="none" if (cross_site or settings.cookie_secure) else "lax",
     )
 
 
