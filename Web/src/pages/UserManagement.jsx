@@ -1,7 +1,7 @@
 // Adding or removing moderators from the application
 // modifying their permissions
 
-import "../styles/usermanagement.css";
+import "../styles/UserManagement.css";
 import { useState } from "react";
 
 
