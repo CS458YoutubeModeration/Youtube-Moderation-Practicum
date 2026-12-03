@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 
 from sqlalchemy import (
-    Integer, DateTime, ForeignKey, UniqueConstraint
+    Integer, DateTime, ForeignKey, String, UniqueConstraint
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -19,7 +19,8 @@ class WorkspaceChannel(Base):
         nullable=False,
     )
 
-    channel_id: Mapped[int] = mapped_column(
+    channel_id: Mapped[str] = mapped_column(
+        String,
         ForeignKey("channels.channel_id"),
         nullable=False,
     )

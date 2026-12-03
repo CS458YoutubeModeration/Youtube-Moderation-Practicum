@@ -43,7 +43,7 @@ function Dashboard() {
                     }),
                     getComments({
                         workspace_id: activeWorkspaceId,
-                        status: "review",
+                        status: "flagged",
                         page: 1,
                         page_size: 1,
                     }),
@@ -77,7 +77,7 @@ function Dashboard() {
     };
 
     const openMarkedComments = () => {
-        navigate("/comments?sort=newest&status=review");
+        navigate("/comments?sort=newest&status=flagged");
     };
 
     return (
@@ -105,7 +105,7 @@ function Dashboard() {
                     className="dashboard-card dashboard-card--clickable"
                     onClick={openMarkedComments}
                 >
-                    <h3>Marked Comments</h3>
+                    <h3>Flagged Comments</h3>
                     <p className="dashboard-stat-number">
                         {loading ? "..." : error ? "--" : markedCount}
                     </p>
@@ -115,7 +115,7 @@ function Dashboard() {
                 <button
                     type="button"
                     className="dashboard-card dashboard-card--clickable"
-                    onClick={() => navigate("/users")}
+                    onClick={() => navigate("/moderators")}
                 >
                     <h3>Moderators</h3>
                     <p className="dashboard-stat-number">0</p>

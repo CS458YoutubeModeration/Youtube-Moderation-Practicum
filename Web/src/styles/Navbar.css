@@ -148,8 +148,7 @@
     gap: 28px;
     width: 245px;
     padding: 26px 16px 16px;
-    overflow-x: hidden;
-    overflow-y: auto;
+    overflow: hidden;
     background: var(--sidebar-bg);
     border-right: var(--border-width) solid var(--border-color);
     visibility: visible;
@@ -355,16 +354,24 @@
 /* Sidebar navigation takes the available space */
 .sidebar-navigation {
     display: flex;
+    flex: 1 1 0;
     flex-direction: column;
     gap: 28px;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-width: none;
 }
 
 /* Workspace selector at the bottom of the sidebar */
 .workspace-selector {
     position: relative;
+    z-index: 1;
+    flex: 0 0 auto;
     margin-top: auto;
-    padding-top: 12px;
     border-top: 1px solid var(--border-color);
+    background: var(--sidebar-bg);
 }
 
 .workspace-selector-button {

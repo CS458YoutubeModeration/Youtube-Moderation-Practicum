@@ -1,12 +1,16 @@
 // src/pages/Register.jsx
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import "../styles/AuthPages.css";
 
 function Register() {
     const { register, isAuthenticated, loading } = useAuth();
     const navigate = useNavigate();
+    const location = useLocation();
+    const returnTo = location.state?.from?.startsWith("/")
+        ? location.state.from
+        : "/";
 
     const [username, setUsername] = useState("");
     const [email, setEmail] = useState("");
@@ -20,7 +24,7 @@ function Register() {
     }
 
     if (isAuthenticated) {
-        return <Navigate to="/" replace />;
+        return <Navigate to={returnTo} replace />;
     }
 
     async function handleSubmit(event) {
@@ -36,7 +40,7 @@ function Register() {
 
         try {
             await register(username, email, password);
-            navigate("/", { replace: true });
+            navigate(returnTo, { replace: true });
         } catch (err) {
             setError(
                 err.response?.data?.detail || "Unable to register."
@@ -127,7 +131,7 @@ function Register() {
                 </form>
 
                 <p className="auth-footer">
-                    Already have an account? <Link to="/login">Sign in</Link>
+                    Already have an account? <Link to="/login" state={{ from: returnTo }}>Sign in</Link>
                 </p>
             </section>
         </main>

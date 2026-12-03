@@ -14,6 +14,8 @@ function ChannelCard({
     onRescan,
     onRemove,
     onManageModerators,
+    canRescan = true,
+    canRemove = true,
 }) {
     const navigate = useNavigate();
     const [menuOpen, setMenuOpen] = useState(false);
@@ -88,22 +90,22 @@ function ChannelCard({
                                 label: "Open on YouTube",
                                 onClick: onOpenYouTube,
                             },
-                            {
+                            ...(canRescan ? [{
                                 id: "rescan",
                                 label: "Re-scan videos",
                                 onClick: onRescan,
-                            },
+                            }] : []),
                             {
                                 id: "manage-moderators",
                                 label: "Manage moderators",
                                 onClick: () => navigate("/users"),
                             },
-                            {
+                            ...(canRemove ? [{
                                 id: "remove",
                                 label: "Remove channel",
                                 variant: "danger",
                                 onClick: onRemove,
-                            },
+                            }] : []),
                         ]}
                     />
                 </div>
