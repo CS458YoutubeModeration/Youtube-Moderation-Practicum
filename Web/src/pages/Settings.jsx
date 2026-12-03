@@ -1,5 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTheme } from "../contexts/ThemeContext";
+import { useWorkspace } from "../contexts/WorkspaceContext";
+import {
+    deleteYoutubeApiKey,
+    getYoutubeApiKeyStatus,
+    setYoutubeApiKey,
+} from "../api/workspaces";
 import "../styles/Settings.css";
 
 const frequencyOptions = [
@@ -105,6 +111,156 @@ function ScanToggle({ checked, onChange, label }) {
                 {checked ? "On" : "Off"}
             </button>
         </div>
+    );
+}
+
+function YoutubeApiKeySection() {
+    const { activeWorkspace, activeWorkspaceId } = useWorkspace();
+    const isOwner = activeWorkspace?.role === "owner";
+
+    const [keyStatus, setKeyStatus] = useState(null);
+    const [newKey, setNewKey] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [message, setMessage] = useState(null);
+
+    useEffect(() => {
+        if (!activeWorkspaceId) {
+            return;
+        }
+
+        let cancelled = false;
+        setKeyStatus(null);
+        setMessage(null);
+        setNewKey("");
+
+        getYoutubeApiKeyStatus(activeWorkspaceId)
+            .then((status) => {
+                if (!cancelled) setKeyStatus(status);
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setMessage({
+                        error: true,
+                        text: "Could not load the API key status.",
+                    });
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [activeWorkspaceId]);
+
+    async function runAction(action, successText) {
+        setSaving(true);
+        setMessage(null);
+
+        try {
+            setKeyStatus(await action());
+            setNewKey("");
+            setMessage({ error: false, text: successText });
+        } catch (err) {
+            setMessage({
+                error: true,
+                text: err.response?.data?.detail || "Something went wrong.",
+            });
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    function handleSave(event) {
+        event.preventDefault();
+        if (!newKey.trim()) return;
+
+        runAction(
+            () => setYoutubeApiKey(activeWorkspaceId, newKey.trim()),
+            "API key saved."
+        );
+    }
+
+    function handleRemove() {
+        runAction(
+            () => deleteYoutubeApiKey(activeWorkspaceId),
+            "API key removed."
+        );
+    }
+
+    let statusText = "Loading...";
+    if (keyStatus?.has_key) {
+        statusText = keyStatus.last4
+            ? `Key set (ends in ${keyStatus.last4})`
+            : "Key set";
+    } else if (keyStatus?.using_fallback) {
+        statusText = "No key set. Using the server default.";
+    } else if (keyStatus) {
+        statusText = "No key set. Scans will not run until one is added.";
+    }
+
+    return (
+        <section className="settings-section">
+            <h2>YouTube API Key</h2>
+            <p className="settings-description">
+                The YouTube Data API key this workspace uses for adding
+                channels and scanning.
+            </p>
+
+            <div className="settings-row settings-api-key">
+                <div className="settings-row-info">
+                    <h3>{activeWorkspace?.name ?? "Workspace"}</h3>
+                    <p>{statusText}</p>
+                </div>
+
+                {isOwner ? (
+                    <form className="settings-api-key-form" onSubmit={handleSave}>
+                        <input
+                            type="password"
+                            value={newKey}
+                            onChange={(event) => setNewKey(event.target.value)}
+                            placeholder={
+                                keyStatus?.has_key
+                                    ? "Enter a new key to replace it"
+                                    : "Paste your YouTube API key"
+                            }
+                            autoComplete="off"
+                            maxLength={200}
+                            aria-label="YouTube API key"
+                            disabled={saving}
+                        />
+                        <button
+                            type="submit"
+                            className="button-primary"
+                            disabled={saving || !newKey.trim()}
+                        >
+                            {saving ? "Saving..." : "Save"}
+                        </button>
+                        {keyStatus?.has_key && (
+                            <button
+                                type="button"
+                                className="button-secondary"
+                                onClick={handleRemove}
+                                disabled={saving}
+                            >
+                                Remove
+                            </button>
+                        )}
+                    </form>
+                ) : (
+                    <p className="settings-api-key-message">
+                        Only the workspace owner can change the API key.
+                    </p>
+                )}
+
+                {message && (
+                    <p
+                        className={`settings-api-key-message${message.error ? " is-error" : ""}`}
+                        role={message.error ? "alert" : "status"}
+                    >
+                        {message.text}
+                    </p>
+                )}
+            </div>
+        </section>
     );
 }
 
@@ -229,6 +385,8 @@ function Settings() {
                     </select>
                 </div>
             </section>
+
+            <YoutubeApiKeySection />
 
             {/* Scanning */}
             <section className="settings-section">

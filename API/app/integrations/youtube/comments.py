@@ -3,6 +3,7 @@ from app.integrations.youtube.client import get_youtube_client
 
 
 def get_youtube_comments(
+    api_key: str,
     video_id: str,
     page_token: str | None = None,
     max_results: int = 100,
@@ -19,7 +20,7 @@ def get_youtube_comments(
         params["pageToken"] = page_token
 
     return (
-        get_youtube_client()
+        get_youtube_client(api_key)
         .commentThreads()
         .list(**params)
         .execute()
@@ -27,6 +28,7 @@ def get_youtube_comments(
 
 
 def get_youtube_replies(
+    api_key: str,
     parent_id: str,
     page_token: str | None = None,
     max_results: int = 100,
@@ -42,7 +44,7 @@ def get_youtube_replies(
         params["pageToken"] = page_token
 
     return (
-        get_youtube_client()
+        get_youtube_client(api_key)
         .comments()
         .list(**params)
         .execute()

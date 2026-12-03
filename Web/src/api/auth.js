@@ -14,12 +14,15 @@ export async function login(email, password) {
     return response.data.account;
 }
 
-export async function register(username, email, password) {
-    const response = await api.post("/auth/register", {
-        username,
-        email,
-        password,
-    });
+export async function register(username, email, password, youtubeApiKey) {
+    const body = { username, email, password };
+    const trimmedKey = youtubeApiKey?.trim();
+
+    if (trimmedKey) {
+        body.youtube_api_key = trimmedKey;
+    }
+
+    const response = await api.post("/auth/register", body);
 
     setAccessToken(response.data.access_token);
     return response.data.account;

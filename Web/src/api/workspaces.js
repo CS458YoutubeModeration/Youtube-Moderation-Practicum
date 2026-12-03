@@ -22,3 +22,25 @@ export async function updateWorkspace(workspaceId, name) {
     });
     return response.data;
 }
+
+export async function getYoutubeApiKeyStatus(workspaceId) {
+    const response = await api.get(
+        `/workspaces/${workspaceId}/youtube-api-key`
+    );
+    return response.data;
+}
+
+export async function setYoutubeApiKey(workspaceId, apiKey) {
+    const response = await api.put(
+        `/workspaces/${workspaceId}/youtube-api-key`,
+        { api_key: apiKey }
+    );
+    return response.data;
+}
+
+export async function deleteYoutubeApiKey(workspaceId) {
+    const response = await api.delete(
+        `/workspaces/${workspaceId}/youtube-api-key`
+    );
+    return response.data;
+}

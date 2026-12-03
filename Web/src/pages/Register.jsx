@@ -16,6 +16,7 @@ function Register() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
+    const [youtubeApiKey, setYoutubeApiKey] = useState("");
     const [error, setError] = useState("");
     const [submitting, setSubmitting] = useState(false);
 
@@ -39,7 +40,7 @@ function Register() {
         setSubmitting(true);
 
         try {
-            await register(username, email, password);
+            await register(username, email, password, youtubeApiKey);
             navigate(returnTo, { replace: true });
         } catch (err) {
             setError(
@@ -117,6 +118,23 @@ function Register() {
                             autoComplete="new-password"
                             required
                         />
+                    </label>
+
+                    <label className="auth-field" htmlFor="youtube-api-key">
+                        <span>YouTube API key (optional)</span>
+                        <input
+                            id="youtube-api-key"
+                            type="password"
+                            value={youtubeApiKey}
+                            onChange={(event) =>
+                                setYoutubeApiKey(event.target.value)
+                            }
+                            autoComplete="off"
+                            maxLength={200}
+                        />
+                        <small className="auth-hint">
+                            You can add or change this later in Settings.
+                        </small>
                     </label>
 
                     <div className="auth-actions">

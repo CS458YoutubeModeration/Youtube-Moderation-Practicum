@@ -17,6 +17,13 @@ from app.db.schemas.workspace import (
     WorkspaceResponse,
     WorkspaceListResponse,
     WorkspaceDetailResponse,
+    YouTubeApiKeyUpdate,
+    YouTubeApiKeyStatus,
+)
+from app.services.youtube_key_service import (
+    get_api_key_status,
+    set_workspace_api_key,
+    validate_youtube_api_key,
 )
 
 router = APIRouter(prefix="/workspaces", tags=["Workspaces"])
@@ -224,3 +231,93 @@ def update_workspace(
         role=membership.role,
         created_at=workspace.created_at,
     )
+
+
+def get_owned_workspace(
+    db: Session,
+    workspace_id: int,
+    account_id: int,
+) -> Workspace:
+    membership = get_active_membership(db, workspace_id, account_id)
+    workspace = db.get(Workspace, workspace_id)
+
+    if (
+        membership.role != "owner"
+        or workspace is None
+        or workspace.owner_id != account_id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the workspace owner can manage the YouTube API key",
+        )
+
+    return workspace
+
+
+@router.get(
+    "/{workspace_id}/youtube-api-key",
+    response_model=YouTubeApiKeyStatus,
+)
+def get_youtube_api_key_status(
+    workspace_id: int,
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    """
+    Report whether the workspace has its own key. Never returns the key.
+    Any active member may view the status.
+    """
+    get_active_membership(db, workspace_id, current_account.account_id)
+    workspace = db.get(Workspace, workspace_id)
+
+    if workspace is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Workspace not found",
+        )
+
+    return get_api_key_status(workspace)
+
+
+@router.put(
+    "/{workspace_id}/youtube-api-key",
+    response_model=YouTubeApiKeyStatus,
+)
+def set_youtube_api_key(
+    workspace_id: int,
+    data: YouTubeApiKeyUpdate,
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    workspace = get_owned_workspace(
+        db,
+        workspace_id,
+        current_account.account_id,
+    )
+
+    validate_youtube_api_key(data.api_key)
+    set_workspace_api_key(workspace, data.api_key)
+    db.commit()
+
+    return get_api_key_status(workspace)
+
+
+@router.delete(
+    "/{workspace_id}/youtube-api-key",
+    response_model=YouTubeApiKeyStatus,
+)
+def delete_youtube_api_key(
+    workspace_id: int,
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    workspace = get_owned_workspace(
+        db,
+        workspace_id,
+        current_account.account_id,
+    )
+
+    workspace.youtube_api_key_encrypted = None
+    db.commit()
+
+    return get_api_key_status(workspace)

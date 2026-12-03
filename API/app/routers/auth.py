@@ -30,6 +30,10 @@ from app.db.schemas.auth import (
     AccountResponse,
 )
 from app.core.config import settings
+from app.services.youtube_key_service import (
+    set_workspace_api_key,
+    validate_youtube_api_key,
+)
 from app.core.dependencies import get_current_account
 from app.core.security import (
     hash_password,
@@ -59,7 +63,9 @@ def set_refresh_cookie(response: Response, token: str):
         value=token,
         httponly=True,
         secure=settings.cookie_secure,
-        samesite="lax",
+        # Frontend and API on different domains (e.g. two onrender.com
+        # subdomains) need SameSite=None, which browsers only allow with Secure.
+        samesite="none" if settings.cookie_secure else "lax",
         max_age=settings.refresh_token_expire_days * 86400,
         path="/auth",
     )
@@ -71,7 +77,7 @@ def clear_refresh_cookie(response: Response, cross_site: bool = False):
         path="/auth",
         httponly=True,
         secure=settings.cookie_secure or cross_site,
-        samesite="none" if cross_site else "lax",
+        samesite="none" if (cross_site or settings.cookie_secure) else "lax",
     )
 
 
@@ -117,6 +123,11 @@ def register(
     request: Request,
     db: Session = Depends(get_db),
 ):
+    # Check the optional key before creating anything, so a bad key
+    # leaves no half-registered account behind.
+    if data.youtube_api_key:
+        validate_youtube_api_key(data.youtube_api_key)
+
     account = Account(
         username=data.username.strip(),
         email=str(data.email).lower(),
@@ -135,6 +146,9 @@ def register(
 
         db.add(workspace)
         db.flush()
+
+        if data.youtube_api_key:
+            set_workspace_api_key(workspace, data.youtube_api_key)
 
         owner_membership = WorkspaceMember(
             workspace_id=workspace.id,

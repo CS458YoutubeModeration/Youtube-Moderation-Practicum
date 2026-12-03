@@ -22,13 +22,17 @@ def parse_youtube_datetime(value: str | None) -> datetime | None:
     return parsed.astimezone(timezone.utc).replace(tzinfo=None)
 
 
-def refresh_video_information(db: Session, channel_id: str) -> dict:
+def refresh_video_information(
+    db: Session,
+    channel_id: str,
+    api_key: str,
+) -> dict:
     channel = db.get(Channel, channel_id)
 
     if channel is None:
         raise ValueError(f"Channel not found: {channel_id}")
 
-    youtube_channel = get_youtube_channel(channel_id)
+    youtube_channel = get_youtube_channel(api_key, channel_id)
 
     if not youtube_channel:
         raise ValueError(
@@ -53,6 +57,7 @@ def refresh_video_information(db: Session, channel_id: str) -> dict:
 
     while True:
         response = get_youtube_channel_uploads(
+            api_key=api_key,
             uploads_playlist_id=uploads_playlist_id,
             page_token=page_token,
         )
@@ -74,7 +79,7 @@ def refresh_video_information(db: Session, channel_id: str) -> dict:
     video_ids = list(dict.fromkeys(video_ids))
 
     # Retrieve metadata in batches of up to 50
-    youtube_videos = get_youtube_videos(video_ids)
+    youtube_videos = get_youtube_videos(api_key, video_ids)
 
     # Load the existing local videos for this channel
     existing_videos = {
