@@ -96,7 +96,7 @@ function ChannelCard({
                             {
                                 id: "manage-moderators",
                                 label: "Manage moderators",
-                                onClick: () => navigate("/users"),
+                                onClick: () => navigate("/moderators"),
                             },
                             {
                                 id: "remove",

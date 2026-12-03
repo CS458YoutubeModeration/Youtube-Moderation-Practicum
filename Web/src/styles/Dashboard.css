@@ -4,7 +4,7 @@
     --dashboard-muted: var(--comment-muted, #737373);
     --dashboard-surface: var(--comment-background, #ffffff);
     --dashboard-text: var(--comment-text, #242424);
-    --dashboard-accent: var(--comment-link, #2768a6);
+    --dashboard-accent: var(--comment-link, #c30027);
     --dashboard-hover: var(--comment-hover, #eeeeee);
 
     width: 100%;
