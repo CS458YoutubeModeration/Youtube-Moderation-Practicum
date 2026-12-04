@@ -44,11 +44,12 @@ export function AuthProvider({ children }) {
         return currentAccount;
     }, []);
 
-    const register = useCallback(async (username, email, password) => {
+    const register = useCallback(async (username, email, password, youtubeApiKey) => {
         const currentAccount = await registerRequest(
             username,
             email,
-            password
+            password,
+            youtubeApiKey
         );
 
         setAccount(currentAccount);

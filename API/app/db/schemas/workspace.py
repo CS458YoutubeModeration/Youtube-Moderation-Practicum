@@ -28,6 +28,24 @@ class WorkspaceUpdate(BaseModel):
         return value
 
 
+class YouTubeApiKeyUpdate(BaseModel):
+    api_key: str = Field(min_length=1, max_length=200)
+
+    @field_validator("api_key")
+    @classmethod
+    def validate_api_key(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("API key cannot be empty")
+        return value
+
+
+class YouTubeApiKeyStatus(BaseModel):
+    has_key: bool
+    last4: str | None
+    using_fallback: bool
+
+
 class WorkspaceResponse(BaseModel):
     id: int
     name: str

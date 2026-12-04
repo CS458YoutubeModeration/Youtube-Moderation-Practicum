@@ -20,6 +20,10 @@ from app.services.workspace_access import (
     get_accessible_channel_ids,
 )
 from app.services.permission_service import require_permission
+from app.services.youtube_key_service import (
+    MissingYouTubeApiKeyError,
+    get_workspace_api_key,
+)
 from app.integrations.youtube.channels import (
     get_youtube_channel,
     get_youtube_channel_by_handle,
@@ -30,14 +34,17 @@ from app.integrations.youtube.channels import (
 CHANNEL_ID_PATTERN = re.compile(r"^UC[\w-]{22}$")
 
 
-def fetch_youtube_channel(channel_input: str) -> dict | None:
+def fetch_youtube_channel(
+    channel_input: str,
+    api_key: str,
+) -> dict | None:
     value = channel_input.strip()
 
     if CHANNEL_ID_PATTERN.fullmatch(value):
-        return get_youtube_channel(value)
+        return get_youtube_channel(api_key, value)
 
     if value.startswith("@"):
-        return get_youtube_channel_by_handle(value)
+        return get_youtube_channel_by_handle(api_key, value)
 
     if "://" in value or value.lower().startswith("www."):
         parsed = urlparse(
@@ -70,7 +77,7 @@ def fetch_youtube_channel(channel_input: str) -> dict | None:
         first_part = path_parts[0]
 
         if first_part.startswith("@"):
-            return get_youtube_channel_by_handle(first_part)
+            return get_youtube_channel_by_handle(api_key, first_part)
 
         if first_part == "channel" and len(path_parts) >= 2:
             channel_id = path_parts[1]
@@ -81,10 +88,10 @@ def fetch_youtube_channel(channel_input: str) -> dict | None:
                     detail="The channel ID in the URL is invalid.",
                 )
 
-            return get_youtube_channel(channel_id)
+            return get_youtube_channel(api_key, channel_id)
 
         if first_part == "user" and len(path_parts) >= 2:
-            return get_youtube_channel_by_username(path_parts[1])
+            return get_youtube_channel_by_username(api_key, path_parts[1])
 
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -96,7 +103,7 @@ def fetch_youtube_channel(channel_input: str) -> dict | None:
 
     # A bare handle, without the @ prefix.
     if re.fullmatch(r"[\w.-]{1,100}", value):
-        return get_youtube_channel_by_handle(value)
+        return get_youtube_channel_by_handle(api_key, value)
 
     raise HTTPException(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -251,7 +258,15 @@ def add_channel(
     )
 
     try:
-        youtube_channel = fetch_youtube_channel(channel_input)
+        api_key = get_workspace_api_key(db, workspace_id)
+    except MissingYouTubeApiKeyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+    try:
+        youtube_channel = fetch_youtube_channel(channel_input, api_key)
     except HttpError as exc:
         if exc.resp.status == 403:
             raise HTTPException(

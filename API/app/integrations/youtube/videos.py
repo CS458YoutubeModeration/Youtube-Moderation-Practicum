@@ -6,6 +6,7 @@ VIDEO_PARTS = "snippet,statistics,contentDetails"
 
 
 def get_youtube_channel_uploads(
+    api_key: str,
     uploads_playlist_id: str,
     page_token: str | None = None,
     max_results: int = 50,
@@ -20,18 +21,18 @@ def get_youtube_channel_uploads(
         params["pageToken"] = page_token
 
     return (
-        get_youtube_client()
+        get_youtube_client(api_key)
         .playlistItems()
         .list(**params)
         .execute()
     )
 
 
-def get_youtube_videos(video_ids: list[str]) -> list[dict]:
+def get_youtube_videos(api_key: str, video_ids: list[str]) -> list[dict]:
     if not video_ids:
         return []
 
-    client = get_youtube_client()
+    client = get_youtube_client(api_key)
     videos = []
 
     for start in range(0, len(video_ids), 50):

@@ -79,6 +79,7 @@ def upsert_comment(
 def sync_video_comments(
     db: Session,
     video: Video,
+    api_key: str,
 ) -> dict:
     result = {
         "video_id": video.id,
@@ -95,6 +96,7 @@ def sync_video_comments(
     try:
         while True:
             response = get_youtube_comments(
+                api_key=api_key,
                 video_id=video.id,
                 page_token=page_token,
             )
@@ -132,6 +134,7 @@ def sync_video_comments(
                 reply_page_token = None
                 while True:
                     reply_response = get_youtube_replies(
+                        api_key=api_key,
                         parent_id=parent_id,
                         page_token=reply_page_token,
                     )
@@ -191,6 +194,7 @@ def sync_video_comments(
 def refresh_channel_comments(
     db: Session,
     channel_id: str,
+    api_key: str,
 ) -> dict:
     channel = db.get(Channel, channel_id)
 
@@ -213,7 +217,7 @@ def refresh_channel_comments(
     }
 
     for video in videos:
-        video_result = sync_video_comments(db, video)
+        video_result = sync_video_comments(db, video, api_key)
         result["video_results"].append(video_result)
 
         result["videos_processed"] += 1
