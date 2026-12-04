@@ -1,17 +1,20 @@
-
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import logo from "../assets/logo.png";
+import { useTheme } from "../contexts/ThemeContext";
+
+import darkLogo from "../assets/logo.png";
+import lightLogo from "../assets/logo-light.png";
 
 function ProtectedRoute() {
     const { isAuthenticated, loading } = useAuth();
+    const { activeTheme } = useTheme();
 
     if (loading) {
         return (
             <div className="app-loading">
                 <div className="app-loading__content">
                     <img
-                        src={logo}
+                        src={activeTheme === "dark" ? darkLogo : lightLogo}
                         alt="ChannelSide logo"
                         className="app-loading__logo"
                     />
@@ -35,4 +38,3 @@ function ProtectedRoute() {
 }
 
 export default ProtectedRoute;
-

@@ -335,10 +335,10 @@ th {
 }
 
 .app-loading__logo {
-    width: 72px;
-    height: 72px;
+    width: 52px;
+    height: 52px;
     object-fit: contain;
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-md);
 }
 
 .app-loading__content h1 {
