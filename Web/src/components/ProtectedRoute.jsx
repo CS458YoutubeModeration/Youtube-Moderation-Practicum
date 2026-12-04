@@ -1,28 +1,38 @@
-// src/components/ProtectedRoute.jsx
-import { Navigate, Outlet, useLocation } from "react-router-dom";
+
+import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
+import logo from "../assets/logo.png";
 
 function ProtectedRoute() {
     const { isAuthenticated, loading } = useAuth();
-    const location = useLocation();
 
     if (loading) {
-        return <div>Loading...</div>;
+        return (
+            <div className="app-loading">
+                <div className="app-loading__content">
+                    <img
+                        src={logo}
+                        alt="ChannelSide logo"
+                        className="app-loading__logo"
+                    />
+
+                    <h1>ChannelSide</h1>
+
+                    <div className="app-loading__status">
+                        <span className="app-loading__spinner"></span>
+                        <p>Loading your workspace...</p>
+                    </div>
+                </div>
+            </div>
+        );
     }
 
     if (!isAuthenticated) {
-        return (
-            <Navigate
-                to="/login"
-                replace
-                state={{
-                    from: `${location.pathname}${location.search}${location.hash}`,
-                }}
-            />
-        );
+        return <Navigate to="/login" replace />;
     }
 
     return <Outlet />;
 }
 
 export default ProtectedRoute;
+
