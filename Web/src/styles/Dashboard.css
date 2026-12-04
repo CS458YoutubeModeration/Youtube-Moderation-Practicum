@@ -1,11 +1,11 @@
 
 .dashboard {
-    --dashboard-border: var(--comment-divider, #dedede);
-    --dashboard-muted: var(--comment-muted, #737373);
-    --dashboard-surface: var(--comment-background, #ffffff);
-    --dashboard-text: var(--comment-text, #242424);
-    --dashboard-accent: var(--comment-link, #c30027);
-    --dashboard-hover: var(--comment-hover, #eeeeee);
+    --dashboard-border: var(--border-color);
+    --dashboard-muted: var(--text-muted);
+    --dashboard-surface: var(--bg-secondary);
+    --dashboard-text: var(--text-primary);
+    --dashboard-accent: var(--accent);
+    --dashboard-hover: var(--bg-tertiary);
 
     width: 100%;
     max-width: 1200px;
@@ -108,6 +108,7 @@
     color: var(--dashboard-muted);
     font-size: 12px;
 }
+
 .dashboard-card--clickable {
     width: 100%;
     color: var(--dashboard-text);
@@ -128,6 +129,7 @@
     font-size: 13px;
     font-weight: 600;
 }
+
 /* Responsive layout */
 
 @media (max-width: 760px) {
