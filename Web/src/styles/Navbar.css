@@ -526,3 +526,215 @@
             border-color: var(--brand-red);
             color: var(--brand-red);
         }
+
+/* Notification inbox */
+.notification-menu {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.notification-toggle {
+    position: relative;
+}
+
+.notification-badge {
+    position: absolute;
+    top: -4px;
+    right: -5px;
+    display: grid;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    place-items: center;
+    border: 2px solid var(--brand-red);
+    border-radius: 999px;
+    background: #ffffff;
+    color: var(--brand-red);
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.notification-dropdown {
+    position: absolute;
+    top: calc(100% + 12px);
+    right: 0;
+    z-index: 1001;
+    display: flex;
+    flex-direction: column;
+    width: min(390px, calc(100vw - 24px));
+    max-height: min(70vh, 520px);
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--sidebar-bg);
+    color: var(--text-main);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 22%);
+}
+
+.notification-dropdown-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.notification-dropdown-header h2 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.notification-dropdown-header p {
+    margin: 4px 0 0;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.notification-dropdown-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 5px;
+}
+
+.notification-dropdown-actions button {
+    padding: 5px 7px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--brand-red);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.notification-dropdown-actions button:hover:not(:disabled) {
+    background: var(--nav-hover);
+}
+
+.notification-dropdown-actions button:disabled {
+    color: var(--text-muted);
+    cursor: default;
+    opacity: 0.6;
+}
+
+.notification-list {
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.notification-item {
+    border-bottom: 1px solid var(--border-color);
+}
+
+.notification-item:last-child {
+    border-bottom: 0;
+}
+
+.notification-entry {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    width: 100%;
+    padding: 13px 16px;
+    border: 0;
+    background: transparent;
+    color: var(--text-main);
+    text-align: left;
+    cursor: pointer;
+}
+
+.notification-entry:hover {
+    background: var(--nav-hover);
+}
+
+.notification-item.unread .notification-entry {
+    background: var(--accent-soft);
+}
+
+.notification-item.unread .notification-entry:hover {
+    background: var(--nav-hover);
+}
+
+.notification-status-dot {
+    flex: 0 0 9px;
+    width: 9px;
+    height: 9px;
+    margin-top: 5px;
+    border-radius: 50%;
+    background: var(--text-muted);
+}
+
+.notification-item.unread .notification-status-dot {
+    background: var(--brand-red);
+}
+
+.notification-item .notification-status-dot.severity-success {
+    background: #36a66b;
+}
+
+.notification-item .notification-status-dot.severity-warning {
+    background: #d89a20;
+}
+
+.notification-item .notification-status-dot.severity-error {
+    background: #d64545;
+}
+
+.notification-item .notification-status-dot.severity-info {
+    background: #4387d8;
+}
+
+.notification-entry-copy {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    gap: 5px;
+}
+
+.notification-message {
+    overflow-wrap: anywhere;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.notification-item.read .notification-message {
+    color: var(--text-muted);
+}
+
+.notification-time {
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
+.notification-empty-state {
+    margin: 0;
+    padding: 28px 18px;
+    color: var(--text-muted);
+    font-size: 13px;
+    text-align: center;
+}
+
+@media (max-width: 700px) {
+    .notification-dropdown {
+        right: -8px;
+        width: min(360px, calc(100vw - 16px));
+    }
+
+    .notification-dropdown-header {
+        gap: 6px;
+        padding: 13px;
+    }
+
+    .notification-dropdown-actions {
+        gap: 0;
+    }
+}

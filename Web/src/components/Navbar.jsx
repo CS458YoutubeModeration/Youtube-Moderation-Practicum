@@ -1,8 +1,9 @@
 // src/components/Navbar.jsx
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../contexts/AuthContext";
+import { useNotification } from "../hooks/useNotification";
 import { useWorkspace } from "../contexts/WorkspaceContext";
 
 import "../styles/Navbar.css";
@@ -32,8 +33,30 @@ const navigationGroups = [
     },
 ];
 
+function formatNotificationTime(timestamp) {
+    const elapsed = Math.max(0, Date.now() - timestamp);
+    const minutes = Math.floor(elapsed / 60_000);
+    const hours = Math.floor(elapsed / 3_600_000);
+
+    if (elapsed < 60_000) return "Just now";
+    if (minutes < 60) return `${minutes}m ago`;
+    if (hours < 24) return `${hours}h ago`;
+
+    return new Intl.DateTimeFormat(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short"
+    }).format(new Date(timestamp));
+}
+
 function Navbar({ sidebarCollapsed, toggleSidebar }) {
     const { account, logout } = useAuth();
+    const {
+        notifications,
+        unreadCount,
+        markNotificationRead,
+        markAllNotificationsRead,
+        clearNotifications
+    } = useNotification();
 
     const {
         workspaces,
@@ -45,6 +68,9 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
     } = useWorkspace();
 
     const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+    const [notificationsOpen, setNotificationsOpen] = useState(false);
+    const notificationMenuRef = useRef(null);
+    const notificationButtonRef = useRef(null);
 
     const navigate = useNavigate();
 
@@ -52,6 +78,7 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
     const userInitial = username.charAt(0).toUpperCase();
 
     async function handleLogout() {
+        clearNotifications();
         await logout();
         navigate("/login", { replace: true });
     }
@@ -60,6 +87,31 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
         selectWorkspace(workspaceId);
         setWorkspaceMenuOpen(false);
     }
+
+    useEffect(() => {
+        if (!notificationsOpen) return undefined;
+
+        function handlePointerDown(event) {
+            if (!notificationMenuRef.current?.contains(event.target)) {
+                setNotificationsOpen(false);
+            }
+        }
+
+        function handleKeyDown(event) {
+            if (event.key === "Escape") {
+                setNotificationsOpen(false);
+                notificationButtonRef.current?.focus();
+            }
+        }
+
+        document.addEventListener("pointerdown", handlePointerDown);
+        document.addEventListener("keydown", handleKeyDown);
+
+        return () => {
+            document.removeEventListener("pointerdown", handlePointerDown);
+            document.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [notificationsOpen]);
 
     return (
         <>
@@ -87,18 +139,127 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
                 </NavLink>
 
                 <div className="topbar-actions">
-                    <button
-                        className="topbar-icon"
-                        type="button"
-                        aria-label="Notifications"
-                        title="Notifications"
+                    <div
+                        className="notification-menu"
+                        ref={notificationMenuRef}
                     >
-                        <img
-                            src="/src/assets/bell.png"
-                            alt=""
-                            className="Notification-Bell-Icon"
-                        />
-                    </button>
+                        <button
+                            ref={notificationButtonRef}
+                            className="topbar-icon notification-toggle"
+                            type="button"
+                            onClick={() =>
+                                setNotificationsOpen((open) => !open)
+                            }
+                            aria-label={
+                                unreadCount > 0
+                                    ? `Notifications, ${unreadCount} unread`
+                                    : "Notifications"
+                            }
+                            title="Notifications"
+                            aria-expanded={notificationsOpen}
+                            aria-haspopup="dialog"
+                            aria-controls="notification-dropdown"
+                        >
+                            <img
+                                src="/src/assets/bell.png"
+                                alt=""
+                                className="Notification-Bell-Icon"
+                            />
+                            {unreadCount > 0 && (
+                                <span
+                                    className="notification-badge"
+                                    aria-hidden="true"
+                                >
+                                    {unreadCount > 99 ? "99+" : unreadCount}
+                                </span>
+                            )}
+                        </button>
+
+                        {notificationsOpen && (
+                            <section
+                                className="notification-dropdown"
+                                id="notification-dropdown"
+                                role="dialog"
+                                aria-label="Notifications"
+                            >
+                                <div className="notification-dropdown-header">
+                                    <div>
+                                        <h2>Notifications</h2>
+                                        <p>
+                                            {unreadCount === 0
+                                                ? "You're all caught up"
+                                                : `${unreadCount} unread`}
+                                        </p>
+                                    </div>
+                                    <div className="notification-dropdown-actions">
+                                        <button
+                                            type="button"
+                                            onClick={markAllNotificationsRead}
+                                            disabled={unreadCount === 0}
+                                        >
+                                            Mark all read
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={clearNotifications}
+                                            disabled={notifications.length === 0}
+                                        >
+                                            Clear all
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {notifications.length === 0 ? (
+                                    <p className="notification-empty-state">
+                                        New activity will show up here.
+                                    </p>
+                                ) : (
+                                    <ul className="notification-list">
+                                        {notifications.map((notification) => (
+                                            <li
+                                                key={notification.id}
+                                                className={`notification-item${
+                                                    notification.read
+                                                        ? " read"
+                                                        : " unread"
+                                                }`}
+                                            >
+                                                <button
+                                                    type="button"
+                                                    className="notification-entry"
+                                                    onClick={() =>
+                                                        markNotificationRead(
+                                                            notification.id
+                                                        )
+                                                    }
+                                                >
+                                                    <span
+                                                        className={`notification-status-dot severity-${notification.severity}`}
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span className="notification-entry-copy">
+                                                        <span className="notification-message">
+                                                            {notification.message}
+                                                        </span>
+                                                        <time
+                                                            className="notification-time"
+                                                            dateTime={new Date(
+                                                                notification.createdAt
+                                                            ).toISOString()}
+                                                        >
+                                                            {formatNotificationTime(
+                                                                notification.createdAt
+                                                            )}
+                                                        </time>
+                                                    </span>
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </section>
+                        )}
+                    </div>
 
                     <div className="account-controls">
                         <span className="account-username" title={username}>

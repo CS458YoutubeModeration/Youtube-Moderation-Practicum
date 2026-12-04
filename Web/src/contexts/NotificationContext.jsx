@@ -11,8 +11,11 @@ import { Alert, Box, Stack } from "@mui/material";
 
 export const NotificationContext = createContext(null);
 
+const MAX_SAVED_NOTIFICATIONS = 50;
+
 export function NotificationProvider({ children }) {
     const [notifications, setNotifications] = useState([]);
+    const [toastNotifications, setToastNotifications] = useState([]);
     const [isScrollable, setIsScrollable] = useState(false);
     const nextId = useRef(0);
     const scrollRef = useRef(null);
@@ -20,8 +23,20 @@ export function NotificationProvider({ children }) {
     const notify = useCallback(
         (message, severity = "info", duration = 6000) => {
             const id = nextId.current++;
+            const createdAt = Date.now();
 
             setNotifications((current) => [
+                {
+                    id,
+                    message,
+                    severity,
+                    createdAt,
+                    read: false
+                },
+                ...current
+            ].slice(0, MAX_SAVED_NOTIFICATIONS));
+
+            setToastNotifications((current) => [
                 ...current,
                 {
                     id,
@@ -29,27 +44,48 @@ export function NotificationProvider({ children }) {
                     severity,
                     duration,
                     expiresAt:
-                        duration > 0 ? Date.now() + duration : null
+                        duration > 0 ? createdAt + duration : null
                 }
             ]);
         },
         []
     );
 
-    const dismissNotification = useCallback((id) => {
-        setNotifications((current) =>
+    const dismissToast = useCallback((id) => {
+        setToastNotifications((current) =>
             current.filter((notification) => notification.id !== id)
         );
     }, []);
 
+    const markNotificationRead = useCallback((id) => {
+        setNotifications((current) =>
+            current.map((notification) =>
+                notification.id === id
+                    ? { ...notification, read: true }
+                    : notification
+            )
+        );
+    }, []);
+
+    const markAllNotificationsRead = useCallback(() => {
+        setNotifications((current) =>
+            current.map((notification) => ({ ...notification, read: true }))
+        );
+    }, []);
+
+    const clearNotifications = useCallback(() => {
+        setNotifications([]);
+        setToastNotifications([]);
+    }, []);
+
     const handleClose = (id) => (_event, reason) => {
         if (reason === "clickaway") return;
-        dismissNotification(id);
+        dismissToast(id);
     };
 
     // Automatically dismiss each notification at its own expiration time.
     useEffect(() => {
-        const timers = notifications
+        const timers = toastNotifications
             .filter((notification) => notification.expiresAt !== null)
             .map((notification) => {
                 const remaining = Math.max(
@@ -58,24 +94,22 @@ export function NotificationProvider({ children }) {
                 );
 
                 return setTimeout(() => {
-                    dismissNotification(notification.id);
+                    dismissToast(notification.id);
                 }, remaining);
             });
 
         return () => {
             timers.forEach((timer) => clearTimeout(timer));
         };
-    }, [notifications, dismissNotification]);
+    }, [toastNotifications, dismissToast]);
 
-    // Scroll to the newest notification when one is added.
-
+    // Keep the newest toast aligned with the bottom of the stack.
     useEffect(() => {
         const container = scrollRef.current;
         if (!container) return;
 
-        // Keep the newest notification aligned with the bottom.
         container.scrollTop = container.scrollHeight;
-    }, [notifications]);
+    }, [toastNotifications]);
 
     useLayoutEffect(() => {
         const container = scrollRef.current;
@@ -104,11 +138,22 @@ export function NotificationProvider({ children }) {
             observer.disconnect();
             mutationObserver.disconnect();
         };
-    }, [notifications]);
+    }, [toastNotifications]);
 
 
     return (
-        <NotificationContext.Provider value={{ notify }}>
+        <NotificationContext.Provider
+            value={{
+                notify,
+                notifications,
+                unreadCount: notifications.filter(
+                    (notification) => !notification.read
+                ).length,
+                markNotificationRead,
+                markAllNotificationsRead,
+                clearNotifications
+            }}
+        >
             {children}
 
             <Box
@@ -157,7 +202,7 @@ export function NotificationProvider({ children }) {
                         pointerEvents: "auto"
                     }}
                 >
-                    {notifications.map((notification) => (
+                    {toastNotifications.map((notification) => (
                         <Alert
                             key={notification.id}
                             onClose={handleClose(notification.id)}
