@@ -1,33 +1,43 @@
-
 <!doctype html>
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="referrer" content="no-referrer" />
-    <link rel="icon" type="image/png" href="/src/assets/logo.png" />
+
+    <link
+        id="favicon"
+        rel="icon"
+        type="image/png"
+        href="/src/assets/logo-light.png"
+    />
+
     <title>ChannelSide</title>
 
     <script>
         (() => {
-            const savedTheme = localStorage.getItem("channelside-theme");
+            const systemPreference = window.matchMedia(
+                "(prefers-color-scheme: dark)"
+            );
 
-            const theme = ["system", "light", "dark"].includes(savedTheme)
-                ? savedTheme
-                : "system";
+            const favicon = document.getElementById("favicon");
 
-            const activeTheme = theme === "system"
-                ? (window.matchMedia("(prefers-color-scheme: dark)").matches
-                    ? "dark"
-                    : "light")
-                : theme;
+            function updateFavicon() {
+                favicon.href = systemPreference.matches
+                    ? "/src/assets/logo.png"
+                    : "/src/assets/logo-light.png";
+            }
 
-            document.documentElement.setAttribute("data-theme", activeTheme);
+            updateFavicon();
+
+            systemPreference.addEventListener("change", updateFavicon);
         })();
     </script>
 </head>
+
 <body>
     <div id="root"></div>
+
     <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>

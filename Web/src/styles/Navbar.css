@@ -145,9 +145,9 @@
     z-index: calc(var(--navbar-z-index) - 10);
     display: flex;
     flex-direction: column;
-    gap: 28px;
+    gap: 0px;
     width: 245px;
-    padding: 26px 16px 16px;
+    padding: 16px 16px 16px 16px;
     overflow: hidden;
     background: var(--sidebar-bg);
     border-right: var(--border-width) solid var(--border-color);
