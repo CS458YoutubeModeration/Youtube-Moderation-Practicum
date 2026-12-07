@@ -21,6 +21,11 @@ from app.db.schemas.video import (
 )
 from app.services.workspace_access import get_accessible_channel_ids
 from app.services.permission_service import require_channel_permission
+from app.services.ModLogService import (
+    VIDEO_EXCLUDED,
+    VIDEO_INCLUDED,
+    log_action,
+)
 
 router = APIRouter(
     prefix="/videos",
@@ -396,6 +401,8 @@ def update_video(
         )
     )
 
+    was_excluded = bool(state.is_excluded) if state is not None else False
+
     if state is None:
         state = WorkspaceVideoState(
             workspace_id=workspace_id,
@@ -405,6 +412,27 @@ def update_video(
         db.add(state)
     else:
         state.is_excluded = update.is_excluded
+
+    if was_excluded != update.is_excluded:
+        title = video.title or video.id
+        log_action(
+            db,
+            action=VIDEO_EXCLUDED if update.is_excluded else VIDEO_INCLUDED,
+            content=(
+                f'{"Excluded" if update.is_excluded else "Included"} '
+                f'video "{title}"'
+            ),
+            workspace_id=workspace_id,
+            account_id=current_account.account_id,
+            details={
+                "video_ids": [video.id],
+                "videos": [{
+                    "id": video.id,
+                    "title": video.title,
+                    "channel_id": video.channel_id,
+                }],
+            },
+        )
 
     db.commit()
 

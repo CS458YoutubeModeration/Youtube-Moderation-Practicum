@@ -1,0 +1,26 @@
+.comment-status-cursor {
+    position: fixed;
+    z-index: 99999;
+    display: grid;
+    width: 16px;
+    height: 16px;
+    place-items: center;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+}
+
+.comment-status-cursor__spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgb(0 120 212 / 24%);
+    border-top-color: #0078d4;
+    border-right-color: #0078d4;
+    border-radius: 50%;
+    animation: comment-status-cursor-spin 800ms linear infinite;
+}
+
+@keyframes comment-status-cursor-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}

@@ -1,6 +1,6 @@
 # app/services/channel_service.py
 import math
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import re
 from urllib.parse import urlparse
 
@@ -20,6 +20,7 @@ from app.services.workspace_access import (
     get_accessible_channel_ids,
 )
 from app.services.permission_service import require_permission
+from app.services.ModLogService import log_channel_change
 from app.services.youtube_key_service import (
     MissingYouTubeApiKeyError,
     get_workspace_api_key,
@@ -143,6 +144,11 @@ def serialize_channel(
             "videos_missing_comment_count",
             0,
         ),
+        "recent_video_count": summary.get("recent_video_count", 0),
+        "recent_estimated_comment_thread_pages": summary.get(
+            "recent_estimated_comment_thread_pages",
+            0,
+        ),
     }
 
 
@@ -183,12 +189,21 @@ def list_channels(
 
     video_comment_summaries = {}
     video_rows = db.execute(
-        select(Video.channel_id, Video.comment_count).where(
+        select(
+            Video.channel_id,
+            Video.comment_count,
+            Video.published_at,
+        ).where(
             Video.channel_id.in_(accessible_ids)
         )
     ).all()
 
-    for channel_id, comment_count in video_rows:
+    # Matches the window used by the "recent_comment_info" scan.
+    recent_since = datetime.now(timezone.utc).replace(
+        tzinfo=None
+    ) - timedelta(days=7)
+
+    for channel_id, comment_count, published_at in video_rows:
         summary = video_comment_summaries.setdefault(
             channel_id,
             {
@@ -196,21 +211,26 @@ def list_channels(
                 "videos_with_comment_count": 0,
                 "videos_missing_comment_count": 0,
                 "estimated_comment_thread_pages": 0,
+                "recent_video_count": 0,
+                "recent_estimated_comment_thread_pages": 0,
             },
         )
         summary["saved_video_count"] += 1
+
+        # commentThreads.list returns up to 100 threads per page.
+        # YouTube's video comment total includes replies, so this is a
+        # rough page estimate rather than an exact request count.
+        video_pages = max(1, (max(0, comment_count or 0) + 99) // 100)
 
         if comment_count is None:
             summary["videos_missing_comment_count"] += 1
         else:
             summary["videos_with_comment_count"] += 1
-            # commentThreads.list returns up to 100 threads per page.
-            # YouTube's video comment total includes replies, so this is a
-            # rough page estimate rather than an exact request count.
-            summary["estimated_comment_thread_pages"] += max(
-                1,
-                (max(0, comment_count) + 99) // 100,
-            )
+            summary["estimated_comment_thread_pages"] += video_pages
+
+        if published_at is not None and published_at >= recent_since:
+            summary["recent_video_count"] += 1
+            summary["recent_estimated_comment_thread_pages"] += video_pages
 
     for summary in video_comment_summaries.values():
         known_video_count = summary["videos_with_comment_count"]
@@ -362,6 +382,14 @@ def add_channel(
                     can_access=True,
                 )
             )
+        log_channel_change(
+            db,
+            workspace_id=workspace_id,
+            account_id=account_id,
+            added=True,
+            channel_id=channel_id,
+            channel=channel,
+        )
         db.commit()
         db.refresh(channel)
     except IntegrityError as exc:
@@ -412,6 +440,13 @@ def remove_channel(
 
         # Do not delete Channel. Its videos and comments are shared data.
         db.delete(association)
+        log_channel_change(
+            db,
+            workspace_id=workspace_id,
+            account_id=account_id,
+            added=False,
+            channel_id=channel_id,
+        )
         db.commit()
     except Exception:
         db.rollback()

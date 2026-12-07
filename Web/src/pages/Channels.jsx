@@ -83,9 +83,17 @@ const channelScanOptions = [
     },
     {
         id: "comment_info",
-        label: "Comment information",
+        label: "All comments",
         description:
-            "Fetch new comments and refresh locally stored comment information.",
+            "Fetch new comments on all videos. Warning: may take some time.",
+        exclusiveGroup: "comments",
+    },
+    {
+        id: "recent_comment_info",
+        label: "Recent comments",
+        description:
+            "Fetch comments only for videos published in the last 7 days.",
+        exclusiveGroup: "comments",
     },
 ];
 
@@ -184,9 +192,36 @@ function estimateYoutubeQuota(scanTypes, targetChannels) {
                 : "");
     }
 
+    // A full comment scan already covers recent videos, so only count
+    // the recent scan on its own.
+    if (selected.has("recent_comment_info") && !selected.has("comment_info")) {
+        const recentVideoCount = targetChannels.reduce(
+            (sum, channel) => sum + (channel.recentVideoCount ?? 0),
+            0
+        );
+        const recentPages = targetChannels.reduce(
+            (sum, channel) =>
+                sum + (channel.recentEstimatedCommentThreadPages ?? 0),
+            0
+        );
+
+        units += recentPages;
+        details.push(
+            `about ${recentPages} comment-thread page${recentPages === 1 ? "" : "s"} for ${recentVideoCount} video${recentVideoCount === 1 ? "" : "s"} from the last 7 days`
+        );
+        commentEstimateNote =
+            "The estimate uses saved per-video YouTube comment totals and saved publish dates, which may be stale. " +
+            "Reply lookup requests are not included." +
+            (selected.has("video_info")
+                ? " The selected video information scan may add newly uploaded videos."
+                : "");
+    }
+
     return {
         units,
-        includesCommentScan: selected.has("comment_info"),
+        includesCommentScan:
+            selected.has("comment_info") ||
+            selected.has("recent_comment_info"),
         commentEstimateAvailable,
         estimatedMissingVideoCount,
         channelsWithoutCommentMetadata,
@@ -393,7 +428,10 @@ function Channels() {
         });
 
         setInitialScanSelection(
-            availableChannelScanOptions.map((option) => option.id)
+            availableChannelScanOptions
+                .map((option) => option.id)
+                // A full comment scan already covers recent comments.
+                .filter((id) => id !== "recent_comment_info")
         );
 
         setScanDialogOpen(true);

@@ -8,6 +8,7 @@ class ScanType(str, Enum):
     CHANNEL_INFO = "channel_info"
     VIDEO_INFO = "video_info"
     COMMENT_INFO = "comment_info"
+    RECENT_COMMENT_INFO = "recent_comment_info"
 
 
 class ScanRequest(BaseModel):

@@ -1,0 +1,133 @@
+/* Web/styles/ModerationLog.css */
+
+.mod-log__toolbar {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-4);
+}
+
+.mod-log__filter {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font-size: var(--font-small);
+    color: var(--text-muted);
+}
+
+.mod-log__filter select {
+    min-width: 180px;
+    min-height: 38px;
+    padding: var(--space-2) var(--space-3);
+    border: var(--border-width) solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: var(--font-body);
+}
+
+.mod-log__error {
+    padding: var(--space-3) var(--space-4);
+    border: var(--border-width) solid var(--accent);
+    border-radius: var(--radius-md);
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.mod-log__table-wrap {
+    overflow-x: auto;
+    border: var(--border-width) solid var(--border-color);
+    border-radius: var(--radius-lg);
+    background: var(--bg-secondary);
+}
+
+.mod-log__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--font-body);
+}
+
+.mod-log__table th,
+.mod-log__table td {
+    padding: var(--space-3) var(--space-4);
+    text-align: left;
+    vertical-align: top;
+    border-bottom: var(--border-width) solid var(--border-color);
+}
+
+.mod-log__table th {
+    color: var(--text-muted);
+    font-size: var(--font-small);
+    font-weight: var(--weight-medium);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.mod-log__table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.mod-log__time,
+.mod-log__by {
+    white-space: nowrap;
+    color: var(--text-secondary);
+}
+
+.mod-log__badge {
+    display: inline-block;
+    padding: 2px var(--space-2);
+    border-radius: 999px;
+    font-size: var(--font-small);
+    font-weight: var(--weight-medium);
+    white-space: nowrap;
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+}
+
+.mod-log__badge--comment_flagged,
+.mod-log__badge--video_excluded,
+.mod-log__badge--moderator_removed,
+.mod-log__badge--channel_removed {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.mod-log__details summary {
+    cursor: pointer;
+}
+
+.mod-log__items {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-height: 320px;
+    margin: var(--space-2) 0 0;
+    padding: 0 0 0 var(--space-4);
+    overflow-y: auto;
+    list-style: disc;
+}
+
+.mod-log__items li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+}
+
+.mod-log__author {
+    font-weight: var(--weight-medium);
+}
+
+.mod-log__snippet {
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.mod-log__id,
+.mod-log__more {
+    color: var(--text-muted);
+    font-size: var(--font-small);
+}
+
+.mod-log__id {
+    font-family: monospace;
+}
