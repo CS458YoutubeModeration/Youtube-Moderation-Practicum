@@ -9,7 +9,7 @@
         id="favicon"
         rel="icon"
         type="image/png"
-        href="/src/assets/logo-light.png"
+        href="/favicon.png"
     />
 
     <title>ChannelSide</title>
@@ -24,8 +24,8 @@
 
             function updateFavicon() {
                 favicon.href = systemPreference.matches
-                    ? "/src/assets/logo.png"
-                    : "/src/assets/logo-light.png";
+                    ? "/favicon-dark.png"
+                    : "/favicon.png";
             }
 
             updateFavicon();
