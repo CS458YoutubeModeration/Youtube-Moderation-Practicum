@@ -19,6 +19,23 @@ function ChannelCard({
 }) {
     const navigate = useNavigate();
     const [menuOpen, setMenuOpen] = useState(false);
+
+    const youtubeUrl =
+        channel.youtubeUrl ||
+        (channel.id
+            ? `https://www.youtube.com/channel/${encodeURIComponent(channel.id)}`
+            : null);
+
+    function handleOpenYouTube() {
+        if (onOpenYouTube) {
+            onOpenYouTube();
+            return;
+        }
+
+        if (youtubeUrl) {
+            window.open(youtubeUrl, "_blank", "noopener,noreferrer");
+        }
+    }
     const menuRef = useRef(null);
 
     useEffect(() => {
@@ -88,11 +105,11 @@ function ChannelCard({
                             {
                                 id: "open-youtube",
                                 label: "Open on YouTube",
-                                onClick: onOpenYouTube,
+                                onClick: handleOpenYouTube,
                             },
                             ...(canRescan ? [{
                                 id: "rescan",
-                                label: "Re-scan videos",
+                                label: "Update",
                                 onClick: onRescan,
                             }] : []),
                             {

@@ -1094,6 +1094,7 @@ def bulk_flag_comments(
 
     updated_count = 0
     already_in_requested_state = 0
+    changed_comments: list[Comment] = []
 
     # Process in batches to avoid excessively large IN clauses.
     target_id_list = list(target_ids)
@@ -1130,6 +1131,7 @@ def bulk_flag_comments(
                         )
                     )
                     updated_count += 1
+                    changed_comments.append(included[comment_id])
                 else:
                     already_in_requested_state += 1
 
@@ -1151,6 +1153,7 @@ def bulk_flag_comments(
 
             if changed:
                 updated_count += 1
+                changed_comments.append(included[comment_id])
             else:
                 already_in_requested_state += 1
 
@@ -1159,6 +1162,8 @@ def bulk_flag_comments(
         "context_count": context_count,
         "updated_count": updated_count,
         "already_in_requested_state": already_in_requested_state,
+        # Internal: used by the router for the moderation log.
+        "changed_comments": changed_comments,
     }
 
 

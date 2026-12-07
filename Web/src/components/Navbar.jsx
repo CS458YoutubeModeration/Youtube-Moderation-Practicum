@@ -22,13 +22,8 @@ const navigationGroups = [
         label: "MANAGEMENT",
         items: [
             { name: "Moderators", path: "/moderators", icon: "♙" },
+            { name: "Moderation Log", path: "/moderation-log", icon: "📜" },
             { name: "Settings", path: "/settings", icon: "⚙" },
-        ],
-    },
-    {
-        label: 'DEVELOPMENT',
-        items: [
-            { name: 'Test Bench', path: '/test', icon: '🧪' },
         ],
     },
 ];
@@ -131,7 +126,7 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
 
                 <NavLink to="/" className="brand">
                     <img
-                        src="/src/assets/logo-white.png"
+                        src={logoWhite}
                         alt="ChannelSide"
                         className="brand-logo"
                     />
@@ -161,7 +156,7 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
                             aria-controls="notification-dropdown"
                         >
                             <img
-                                src="/src/assets/bell.png"
+                                src={bellIcon}
                                 alt=""
                                 className="Notification-Bell-Icon"
                             />
@@ -428,3 +423,5 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
 }
 
 export default Navbar;
+import logoWhite from "../assets/logo-white.png";
+import bellIcon from "../assets/bell.png";

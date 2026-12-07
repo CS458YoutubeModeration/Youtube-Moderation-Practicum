@@ -36,6 +36,7 @@ SCAN_PERMISSION_MAP = {
     # This operation discovers new uploads and refreshes all saved video metadata.
     "video_info": ("scan_all_video_metadata", "scan_new_videos"),
     "comment_info": ("scan_all_comments",),
+    "recent_comment_info": ("scan_all_comments",),
 }
 
 

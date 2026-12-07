@@ -13,7 +13,7 @@ import Comments from "./pages/Comments";
 import Channels from "./pages/Channels";
 import UserProfile from "./pages/UserProfile";
 import Videos from "./pages/VideoManagement";
-import TestPage from "./pages/TestPage";
+import ModerationLog from "./pages/ModerationLog";
 import Statistics from "./pages/Statistics";
 import Moderators from "./pages/Moderators";
 import Settings from './pages/Settings';
@@ -36,7 +36,8 @@ function App() {
                         <Route path="/settings" element={<Settings />} />
                         <Route path="/moderators" element={<Moderators />} />
                         <Route path="/videos" element={<Videos />} />
-                        <Route path="/test" element={<TestPage />} />
+                        <Route path="/moderation-log" element={<ModerationLog />} />
+                        <Route path="/test" element={<Navigate to="/moderation-log" replace />} />
                         <Route path="/statistics" element={<Statistics />} />
                         <Route
                             path="/invitations/accept/:token"
