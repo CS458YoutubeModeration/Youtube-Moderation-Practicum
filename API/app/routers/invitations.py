@@ -20,7 +20,6 @@ from app.services.invitation_service import (
     create_invitation,
     get_workspace_members,
     preview_invitation,
-    remove_member,
     set_member_permissions,
     set_invite_permission,
 )
@@ -82,24 +81,6 @@ def update_moderator_permissions(
         workspace_id,
         member_id,
         [permission.model_dump() for permission in request.permissions],
-    )
-
-
-@router.delete(
-    "/workspaces/{workspace_id}/members/{member_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-)
-def remove_workspace_member(
-    workspace_id: int,
-    member_id: int,
-    db: Session = Depends(get_db),
-    current_account: Account = Depends(get_current_account),
-):
-    remove_member(
-        db,
-        current_account.account_id,
-        workspace_id,
-        member_id,
     )
 
 

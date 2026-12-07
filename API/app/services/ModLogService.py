@@ -165,6 +165,37 @@ def log_bulk_comment_flag_change(
     )
 
 
+def log_moderator_removed(
+    db: Session,
+    *,
+    workspace_id: int,
+    removed_by_account_id: int | None,
+    removed_account_id: int,
+    removed_username: str | None,
+) -> ModLog:
+    """
+    Log a moderator being removed from a workspace.
+
+    Not called yet: the app has no way to remove a moderator. Call this
+    before committing when that feature is added.
+    """
+    return log_action(
+        db,
+        action=MODERATOR_REMOVED,
+        content=(
+            f'Removed moderator "{removed_username or removed_account_id}"'
+        ),
+        workspace_id=workspace_id,
+        account_id=removed_by_account_id,
+        details={
+            "moderator": {
+                "account_id": removed_account_id,
+                "username": removed_username,
+            },
+        },
+    )
+
+
 def list_logs(
     db: Session,
     workspace_id: int,

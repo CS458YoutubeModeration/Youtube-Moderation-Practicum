@@ -3,7 +3,7 @@ import hashlib
 import secrets
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -16,11 +16,7 @@ from app.db.models.workspace_member import WorkspaceMember
 from app.db.models.workspace_permission import WorkspacePermission
 from app.db.models.channel import Channel
 from app.services.permission_catalog import PERMISSIONS_BY_KEY
-from app.services.ModLogService import (
-    MODERATOR_ADDED,
-    MODERATOR_REMOVED,
-    log_action,
-)
+from app.services.ModLogService import MODERATOR_ADDED, log_action
 from app.services.permission_service import (
     get_member_permissions,
     has_permission,
@@ -699,82 +695,3 @@ def set_member_permissions(
         ),
         "permissions": normalized,
     }
-
-
-def remove_member(
-    db: Session,
-    account_id: int,
-    workspace_id: int,
-    member_id: int,
-) -> None:
-    """
-    Remove a moderator from a workspace. Only the workspace owner can do this.
-
-    The membership and its channel access and permissions are deleted, so
-    the account can be invited again later. The moderation log keeps the
-    removed moderator's username.
-    """
-    try:
-        get_active_membership(db, account_id, workspace_id)
-    except PermissionError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(exc),
-        ) from exc
-
-    if not is_workspace_owner(db, account_id, workspace_id):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only the workspace owner can remove moderators.",
-        )
-
-    member = db.scalar(
-        select(WorkspaceMember).where(
-            WorkspaceMember.id == member_id,
-            WorkspaceMember.workspace_id == workspace_id,
-            WorkspaceMember.role == "moderator",
-        )
-    )
-    if member is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Moderator not found in this workspace.",
-        )
-
-    removed_account = db.get(Account, member.account_id)
-    removed_username = removed_account.username if removed_account else None
-    removed_account_id = member.account_id
-
-    try:
-        db.execute(
-            delete(WorkspacePermission).where(
-                WorkspacePermission.workspace_member_id == member.id
-            )
-        )
-        db.execute(
-            delete(WorkspaceChannelAccess).where(
-                WorkspaceChannelAccess.workspace_member_id == member.id
-            )
-        )
-        db.delete(member)
-
-        log_action(
-            db,
-            action=MODERATOR_REMOVED,
-            content=(
-                f'Removed moderator "{removed_username or removed_account_id}"'
-            ),
-            workspace_id=workspace_id,
-            account_id=account_id,
-            details={
-                "moderator": {
-                    "account_id": removed_account_id,
-                    "username": removed_username,
-                },
-            },
-        )
-
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
