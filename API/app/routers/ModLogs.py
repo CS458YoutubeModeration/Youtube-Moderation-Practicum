@@ -26,6 +26,8 @@ def get_mod_logs(
         "moderator_removed",
         "channel_added",
         "channel_removed",
+        "comment_reviewed",
+        "comment_unreviewed",
     ] | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),

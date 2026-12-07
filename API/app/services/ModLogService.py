@@ -17,6 +17,8 @@ MODERATOR_ADDED = "moderator_added"
 MODERATOR_REMOVED = "moderator_removed"
 CHANNEL_ADDED = "channel_added"
 CHANNEL_REMOVED = "channel_removed"
+COMMENT_REVIEWED = "comment_reviewed"
+COMMENT_UNREVIEWED = "comment_unreviewed"
 
 LOG_ACTIONS = (
     COMMENT_FLAGGED,
@@ -27,6 +29,8 @@ LOG_ACTIONS = (
     MODERATOR_REMOVED,
     CHANNEL_ADDED,
     CHANNEL_REMOVED,
+    COMMENT_REVIEWED,
+    COMMENT_UNREVIEWED,
 )
 
 SNIPPET_LENGTH = 200
@@ -108,6 +112,35 @@ def log_comment_flag_change(
                 for comment in comments[:MAX_COMMENT_SNIPPETS]
             ],
             "truncated": count > MAX_COMMENT_SNIPPETS,
+        },
+    )
+
+
+def log_comment_review_change(
+    db: Session,
+    *,
+    workspace_id: int,
+    account_id: int | None,
+    reviewed: bool,
+    comment: Comment,
+) -> ModLog:
+    """
+    Log a comment being marked reviewed or unreviewed.
+
+    Marking a comment reviewed also clears its flag, but that is part of
+    the review and is not logged as a separate unflag.
+    """
+    return log_action(
+        db,
+        action=COMMENT_REVIEWED if reviewed else COMMENT_UNREVIEWED,
+        content=(
+            f'Marked 1 comment as {"reviewed" if reviewed else "unreviewed"}'
+        ),
+        workspace_id=workspace_id,
+        account_id=account_id,
+        details={
+            "comment_ids": [comment.id],
+            "comments": [comment_summary(comment)],
         },
     )
 

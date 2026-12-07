@@ -39,6 +39,7 @@ from app.services.permission_service import require_channel_permission
 from app.services.ModLogService import (
     log_bulk_comment_flag_change,
     log_comment_flag_change,
+    log_comment_review_change,
 )
 
 
@@ -355,10 +356,22 @@ def update_comment_review(
         comment_id,
     )
 
+    review_changed = bool(state.is_reviewed) != payload.reviewed
+
     state.is_reviewed = payload.reviewed
 
     if payload.reviewed:
+        # Clearing the flag is part of the review; no unflag entry is logged.
         state.needs_review = False
+
+    if review_changed:
+        log_comment_review_change(
+            db,
+            workspace_id=workspace_id,
+            account_id=current_account.account_id,
+            reviewed=payload.reviewed,
+            comment=comment,
+        )
 
     state.reviewer_account_id = (
         current_account.account_id if payload.reviewed else None
