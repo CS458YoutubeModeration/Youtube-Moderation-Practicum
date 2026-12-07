@@ -144,6 +144,7 @@ def _get_or_create_comment_state(
 
 
 def _serialize_comment(
+    db: Session,
     comment: Comment,
     state: WorkspaceCommentState | None,
 ) -> dict:
@@ -155,6 +156,14 @@ def _serialize_comment(
 
     data.update({
         "is_reviewed": state.is_reviewed if state else False,
+        "reviewer_account_id": state.reviewer_account_id if state else None,
+        "reviewer_username": (
+            db.query(Account.username)
+            .filter(Account.account_id == state.reviewer_account_id)
+            .scalar()
+            if state and state.reviewer_account_id is not None
+            else None
+        ),
         "needs_review": state.needs_review if state else False,
         "is_hidden": state.is_hidden if state else False,
     })
@@ -279,7 +288,7 @@ def get_review_queue(
     )
 
     items = [
-        _serialize_comment(comment, state)
+        _serialize_comment(db, comment, state)
         for comment, state in results
     ]
 
@@ -316,7 +325,7 @@ def get_comment(
         comment_id,
     )
 
-    return _serialize_comment(comment, state)
+    return _serialize_comment(db, comment, state)
 
 
 @router.patch("/{comment_id}/review")
@@ -376,7 +385,7 @@ def update_comment_review(
         db.rollback()
         raise
 
-    return _serialize_comment(comment, state)
+    return _serialize_comment(db, comment, state)
 
 
 @router.patch("/{comment_id}/flag")
@@ -440,7 +449,7 @@ def update_comment_flag(
         db.rollback()
         raise
 
-    return _serialize_comment(comment, state)
+    return _serialize_comment(db, comment, state)
 
 
 @router.get("/{comment_id}/replies")
@@ -529,7 +538,7 @@ def get_comment_replies_route(
     items = []
 
     for reply, state, is_matched in result["rows"]:
-        item = _serialize_comment(reply, state)
+        item = _serialize_comment(db, reply, state)
 
         item.update({
             "is_matched": is_matched,

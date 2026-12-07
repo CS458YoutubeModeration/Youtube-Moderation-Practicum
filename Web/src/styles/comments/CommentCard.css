@@ -190,7 +190,7 @@
 
 .comment-card--reply {
     width: calc(100% - 28px);
-    padding: 12px 16px 16px 12px;
+    padding: 12px 16px 0px 12px;
     border-bottom: 0;
     border-left: 2px solid var(--comment-divider);
 }

@@ -34,6 +34,8 @@ export function normalizeComment(comment) {
 
         needsReview: comment.needs_review ?? false,
         isReviewed: comment.is_reviewed ?? false,
+        reviewerAccountId: comment.reviewer_account_id ?? null,
+        reviewerUsername: comment.reviewer_username ?? null,
 
         parent_id: comment.parent_id ?? null,
         is_matched: comment.is_matched ?? true,
