@@ -12,15 +12,27 @@ const ACTION_OPTIONS = [
     { value: "", label: "All actions" },
     { value: "comment_flagged", label: "Flagged" },
     { value: "comment_unflagged", label: "Unflagged" },
+    { value: "comment_reviewed", label: "Reviewed" },
+    { value: "comment_unreviewed", label: "Unreviewed" },
     { value: "video_excluded", label: "Excluded" },
     { value: "video_included", label: "Included" },
+    { value: "moderator_added", label: "Moderator added" },
+    { value: "moderator_removed", label: "Moderator removed" },
+    { value: "channel_added", label: "Channel added" },
+    { value: "channel_removed", label: "Channel removed" },
 ];
 
 const ACTION_LABELS = {
     comment_flagged: "Flagged",
     comment_unflagged: "Unflagged",
+    comment_reviewed: "Reviewed",
+    comment_unreviewed: "Unreviewed",
     video_excluded: "Excluded",
     video_included: "Included",
+    moderator_added: "Moderator added",
+    moderator_removed: "Moderator removed",
+    channel_added: "Channel added",
+    channel_removed: "Channel removed",
 };
 
 function formatTime(value) {
@@ -154,8 +166,10 @@ function ModerationLog() {
                 <div>
                     <h1>Moderation Log</h1>
                     <p>
-                        A record of comments flagged or unflagged and videos
-                        excluded or included in this workspace.
+                        A record of comments flagged, unflagged, reviewed or
+                        unreviewed, videos
+                        excluded or included, and moderators or channels added
+                        or removed in this workspace.
                     </p>
                 </div>
 

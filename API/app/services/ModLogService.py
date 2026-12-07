@@ -6,19 +6,31 @@ from typing import Any, Iterable
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Account, Comment, ModLog, Video
+from app.db.models import Account, Channel, Comment, ModLog, Video
 
 
 COMMENT_FLAGGED = "comment_flagged"
 COMMENT_UNFLAGGED = "comment_unflagged"
 VIDEO_EXCLUDED = "video_excluded"
 VIDEO_INCLUDED = "video_included"
+MODERATOR_ADDED = "moderator_added"
+MODERATOR_REMOVED = "moderator_removed"
+CHANNEL_ADDED = "channel_added"
+CHANNEL_REMOVED = "channel_removed"
+COMMENT_REVIEWED = "comment_reviewed"
+COMMENT_UNREVIEWED = "comment_unreviewed"
 
 LOG_ACTIONS = (
     COMMENT_FLAGGED,
     COMMENT_UNFLAGGED,
     VIDEO_EXCLUDED,
     VIDEO_INCLUDED,
+    MODERATOR_ADDED,
+    MODERATOR_REMOVED,
+    CHANNEL_ADDED,
+    CHANNEL_REMOVED,
+    COMMENT_REVIEWED,
+    COMMENT_UNREVIEWED,
 )
 
 SNIPPET_LENGTH = 200
@@ -104,6 +116,35 @@ def log_comment_flag_change(
     )
 
 
+def log_comment_review_change(
+    db: Session,
+    *,
+    workspace_id: int,
+    account_id: int | None,
+    reviewed: bool,
+    comment: Comment,
+) -> ModLog:
+    """
+    Log a comment being marked reviewed or unreviewed.
+
+    Marking a comment reviewed also clears its flag, but that is part of
+    the review and is not logged as a separate unflag.
+    """
+    return log_action(
+        db,
+        action=COMMENT_REVIEWED if reviewed else COMMENT_UNREVIEWED,
+        content=(
+            f'Marked 1 comment as {"reviewed" if reviewed else "unreviewed"}'
+        ),
+        workspace_id=workspace_id,
+        account_id=account_id,
+        details={
+            "comment_ids": [comment.id],
+            "comments": [comment_summary(comment)],
+        },
+    )
+
+
 def log_bulk_comment_flag_change(
     db: Session,
     *,
@@ -157,6 +198,69 @@ def log_bulk_comment_flag_change(
             "bulk": True,
             "comment_ids": [comment.id for comment in comments],
             "videos": videos,
+        },
+    )
+
+
+def log_moderator_removed(
+    db: Session,
+    *,
+    workspace_id: int,
+    removed_by_account_id: int | None,
+    removed_account_id: int,
+    removed_username: str | None,
+) -> ModLog:
+    """
+    Log a moderator being removed from a workspace.
+
+    Not called yet: the app has no way to remove a moderator. Call this
+    before committing when that feature is added.
+    """
+    return log_action(
+        db,
+        action=MODERATOR_REMOVED,
+        content=(
+            f'Removed moderator "{removed_username or removed_account_id}"'
+        ),
+        workspace_id=workspace_id,
+        account_id=removed_by_account_id,
+        details={
+            "moderator": {
+                "account_id": removed_account_id,
+                "username": removed_username,
+            },
+        },
+    )
+
+
+def log_channel_change(
+    db: Session,
+    *,
+    workspace_id: int,
+    account_id: int | None,
+    added: bool,
+    channel_id: str,
+    channel: Channel | None = None,
+) -> ModLog:
+    """Log a channel being added to or removed from a workspace."""
+    channel = channel or db.get(Channel, channel_id)
+    channel_name = channel.channel_name if channel else None
+
+    return log_action(
+        db,
+        action=CHANNEL_ADDED if added else CHANNEL_REMOVED,
+        content=(
+            f'{"Added" if added else "Removed"} channel '
+            f'"{channel_name or channel_id}"'
+        ),
+        workspace_id=workspace_id,
+        account_id=account_id,
+        details={
+            "channel": {
+                "id": channel_id,
+                "name": channel_name,
+                "url": channel.channel_url if channel else None,
+            },
         },
     )
 

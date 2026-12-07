@@ -16,6 +16,7 @@ from app.db.models.workspace_member import WorkspaceMember
 from app.db.models.workspace_permission import WorkspacePermission
 from app.db.models.channel import Channel
 from app.services.permission_catalog import PERMISSIONS_BY_KEY
+from app.services.ModLogService import MODERATOR_ADDED, log_action
 from app.services.permission_service import (
     get_member_permissions,
     has_permission,
@@ -462,6 +463,35 @@ def accept_invitation(
 
         invitation.accepted_by_account_id = account_id
         invitation.accepted_at = datetime.now(timezone.utc)
+
+        new_moderator = db.get(Account, account_id)
+        inviter = db.get(Account, invitation.created_by_account_id)
+        new_username = new_moderator.username if new_moderator else None
+        inviter_username = inviter.username if inviter else None
+
+        log_action(
+            db,
+            action=MODERATOR_ADDED,
+            content=(
+                f'Added moderator "{new_username or account_id}"'
+                + (f" (invited by {inviter_username})" if inviter_username else "")
+            ),
+            workspace_id=invitation.workspace_id,
+            # "By" is whoever created the invite link.
+            account_id=invitation.created_by_account_id,
+            details={
+                "moderator": {
+                    "account_id": account_id,
+                    "username": new_username,
+                },
+                "invited_by": {
+                    "account_id": invitation.created_by_account_id,
+                    "username": inviter_username,
+                },
+                "invitation_id": invitation.id,
+            },
+        )
+
         db.commit()
     except IntegrityError as exc:
         db.rollback()
