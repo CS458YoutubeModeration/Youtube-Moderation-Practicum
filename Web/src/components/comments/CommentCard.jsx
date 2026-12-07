@@ -15,6 +15,7 @@ function CommentCard({
     hasReplies = false,
     onToggleReviewed,
     onToggleFlag,
+    statusDisabled = false,
     onRefresh,
     onFilterByVideo,
     onFilterByAuthor,
@@ -158,7 +159,7 @@ function CommentCard({
                             event.target.checked
                         )
                     }
-                    disabled={!onToggleReviewed}
+                    disabled={!onToggleReviewed || statusDisabled}
                     aria-label={`Mark comment by ${author} as reviewed`}
                     title="Mark as reviewed"
                 />
@@ -247,6 +248,7 @@ function CommentCard({
                                 onClick={() =>
                                     onToggleFlag(comment, !needsReview)
                                 }
+                                disabled={statusDisabled}
                                 aria-label={
                                     needsReview
                                         ? "Remove review flag"
