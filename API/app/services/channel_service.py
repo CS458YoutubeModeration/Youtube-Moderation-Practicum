@@ -20,6 +20,7 @@ from app.services.workspace_access import (
     get_accessible_channel_ids,
 )
 from app.services.permission_service import require_permission
+from app.services.ModLogService import log_channel_change
 from app.services.youtube_key_service import (
     MissingYouTubeApiKeyError,
     get_workspace_api_key,
@@ -381,6 +382,14 @@ def add_channel(
                     can_access=True,
                 )
             )
+        log_channel_change(
+            db,
+            workspace_id=workspace_id,
+            account_id=account_id,
+            added=True,
+            channel_id=channel_id,
+            channel=channel,
+        )
         db.commit()
         db.refresh(channel)
     except IntegrityError as exc:
@@ -431,6 +440,13 @@ def remove_channel(
 
         # Do not delete Channel. Its videos and comments are shared data.
         db.delete(association)
+        log_channel_change(
+            db,
+            workspace_id=workspace_id,
+            account_id=account_id,
+            added=False,
+            channel_id=channel_id,
+        )
         db.commit()
     except Exception:
         db.rollback()

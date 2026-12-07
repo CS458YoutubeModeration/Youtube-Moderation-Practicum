@@ -6,7 +6,7 @@ from typing import Any, Iterable
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Account, Comment, ModLog, Video
+from app.db.models import Account, Channel, Comment, ModLog, Video
 
 
 COMMENT_FLAGGED = "comment_flagged"
@@ -15,6 +15,8 @@ VIDEO_EXCLUDED = "video_excluded"
 VIDEO_INCLUDED = "video_included"
 MODERATOR_ADDED = "moderator_added"
 MODERATOR_REMOVED = "moderator_removed"
+CHANNEL_ADDED = "channel_added"
+CHANNEL_REMOVED = "channel_removed"
 
 LOG_ACTIONS = (
     COMMENT_FLAGGED,
@@ -23,6 +25,8 @@ LOG_ACTIONS = (
     VIDEO_INCLUDED,
     MODERATOR_ADDED,
     MODERATOR_REMOVED,
+    CHANNEL_ADDED,
+    CHANNEL_REMOVED,
 )
 
 SNIPPET_LENGTH = 200
@@ -191,6 +195,38 @@ def log_moderator_removed(
             "moderator": {
                 "account_id": removed_account_id,
                 "username": removed_username,
+            },
+        },
+    )
+
+
+def log_channel_change(
+    db: Session,
+    *,
+    workspace_id: int,
+    account_id: int | None,
+    added: bool,
+    channel_id: str,
+    channel: Channel | None = None,
+) -> ModLog:
+    """Log a channel being added to or removed from a workspace."""
+    channel = channel or db.get(Channel, channel_id)
+    channel_name = channel.channel_name if channel else None
+
+    return log_action(
+        db,
+        action=CHANNEL_ADDED if added else CHANNEL_REMOVED,
+        content=(
+            f'{"Added" if added else "Removed"} channel '
+            f'"{channel_name or channel_id}"'
+        ),
+        workspace_id=workspace_id,
+        account_id=account_id,
+        details={
+            "channel": {
+                "id": channel_id,
+                "name": channel_name,
+                "url": channel.channel_url if channel else None,
             },
         },
     )
