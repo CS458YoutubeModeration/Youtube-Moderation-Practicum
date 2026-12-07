@@ -493,6 +493,14 @@ function Comments() {
                 needs_review:
                     comment.needs_review ?? comment.needsReview ?? false,
             };
+
+            // Keep "Reviewed By" in sync when the reviewer is known.
+            if ("reviewer_account_id" in comment) {
+                byId[comment.id].reviewer_account_id =
+                    comment.reviewer_account_id;
+                byId[comment.id].reviewer_username =
+                    comment.reviewer_username ?? null;
+            }
         }
 
         setCommentStatusUpdate({

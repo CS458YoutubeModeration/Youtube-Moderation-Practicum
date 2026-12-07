@@ -1454,7 +1454,24 @@ def update_selected_comment_status(
             "id": comment_id,
             "needs_review": bool(state.needs_review),
             "is_reviewed": bool(state.is_reviewed),
+            "reviewer_account_id": state.reviewer_account_id,
         })
+
+    reviewer_ids = {
+        item["reviewer_account_id"]
+        for item in results
+        if item["reviewer_account_id"] is not None
+    }
+    reviewer_names = dict(
+        db.query(Account.account_id, Account.username)
+        .filter(Account.account_id.in_(reviewer_ids))
+        .all()
+    ) if reviewer_ids else {}
+
+    for item in results:
+        item["reviewer_username"] = reviewer_names.get(
+            item["reviewer_account_id"]
+        )
 
     return {
         "action": action,
