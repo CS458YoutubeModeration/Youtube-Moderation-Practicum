@@ -723,6 +723,112 @@
     text-align: center;
 }
 
+
+
+/* Confirmation modal overlay */
+.confirmation-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-4);
+    background: rgba(0, 0, 0, 0.7);
+}
+
+/* Confirmation dialog */
+.confirmation-dialog {
+    width: 100%;
+    max-width: 560px;
+    padding: var(--space-5);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    border: var(--border-width) solid var(--border-color);
+    border-radius: var(--radius-md);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+}
+
+/* Dialog heading */
+.confirmation-dialog h2 {
+    margin: 0 0 var(--space-4);
+    color: var(--text-primary);
+    font-size: var(--text-h2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--line-height-heading);
+}
+
+/* Dialog paragraphs */
+.confirmation-dialog p {
+    margin: 0 0 var(--space-4);
+    color: var(--text-primary);
+    font-size: var(--font-body);
+    line-height: var(--line-height-body);
+}
+
+.confirmation-dialog .confirmation-warning {
+    margin-bottom: var(--space-5);
+    color: var(--text-muted);
+}
+
+/* Action buttons */
+.confirmation-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+}
+
+.confirmation-actions button {
+    min-height: 40px;
+    padding: var(--space-2) var(--space-4);
+    border: var(--border-width) solid transparent;
+    border-radius: var(--radius-md);
+    font-family: inherit;
+    font-size: var(--font-body);
+    font-weight: var(--weight-medium);
+    cursor: pointer;
+    transition:
+        background-color var(--transition-speed) ease,
+        border-color var(--transition-speed) ease,
+        color var(--transition-speed) ease;
+}
+
+/* Cancel button */
+/* Cancel button */
+.confirmation-cancel {
+    background: transparent;
+    color: var(--text-primary);
+    border-color: transparent;
+}
+
+.confirmation-cancel:hover {
+    background: var(--bg-tertiary);
+}
+
+/* Log out button */
+.confirmation-danger {
+    background: var(--accent);
+    color: #ffffff;
+}
+
+.confirmation-danger:hover {
+    background: var(--accent-hover);
+}
+
+/* Keyboard focus */
+.confirmation-actions button:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    .confirmation-actions button {
+        transition: none;
+    }
+}
+
 @media (max-width: 700px) {
     .notification-dropdown {
         right: -8px;
@@ -738,3 +844,4 @@
         gap: 0;
     }
 }
+

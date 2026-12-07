@@ -1,5 +1,6 @@
 // src/components/comments/CommentCard.jsx
 import { useMemo } from "react";
+import { useAuth } from "../../contexts/AuthContext";
 import ContextMenu from "../ContextMenu";
 import "../../styles/comments/CommentCard.css";
 
@@ -23,6 +24,7 @@ function CommentCard({
     onFilterByAuthor,
     onOpenOnYouTube,
 }) {
+    const { account } = useAuth();
     const authorName =
         comment.authorName ??
         comment.author_display_name ??
@@ -69,6 +71,15 @@ function CommentCard({
         comment.is_reviewed ??
         comment.isReviewed ??
         false;
+    const reviewerAccountId =
+        comment.reviewer_account_id ?? comment.reviewerAccountId;
+    const reviewerUsername =
+        comment.reviewer_username ?? comment.reviewerUsername;
+    const reviewedBy = isReviewed
+        ? (reviewerAccountId != null && String(reviewerAccountId) === String(account?.account_id)
+            ? "You"
+            : reviewerUsername)
+        : null;
 
     const isHidden =
         comment.isHidden ??
@@ -307,6 +318,9 @@ function CommentCard({
                         <span aria-hidden="true">♥</span>{" "}
                         {likeCount} likes
                     </span>
+                    {reviewedBy && (
+                        <span>Reviewed By: {reviewedBy}</span>
+                    )}
                 </div>
 
                 <div className="comment-card__statuses">

@@ -1,3 +1,4 @@
+
 // src/components/Navbar.jsx
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
@@ -45,6 +46,7 @@ function formatNotificationTime(timestamp) {
 
 function Navbar({ sidebarCollapsed, toggleSidebar }) {
     const { account, logout } = useAuth();
+
     const {
         notifications,
         unreadCount,
@@ -64,6 +66,8 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
 
     const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
     const [notificationsOpen, setNotificationsOpen] = useState(false);
+    const [logoutConfirmationOpen, setLogoutConfirmationOpen] = useState(false);
+
     const notificationMenuRef = useRef(null);
     const notificationButtonRef = useRef(null);
 
@@ -83,6 +87,24 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
         setWorkspaceMenuOpen(false);
     }
 
+    // Close logout confirmation with Escape
+    useEffect(() => {
+        if (!logoutConfirmationOpen) return undefined;
+
+        function handleKeyDown(event) {
+            if (event.key === "Escape") {
+                setLogoutConfirmationOpen(false);
+            }
+        }
+
+        document.addEventListener("keydown", handleKeyDown);
+
+        return () => {
+            document.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [logoutConfirmationOpen]);
+
+    // Handle notification dropdown interactions
     useEffect(() => {
         if (!notificationsOpen) return undefined;
 
@@ -160,6 +182,7 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
                                 alt=""
                                 className="Notification-Bell-Icon"
                             />
+
                             {unreadCount > 0 && (
                                 <span
                                     className="notification-badge"
@@ -186,6 +209,7 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
                                                 : `${unreadCount} unread`}
                                         </p>
                                     </div>
+
                                     <div className="notification-dropdown-actions">
                                         <button
                                             type="button"
@@ -194,6 +218,7 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
                                         >
                                             Mark all read
                                         </button>
+
                                         <button
                                             type="button"
                                             onClick={clearNotifications}
@@ -232,10 +257,12 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
                                                         className={`notification-status-dot severity-${notification.severity}`}
                                                         aria-hidden="true"
                                                     />
+
                                                     <span className="notification-entry-copy">
                                                         <span className="notification-message">
                                                             {notification.message}
                                                         </span>
+
                                                         <time
                                                             className="notification-time"
                                                             dateTime={new Date(
@@ -273,7 +300,9 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
                         <button
                             className="logout-button"
                             type="button"
-                            onClick={handleLogout}
+                            onClick={() => setLogoutConfirmationOpen(true)}
+                            aria-haspopup="dialog"
+                            aria-expanded={logoutConfirmationOpen}
                         >
                             Log out
                         </button>
@@ -364,6 +393,7 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
                             {workspaceError ? (
                                 <div className="workspace-dropdown-message">
                                     <span>{workspaceError}</span>
+
                                     <button
                                         type="button"
                                         onClick={() => refreshWorkspaces()}
@@ -388,10 +418,11 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
                                         aria-selected={
                                             workspace.id === activeWorkspace?.id
                                         }
-                                        className={`workspace-option${workspace.id === activeWorkspace?.id
+                                        className={`workspace-option${
+                                            workspace.id === activeWorkspace?.id
                                                 ? " active"
                                                 : ""
-                                            }`}
+                                        }`}
                                         onClick={() =>
                                             handleWorkspaceSelect(workspace.id)
                                         }
@@ -418,6 +449,54 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
                     )}
                 </div>
             </aside>
+
+            {/* Logout confirmation modal */}
+            {logoutConfirmationOpen && (
+                <div
+                    className="confirmation-overlay"
+                    onClick={() => setLogoutConfirmationOpen(false)}
+                >
+                    <section
+                        className="confirmation-dialog"
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby="logout-confirmation-title"
+                        aria-describedby="logout-confirmation-description"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <h2 id="logout-confirmation-title">
+                            Log out?
+                        </h2>
+
+                        <p id="logout-confirmation-description">
+                            You are about to log out of your ChannelSide account.
+                        </p>
+
+                        <p className="confirmation-warning">
+                            You will need to sign in again to access your
+                            moderation workspace.
+                        </p>
+
+                        <div className="confirmation-actions">
+                            <button
+                                type="button"
+                                className="confirmation-cancel"
+                                onClick={() => setLogoutConfirmationOpen(false)}
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                type="button"
+                                className="confirmation-danger"
+                                onClick={handleLogout}
+                            >
+                                Log out
+                            </button>
+                        </div>
+                    </section>
+                </div>
+            )}
         </>
     );
 }

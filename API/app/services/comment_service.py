@@ -6,6 +6,7 @@ from sqlalchemy import func, or_, and_, not_
 from sqlalchemy.orm import Session, aliased
 
 from app.db.models.comment import Comment
+from app.db.models.account import Account
 from app.db.models.video import Video
 from app.db.models.workspace_comment_state import WorkspaceCommentState
 
@@ -489,6 +490,16 @@ def _add_response_metadata(
         included_ids,
         workspace_id,
     )
+    reviewer_ids = {
+        state.reviewer_account_id
+        for state in states.values()
+        if state.reviewer_account_id is not None
+    }
+    reviewer_names = dict(
+        db.query(Account.account_id, Account.username)
+        .filter(Account.account_id.in_(reviewer_ids))
+        .all()
+    ) if reviewer_ids else {}
 
     items = []
 
@@ -519,6 +530,8 @@ def _add_response_metadata(
                 "published_at": comment.published_at,
                 "updated_at": comment.updated_at,
                 "is_reviewed": state.is_reviewed if state else False,
+                "reviewer_account_id": state.reviewer_account_id if state else None,
+                "reviewer_username": reviewer_names.get(state.reviewer_account_id) if state else None,
                 "needs_review": state.needs_review if state else False,
                 "is_hidden": state.is_hidden if state else False,
                 "is_matched": comment.id in matched_ids,
