@@ -92,7 +92,7 @@ function ChannelCard({
                             },
                             ...(canRescan ? [{
                                 id: "rescan",
-                                label: "Re-scan videos",
+                                label: "Update",
                                 onClick: onRescan,
                             }] : []),
                             {

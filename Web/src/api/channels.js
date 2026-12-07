@@ -22,6 +22,9 @@ function mapChannel(channel) {
             channel.estimated_comment_thread_pages ?? null,
         videosMissingCommentCount:
             channel.videos_missing_comment_count ?? 0,
+        recentVideoCount: channel.recent_video_count ?? 0,
+        recentEstimatedCommentThreadPages:
+            channel.recent_estimated_comment_thread_pages ?? 0,
     };
 }
 

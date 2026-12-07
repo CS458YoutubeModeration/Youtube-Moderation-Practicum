@@ -22,6 +22,7 @@ from app.services.scan_operations.videos import (
 )
 from app.services.scan_operations.comments import (
     refresh_channel_comments,
+    refresh_recent_channel_comments,
 )
 
 
@@ -29,6 +30,7 @@ OPERATIONS = {
     "channel_info": refresh_channel_information,
     "video_info": refresh_video_information,
     "comment_info": refresh_channel_comments,
+    "recent_comment_info": refresh_recent_channel_comments,
 }
 
 

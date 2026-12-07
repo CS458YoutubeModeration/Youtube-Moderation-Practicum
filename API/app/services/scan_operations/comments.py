@@ -1,6 +1,6 @@
 # app/services/scan_operations/comments.py
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from googleapiclient.errors import HttpError
 from sqlalchemy import select
@@ -191,19 +191,54 @@ def sync_video_comments(
     return result
 
 
+RECENT_COMMENT_SCAN_DAYS = 7
+
+
 def refresh_channel_comments(
     db: Session,
     channel_id: str,
     api_key: str,
+) -> dict:
+    return _refresh_comments_for_videos(db, channel_id, api_key)
+
+
+def refresh_recent_channel_comments(
+    db: Session,
+    channel_id: str,
+    api_key: str,
+    days: int = RECENT_COMMENT_SCAN_DAYS,
+) -> dict:
+    """Scan comments only on videos published within the last `days` days."""
+    since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(
+        days=days
+    )
+    result = _refresh_comments_for_videos(
+        db,
+        channel_id,
+        api_key,
+        published_since=since,
+    )
+    result["since"] = since.isoformat()
+    return result
+
+
+def _refresh_comments_for_videos(
+    db: Session,
+    channel_id: str,
+    api_key: str,
+    published_since: datetime | None = None,
 ) -> dict:
     channel = db.get(Channel, channel_id)
 
     if channel is None:
         raise ValueError(f"Channel not found: {channel_id}")
 
-    videos = db.scalars(
-        select(Video).where(Video.channel_id == channel_id)
-    ).all()
+    query = select(Video).where(Video.channel_id == channel_id)
+
+    if published_since is not None:
+        query = query.where(Video.published_at >= published_since)
+
+    videos = db.scalars(query).all()
 
     result = {
         "channel_id": channel_id,

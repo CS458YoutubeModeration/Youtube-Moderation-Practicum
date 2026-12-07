@@ -56,21 +56,59 @@ function ScanSelectionModal({
     const enabledOptions = options.filter((option) => !option.disabled);
     const enabledOptionIds = enabledOptions.map((option) => option.id);
 
+    // Options sharing an exclusiveGroup can't be selected together.
+    // "Select all" picks only the first option of each group.
+    const selectAllIds = enabledOptions
+        .filter((option, index) =>
+            !option.exclusiveGroup ||
+            enabledOptions.findIndex(
+                (other) => other.exclusiveGroup === option.exclusiveGroup
+            ) === index
+        )
+        .map((option) => option.id);
+
+    function getGroupMateIds(optionId) {
+        const group = options.find((option) => option.id === optionId)
+            ?.exclusiveGroup;
+
+        if (!group) return [];
+
+        return options
+            .filter((option) =>
+                option.exclusiveGroup === group && option.id !== optionId
+            )
+            .map((option) => option.id);
+    }
+
     const selectedEnabledCount = enabledOptionIds.filter((id) =>
         selectedIds.includes(id)
     ).length;
     const quotaEstimate = getQuotaEstimate?.(selectedIds) ?? null;
 
+    // A group counts as filled when any one of its options is selected.
     const allSelected =
-        enabledOptionIds.length > 0 &&
-        selectedEnabledCount === enabledOptionIds.length;
+        selectAllIds.length > 0 &&
+        selectAllIds.every((id) =>
+            selectedIds.includes(id) ||
+            getGroupMateIds(id).some((mateId) =>
+                selectedIds.includes(mateId) &&
+                enabledOptionIds.includes(mateId)
+            )
+        );
 
     function handleToggle(optionId) {
-        setSelectedIds((current) =>
-            current.includes(optionId)
-                ? current.filter((id) => id !== optionId)
-                : [...current, optionId]
-        );
+        setSelectedIds((current) => {
+            if (current.includes(optionId)) {
+                return current.filter((id) => id !== optionId);
+            }
+
+            const groupMateIds = getGroupMateIds(optionId);
+
+            return [
+                ...current.filter((id) => !groupMateIds.includes(id)),
+                optionId,
+            ];
+        });
     }
 
     function handleSelectAll() {
@@ -79,7 +117,14 @@ function ScanSelectionModal({
                 return current.filter((id) => !enabledOptionIds.includes(id));
             }
 
-            return [...new Set([...current, ...enabledOptionIds])];
+            const replacedIds = selectAllIds.flatMap(getGroupMateIds);
+
+            return [
+                ...new Set([
+                    ...current.filter((id) => !replacedIds.includes(id)),
+                    ...selectAllIds,
+                ]),
+            ];
         });
     }
 
@@ -127,7 +172,7 @@ function ScanSelectionModal({
 
                 <Box className="scan-selection-controls">
                     <Typography className="text-secondary">
-                        {selectedEnabledCount} of {enabledOptionIds.length} selected
+                        {selectedEnabledCount} of {selectAllIds.length} selected
                     </Typography>
 
                     <Button
