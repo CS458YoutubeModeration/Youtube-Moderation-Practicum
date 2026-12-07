@@ -10,6 +10,7 @@ import FlagResultsModal from "../components/modals/FlagResultsModal";
 import ConfirmationModal from "../components/modals/ConfirmationModal";
 
 import CommentList from "../components/comments/CommentList";
+import CommentStatusCursor from "../components/comments/CommentStatusCursor";
 import "../styles/ManagementPage.css";
 import "../styles/ManagementFilters.css";
 
@@ -121,14 +122,16 @@ function Comments() {
 
             const flagged = action === "flag";
 
-            const response = await bulkFlagComments({
-                workspaceId: activeWorkspaceId,
-                scope: "comments",
-                flagged,
-                filters: appliedFilters,
-                includeParents,
-                includeReplies,
-            });
+            const response = await runStatusSave(() =>
+                bulkFlagComments({
+                    workspaceId: activeWorkspaceId,
+                    scope: "comments",
+                    flagged,
+                    filters: appliedFilters,
+                    includeParents,
+                    includeReplies,
+                })
+            );
 
             setResult((previous) => ({
                 ...previous,
@@ -187,6 +190,21 @@ function Comments() {
         page: 1,
         page_size: 24,
     });
+    const [commentStatusUpdate, setCommentStatusUpdate] = useState(null);
+    const [pendingStatusSaves, setPendingStatusSaves] = useState(0);
+
+    useEffect(() => {
+        if (!commentStatusUpdate) return undefined;
+
+        const revision = commentStatusUpdate.revision;
+        const timeoutId = window.setTimeout(() => {
+            setCommentStatusUpdate((current) =>
+                current?.revision === revision ? null : current
+            );
+        }, 0);
+
+        return () => window.clearTimeout(timeoutId);
+    }, [commentStatusUpdate]);
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -454,12 +472,51 @@ function Comments() {
         []
     );
 
-    const saveCommentReviewed = async (comment, reviewed) => {
+    const publishCommentStatusUpdate = useCallback((comment) => {
+        setCommentStatusUpdate({
+            id: comment.id,
+            is_reviewed: comment.is_reviewed ?? comment.isReviewed ?? false,
+            needs_review: comment.needs_review ?? comment.needsReview ?? false,
+            revision: Date.now(),
+        });
+    }, []);
+
+    const runStatusSave = useCallback(async (save) => {
+        setPendingStatusSaves((count) => count + 1);
+
         try {
-            const updatedComment = await markCommentReviewed(
-                comment.id,
-                reviewed,
-                activeWorkspaceId
+            return await save();
+        } finally {
+            setPendingStatusSaves((count) => Math.max(0, count - 1));
+        }
+    }, []);
+
+    const saveCommentReviewed = async (comment, reviewed) => {
+        const previousStatus = {
+            id: comment.id,
+            is_reviewed: comment.is_reviewed ?? comment.isReviewed ?? false,
+            needs_review: comment.needs_review ?? comment.needsReview ?? false,
+        };
+        const optimisticComment = {
+            ...comment,
+            is_reviewed: reviewed,
+            isReviewed: reviewed,
+            ...(reviewed
+                ? { needs_review: false, needsReview: false }
+                : {}),
+        };
+
+        // Update the visible result list before the request reaches the API.
+        updateResultComment(optimisticComment);
+        publishCommentStatusUpdate(optimisticComment);
+
+        try {
+            const updatedComment = await runStatusSave(() =>
+                markCommentReviewed(
+                    comment.id,
+                    reviewed,
+                    activeWorkspaceId
+                )
             );
 
             notify(
@@ -472,6 +529,7 @@ function Comments() {
             );
 
             updateResultComment(updatedComment);
+            publishCommentStatusUpdate(updatedComment);
             return updatedComment;
         } catch (err) {
             console.error(
@@ -479,12 +537,15 @@ function Comments() {
                 err
             );
 
+            updateResultComment(previousStatus);
+            publishCommentStatusUpdate(previousStatus);
             setError("Failed to update comment review status.");
+            notify("Failed to update comment review status.", "error", 3000);
             throw err;
         }
     };
 
-    const handleToggleReviewed = async (comment, reviewed) => {
+    const handleToggleReviewed = (comment, reviewed) => {
         const isFlagged =
             comment.needs_review ??
             comment.needsReview ??
@@ -496,31 +557,58 @@ function Comments() {
             !skipFlaggedReviewConfirmation
         ) {
             setReviewConfirmation({ comment, reviewed });
-            return;
+            // The confirmation may still be cancelled, so do not update yet.
+            return null;
         }
 
         return saveCommentReviewed(comment, reviewed);
     };
 
-    const handleToggleFlag = async (comment, flagged) => {
-        try {
-            const updatedComment = await flagComment(
-                comment.id,
-                flagged,
-                activeWorkspaceId
-            );
+    const handleToggleFlag = (comment, flagged) => {
+        const previousStatus = {
+            id: comment.id,
+            is_reviewed: comment.is_reviewed ?? comment.isReviewed ?? false,
+            needs_review: comment.needs_review ?? comment.needsReview ?? false,
+        };
+        const optimisticComment = {
+            ...comment,
+            needs_review: flagged,
+            needsReview: flagged,
+            ...(flagged
+                ? { is_reviewed: false, isReviewed: false }
+                : {}),
+        };
 
-            updateResultComment(updatedComment);
-            return updatedComment;
-        } catch (err) {
-            console.error(
-                "Failed to update comment flag:",
-                err
-            );
+        // Reflect the flag change immediately while the server saves it.
+        updateResultComment(optimisticComment);
+        publishCommentStatusUpdate(optimisticComment);
 
-            setError("Failed to update comment flag.");
-            throw err;
-        }
+        return (async () => {
+            try {
+                const updatedComment = await runStatusSave(() =>
+                    flagComment(
+                        comment.id,
+                        flagged,
+                        activeWorkspaceId
+                    )
+                );
+
+                updateResultComment(updatedComment);
+                publishCommentStatusUpdate(updatedComment);
+                return updatedComment;
+            } catch (err) {
+                console.error(
+                    "Failed to update comment flag:",
+                    err
+                );
+
+                updateResultComment(previousStatus);
+                publishCommentStatusUpdate(previousStatus);
+                setError("Failed to update comment flag.");
+                notify("Failed to update comment flag.", "error", 3000);
+                throw err;
+            }
+        })();
     };
 
     const handleRefreshComment = useCallback(async (comment) => {
@@ -706,6 +794,7 @@ function Comments() {
 
     return (
         <main className="management-page">
+            <CommentStatusCursor busy={pendingStatusSaves > 0} />
             <header className="management-page__header">
                 <div>
                     <h1>Comment Search</h1>
@@ -1063,6 +1152,7 @@ function Comments() {
                         <CommentList
                             comments={result.items}
                             bulkFlagUpdate={bulkFlagUpdate}
+                            commentStatusUpdate={commentStatusUpdate}
                             onToggleReviewed={handleToggleReviewed}
                             onToggleFlag={handleToggleFlag}
                             onRefresh={handleRefreshComment}

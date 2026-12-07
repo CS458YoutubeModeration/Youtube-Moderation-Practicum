@@ -27,6 +27,7 @@ function sortReplies(replies) {
 function CommentThread({
     comment,
     bulkFlagUpdate,
+    commentStatusUpdate,
     depth = 0,
     onToggleReviewed,
     onToggleFlag,
@@ -48,12 +49,23 @@ function CommentThread({
     );
 
     const [loadingReplies, setLoadingReplies] = useState(false);
+    const [savingStatus, setSavingStatus] = useState(false);
     const [replyError, setReplyError] = useState(null);
     const [displayComment, setDisplayComment] = useState(comment);
 
     useEffect(() => {
         setDisplayComment(comment);
     }, [comment]);
+
+    useEffect(() => {
+        if (!commentStatusUpdate || commentStatusUpdate.id !== comment.id) {
+            return;
+        }
+
+        setDisplayComment((current) =>
+            mergeCommentUpdate(current, commentStatusUpdate)
+        );
+    }, [comment.id, commentStatusUpdate]);
 
     function shouldUpdateBulkFlag(comment, includeParents, includeReplies) {
         if (comment.is_matched) {
@@ -233,27 +245,100 @@ function CommentThread({
     };
 
     const handleToggleReviewed = async (targetComment, reviewed) => {
-        const updated = await onToggleReviewed?.(targetComment, reviewed);
+        const previous = {
+            id: displayComment.id,
+            is_reviewed:
+                displayComment.is_reviewed ?? displayComment.isReviewed ?? false,
+            needs_review:
+                displayComment.needs_review ?? displayComment.needsReview ?? false,
+        };
+        let request;
 
-        if (updated) {
-            setDisplayComment((current) =>
-                mergeCommentUpdate(current, updated)
-            );
+        try {
+            request = onToggleReviewed?.(targetComment, reviewed);
+        } catch {
+            return;
         }
 
-        return updated;
+        // A null result means the parent opened a confirmation dialog.
+        if (!request) return;
+
+        const optimistic = {
+            ...targetComment,
+            is_reviewed: reviewed,
+            isReviewed: reviewed,
+            ...(reviewed
+                ? { needs_review: false, needsReview: false }
+                : {}),
+        };
+
+        setSavingStatus(true);
+        setDisplayComment((current) =>
+            mergeCommentUpdate(current, optimistic)
+        );
+
+        try {
+            const updated = await request;
+            if (updated) {
+                setDisplayComment((current) =>
+                    mergeCommentUpdate(current, updated)
+                );
+            }
+        } catch {
+            setDisplayComment((current) =>
+                mergeCommentUpdate(current, previous)
+            );
+        } finally {
+            setSavingStatus(false);
+        }
     };
 
     const handleToggleFlag = async (targetComment, flagged) => {
-        const updated = await onToggleFlag?.(targetComment, flagged);
+        const previous = {
+            id: displayComment.id,
+            is_reviewed:
+                displayComment.is_reviewed ?? displayComment.isReviewed ?? false,
+            needs_review:
+                displayComment.needs_review ?? displayComment.needsReview ?? false,
+        };
+        let request;
 
-        if (updated) {
-            setDisplayComment((current) =>
-                mergeCommentUpdate(current, updated)
-            );
+        try {
+            request = onToggleFlag?.(targetComment, flagged);
+        } catch {
+            return;
         }
 
-        return updated;
+        if (!request) return;
+
+        const optimistic = {
+            ...targetComment,
+            needs_review: flagged,
+            needsReview: flagged,
+            ...(flagged
+                ? { is_reviewed: false, isReviewed: false }
+                : {}),
+        };
+
+        setSavingStatus(true);
+        setDisplayComment((current) =>
+            mergeCommentUpdate(current, optimistic)
+        );
+
+        try {
+            const updated = await request;
+            if (updated) {
+                setDisplayComment((current) =>
+                    mergeCommentUpdate(current, updated)
+                );
+            }
+        } catch {
+            setDisplayComment((current) =>
+                mergeCommentUpdate(current, previous)
+            );
+        } finally {
+            setSavingStatus(false);
+        }
     };
 
     function mergeCommentUpdate(current, updated) {
@@ -310,6 +395,7 @@ function CommentThread({
                     onToggleFlag={
                         onToggleFlag ? handleToggleFlag : undefined
                     }
+                    statusDisabled={savingStatus}
                     onRefresh={onRefresh}
                     onFilterByVideo={onFilterByVideo}
                     onFilterByAuthor={onFilterByAuthor}
@@ -344,6 +430,7 @@ function CommentThread({
                             key={reply.id}
                             comment={reply}
                             bulkFlagUpdate={bulkFlagUpdate}
+                            commentStatusUpdate={commentStatusUpdate}
                             depth={depth + 1}
                             onToggleReviewed={onToggleReviewed}
                             onToggleFlag={onToggleFlag}

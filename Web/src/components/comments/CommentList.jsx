@@ -34,6 +34,7 @@ export function buildCommentTree(comments = []) {
 function CommentList({
     comments = [],
     bulkFlagUpdate,
+    commentStatusUpdate,
     onToggleReviewed,
     onToggleFlag,
     onRefresh,
@@ -59,6 +60,7 @@ function CommentList({
                     key={thread.id}
                     comment={thread}
                     bulkFlagUpdate={bulkFlagUpdate}
+                    commentStatusUpdate={commentStatusUpdate}
                     depth={0}
                     onToggleReviewed={onToggleReviewed}
                     onToggleFlag={onToggleFlag}
