@@ -29,6 +29,10 @@ export async function setModeratorPermissions(
     return response.data;
 }
 
+export async function removeWorkspaceMember(workspaceId, memberId) {
+    await api.delete(`/workspaces/${workspaceId}/members/${memberId}`);
+}
+
 export async function createWorkspaceInvitation(
     workspaceId,
     expiresInDays,

@@ -14,6 +14,8 @@ const ACTION_OPTIONS = [
     { value: "comment_unflagged", label: "Unflagged" },
     { value: "video_excluded", label: "Excluded" },
     { value: "video_included", label: "Included" },
+    { value: "moderator_added", label: "Moderator added" },
+    { value: "moderator_removed", label: "Moderator removed" },
 ];
 
 const ACTION_LABELS = {
@@ -21,6 +23,8 @@ const ACTION_LABELS = {
     comment_unflagged: "Unflagged",
     video_excluded: "Excluded",
     video_included: "Included",
+    moderator_added: "Moderator added",
+    moderator_removed: "Moderator removed",
 };
 
 function formatTime(value) {
@@ -154,8 +158,9 @@ function ModerationLog() {
                 <div>
                     <h1>Moderation Log</h1>
                     <p>
-                        A record of comments flagged or unflagged and videos
-                        excluded or included in this workspace.
+                        A record of comments flagged or unflagged, videos
+                        excluded or included, and moderators added or removed
+                        in this workspace.
                     </p>
                 </div>
 

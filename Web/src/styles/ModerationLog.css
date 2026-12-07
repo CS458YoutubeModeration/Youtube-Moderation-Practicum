@@ -85,7 +85,8 @@
 }
 
 .mod-log__badge--comment_flagged,
-.mod-log__badge--video_excluded {
+.mod-log__badge--video_excluded,
+.mod-log__badge--moderator_removed {
     background: var(--accent-soft);
     color: var(--accent);
 }

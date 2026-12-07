@@ -22,6 +22,8 @@ def get_mod_logs(
         "comment_unflagged",
         "video_excluded",
         "video_included",
+        "moderator_added",
+        "moderator_removed",
     ] | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),

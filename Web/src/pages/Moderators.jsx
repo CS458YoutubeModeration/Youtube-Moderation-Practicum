@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
 
 import { useWorkspace } from "../contexts/WorkspaceContext";
-import { getWorkspaceMembers } from "../api/invitations";
+import {
+    getWorkspaceMembers,
+    removeWorkspaceMember,
+} from "../api/invitations";
+import { useNotification } from "../hooks/useNotification";
 import ContextMenu from "../components/ContextMenu";
 import CreateInvitationModal from "../components/modals/CreateInvitationModal";
 import ManageModeratorPermissionsModal from "../components/modals/ManageModeratorPermissionsModal";
+import ConfirmationModal from "../components/modals/ConfirmationModal";
 
 import "../styles/ManagementPage.css";
 import "../styles/Moderators.css";
@@ -17,6 +22,9 @@ function Moderators() {
     const [loadError, setLoadError] = useState("");
     const [inviteModalOpen, setInviteModalOpen] = useState(false);
     const [permissionTarget, setPermissionTarget] = useState(null);
+    const [removeTarget, setRemoveTarget] = useState(null);
+    const [isRemoving, setIsRemoving] = useState(false);
+    const { notify } = useNotification();
 
     useEffect(() => {
         if (!activeWorkspaceId) {
@@ -75,6 +83,47 @@ function Moderators() {
                 ),
             };
         });
+    }
+
+    async function handleRemoveConfirm() {
+        if (!removeTarget || isRemoving) return;
+
+        setIsRemoving(true);
+
+        try {
+            await removeWorkspaceMember(
+                activeWorkspaceId,
+                removeTarget.member_id
+            );
+
+            setWorkspaceMembers((current) =>
+                current
+                    ? {
+                        ...current,
+                        members: current.members.filter(
+                            (member) =>
+                                member.member_id !== removeTarget.member_id
+                        ),
+                    }
+                    : current
+            );
+
+            notify(
+                `${removeTarget.username} was removed from the workspace.`,
+                "success",
+                5000
+            );
+            setRemoveTarget(null);
+        } catch (error) {
+            notify(
+                error.response?.data?.detail ||
+                    "Unable to remove the moderator.",
+                "error",
+                6000
+            );
+        } finally {
+            setIsRemoving(false);
+        }
     }
 
     const isMembersLoading =
@@ -178,6 +227,12 @@ function Moderators() {
                                                                 onClick: () =>
                                                                     setPermissionTarget(member),
                                                             },
+                                                            {
+                                                                id: "remove",
+                                                                label: "Remove moderator",
+                                                                onClick: () =>
+                                                                    setRemoveTarget(member),
+                                                            },
                                                         ]}
                                                     />
                                                 </div>
@@ -221,6 +276,20 @@ function Moderators() {
                 moderator={permissionTarget}
                 onClose={() => setPermissionTarget(null)}
                 onSaved={handlePermissionsSaved}
+            />
+
+            <ConfirmationModal
+                open={Boolean(removeTarget)}
+                title="Remove moderator"
+                description={
+                    removeTarget
+                        ? `Remove ${removeTarget.username} from this workspace? They will lose access immediately and need a new invite to rejoin.`
+                        : ""
+                }
+                confirmLabel={isRemoving ? "Removing…" : "Remove"}
+                isSubmitting={isRemoving}
+                onConfirm={handleRemoveConfirm}
+                onClose={() => setRemoveTarget(null)}
             />
         </main>
     );

@@ -13,12 +13,16 @@ COMMENT_FLAGGED = "comment_flagged"
 COMMENT_UNFLAGGED = "comment_unflagged"
 VIDEO_EXCLUDED = "video_excluded"
 VIDEO_INCLUDED = "video_included"
+MODERATOR_ADDED = "moderator_added"
+MODERATOR_REMOVED = "moderator_removed"
 
 LOG_ACTIONS = (
     COMMENT_FLAGGED,
     COMMENT_UNFLAGGED,
     VIDEO_EXCLUDED,
     VIDEO_INCLUDED,
+    MODERATOR_ADDED,
+    MODERATOR_REMOVED,
 )
 
 SNIPPET_LENGTH = 200
