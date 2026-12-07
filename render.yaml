@@ -1,7 +1,7 @@
 services:
   - type: web
     runtime: static
-    name: youtube-moderation-web
+    name: Channel Side
     rootDir: Web
     buildCommand: npm ci && npm run build
     staticPublishPath: dist
