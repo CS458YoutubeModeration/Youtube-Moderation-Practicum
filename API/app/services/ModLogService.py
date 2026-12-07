@@ -1,0 +1,212 @@
+# app/services/ModLogService.py
+from datetime import datetime, timezone
+from collections import Counter
+from typing import Any, Iterable
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.db.models import Account, Comment, ModLog, Video
+
+
+COMMENT_FLAGGED = "comment_flagged"
+COMMENT_UNFLAGGED = "comment_unflagged"
+VIDEO_EXCLUDED = "video_excluded"
+VIDEO_INCLUDED = "video_included"
+
+LOG_ACTIONS = (
+    COMMENT_FLAGGED,
+    COMMENT_UNFLAGGED,
+    VIDEO_EXCLUDED,
+    VIDEO_INCLUDED,
+)
+
+SNIPPET_LENGTH = 200
+MAX_COMMENT_SNIPPETS = 500
+
+
+def log_action(
+    db: Session,
+    *,
+    action: str,
+    content: str,
+    workspace_id: int,
+    account_id: int | None = None,
+    details: dict[str, Any] | None = None,
+) -> ModLog:
+    """
+    Add a moderation log entry to the session.
+
+    Does not commit: the caller's commit saves the change and its log
+    entry together.
+    """
+    entry = ModLog(
+        action=action,
+        log_content=content,
+        workspace_id=workspace_id,
+        account_id=account_id,
+        details=details,
+        date_changed=datetime.now(timezone.utc).replace(tzinfo=None),
+    )
+    db.add(entry)
+    return entry
+
+
+def _snippet(text: str | None) -> str:
+    text = text or ""
+    if len(text) <= SNIPPET_LENGTH:
+        return text
+    return text[:SNIPPET_LENGTH].rstrip() + "…"
+
+
+def comment_summary(comment: Comment) -> dict[str, Any]:
+    return {
+        "id": comment.id,
+        "video_id": comment.video_id,
+        "author": comment.author_display_name,
+        "text_snippet": _snippet(
+            comment.text_original or comment.text_display
+        ),
+    }
+
+
+def log_comment_flag_change(
+    db: Session,
+    *,
+    workspace_id: int,
+    account_id: int | None,
+    flagged: bool,
+    comments: Iterable[Comment],
+) -> ModLog | None:
+    comments = list(comments)
+
+    if not comments:
+        return None
+
+    count = len(comments)
+    verb = "Flagged" if flagged else "Unflagged"
+    noun = "comment" if count == 1 else "comments"
+
+    return log_action(
+        db,
+        action=COMMENT_FLAGGED if flagged else COMMENT_UNFLAGGED,
+        content=f"{verb} {count} {noun}",
+        workspace_id=workspace_id,
+        account_id=account_id,
+        details={
+            "comment_ids": [comment.id for comment in comments],
+            "comments": [
+                comment_summary(comment)
+                for comment in comments[:MAX_COMMENT_SNIPPETS]
+            ],
+            "truncated": count > MAX_COMMENT_SNIPPETS,
+        },
+    )
+
+
+def log_bulk_comment_flag_change(
+    db: Session,
+    *,
+    workspace_id: int,
+    account_id: int | None,
+    flagged: bool,
+    comments: Iterable[Comment],
+) -> ModLog | None:
+    """
+    Log a bulk flag/unflag as the number of comments changed per video.
+    """
+    comments = list(comments)
+
+    if not comments:
+        return None
+
+    counts = Counter(comment.video_id for comment in comments)
+
+    titles = dict(
+        db.execute(
+            select(Video.id, Video.title).where(Video.id.in_(counts))
+        ).all()
+    )
+
+    videos = sorted(
+        (
+            {
+                "id": video_id,
+                "title": titles.get(video_id),
+                "comment_count": count,
+            }
+            for video_id, count in counts.items()
+        ),
+        key=lambda video: (-video["comment_count"], video["title"] or ""),
+    )
+
+    total = len(comments)
+    verb = "Flagged" if flagged else "Unflagged"
+    noun = "comment" if total == 1 else "comments"
+    video_noun = "video" if len(videos) == 1 else "videos"
+
+    return log_action(
+        db,
+        action=COMMENT_FLAGGED if flagged else COMMENT_UNFLAGGED,
+        content=(
+            f"{verb} {total} {noun} across {len(videos)} {video_noun}"
+        ),
+        workspace_id=workspace_id,
+        account_id=account_id,
+        details={
+            "bulk": True,
+            "comment_ids": [comment.id for comment in comments],
+            "videos": videos,
+        },
+    )
+
+
+def list_logs(
+    db: Session,
+    workspace_id: int,
+    action: str | None = None,
+    page: int = 1,
+    page_size: int = 50,
+) -> dict[str, Any]:
+    query = (
+        select(ModLog, Account.username)
+        .outerjoin(Account, Account.account_id == ModLog.account_id)
+        .where(ModLog.workspace_id == workspace_id)
+    )
+
+    if action:
+        query = query.where(ModLog.action == action)
+
+    total = db.scalar(
+        select(func.count()).select_from(query.order_by(None).subquery())
+    ) or 0
+
+    rows = db.execute(
+        query
+        .order_by(ModLog.date_changed.desc(), ModLog.log_id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+
+    items = [
+        {
+            "log_id": log.log_id,
+            "action": log.action,
+            "log_content": log.log_content,
+            "details": log.details,
+            # Stored as naive UTC; mark it as UTC for the client.
+            "date_changed": log.date_changed.replace(
+                tzinfo=timezone.utc
+            ).isoformat(),
+            "account_username": username,
+        }
+        for log, username in rows
+    ]
+
+    return {
+        "items": items,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": (total + page_size - 1) // page_size,
+    }

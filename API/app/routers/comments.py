@@ -36,6 +36,10 @@ from app.services.comment_service import (
     bulk_flag_comments,
 )
 from app.services.permission_service import require_channel_permission
+from app.services.ModLogService import (
+    log_bulk_comment_flag_change,
+    log_comment_flag_change,
+)
 
 
 router = APIRouter(prefix="/comments", tags=["Comments"])
@@ -411,7 +415,18 @@ def update_comment_flag(
         comment_id,
     )
 
+    flag_changed = bool(state.needs_review) != payload.flagged
+
     state.needs_review = payload.flagged
+
+    if flag_changed:
+        log_comment_flag_change(
+            db,
+            workspace_id=workspace_id,
+            account_id=current_account.account_id,
+            flagged=payload.flagged,
+            comments=[comment],
+        )
 
     if payload.flagged:
         state.is_reviewed = False
@@ -621,6 +636,14 @@ def update_bulk_comment_flags(
             include_reply_context=payload.include_reply_context,
             channel_id=payload.channel_id,
             can_flag_channel=has_flag_permission,
+        )
+
+        log_bulk_comment_flag_change(
+            db,
+            workspace_id=workspace_id,
+            account_id=current_account.account_id,
+            flagged=payload.flagged,
+            comments=result.pop("changed_comments", []),
         )
 
         db.commit()

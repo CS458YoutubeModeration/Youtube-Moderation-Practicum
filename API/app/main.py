@@ -5,6 +5,7 @@ from app.routers import (
     channels,
     comments,
     invitations,
+    ModLogs,
     scans,
     videos,
     workspaces,
@@ -34,3 +35,4 @@ app.include_router(scans.router)
 app.include_router(auth.router)
 app.include_router(workspaces.router)
 app.include_router(invitations.router)
+app.include_router(ModLogs.router)

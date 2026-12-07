@@ -22,13 +22,8 @@ const navigationGroups = [
         label: "MANAGEMENT",
         items: [
             { name: "Moderators", path: "/moderators", icon: "♙" },
+            { name: "Moderation Log", path: "/moderation-log", icon: "📜" },
             { name: "Settings", path: "/settings", icon: "⚙" },
-        ],
-    },
-    {
-        label: 'DEVELOPMENT',
-        items: [
-            { name: 'Test Bench', path: '/test', icon: '🧪' },
         ],
     },
 ];

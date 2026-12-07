@@ -65,6 +65,10 @@ CREATE TABLE Accounts (
 
 CREATE TABLE modLogs(
   logID integer PRIMARY KEY NOT NULL AUTO_INCREMENT,
+  action varchar(50) NOT NULL,
+  workspaceID integer,
+  accountID integer,
   logContent varchar(10000),
+  details json,
   dateChanged datetime NOT NULL
 );
