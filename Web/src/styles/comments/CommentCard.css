@@ -252,6 +252,20 @@
         color: #a00020;
     }
 
+.comment-card__review-button--active {
+    color: #245b38;
+    background: #dff3e5;
+}
+
+    .comment-card__review-button--active:hover {
+        color: #1b4a2c;
+        background: #cdebd6;
+    }
+
+.comment-card--selected {
+    background: var(--management-hover, rgba(57, 120, 197, 0.08));
+}
+
 .comment-card__timestamp {
     color: var(--text-secondary, #777);
     font-size: 12px;

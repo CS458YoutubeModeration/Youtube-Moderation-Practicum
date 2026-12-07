@@ -37,6 +37,8 @@ function CommentList({
     commentStatusUpdate,
     onToggleReviewed,
     onToggleFlag,
+    selectedIds,
+    onToggleSelected,
     onRefresh,
     onFilterByVideo,
     onFilterByAuthor,
@@ -64,6 +66,8 @@ function CommentList({
                     depth={0}
                     onToggleReviewed={onToggleReviewed}
                     onToggleFlag={onToggleFlag}
+                    selectedIds={selectedIds}
+                    onToggleSelected={onToggleSelected}
                     onRefresh={onRefresh}
                     onFilterByVideo={onFilterByVideo}
                     onFilterByAuthor={onFilterByAuthor}

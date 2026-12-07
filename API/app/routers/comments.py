@@ -24,6 +24,7 @@ from app.db.schemas.comment import (
     CommentContextRequest,
     CommentResponse,
     BulkCommentFlagRequest,
+    SelectedCommentStatusRequest,
 )
 from app.core.dependencies import get_current_account
 from app.services.workspace_access import (
@@ -34,10 +35,13 @@ from app.services.comment_service import (
     get_comment_parents,
     get_comment_replies,
     bulk_flag_comments,
+    update_selected_comment_status,
+    SELECTED_STATUS_PERMISSIONS,
 )
 from app.services.permission_service import require_channel_permission
 from app.services.ModLogService import (
     log_bulk_comment_flag_change,
+    log_bulk_comment_review_change,
     log_comment_flag_change,
     log_comment_review_change,
 )
@@ -663,6 +667,79 @@ def update_bulk_comment_flags(
 
         return result
 
+    except PermissionError as exc:
+        db.rollback()
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except Exception:
+        db.rollback()
+        raise
+
+
+@router.post("/selected-status")
+def update_selected_comments_status(
+    workspace_id: int = Query(..., ge=1),
+    payload: SelectedCommentStatusRequest = Body(...),
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    """Flag, unflag, review or unreview the selected comments."""
+    accessible_channel_ids = _get_accessible_channels(
+        db,
+        current_account.account_id,
+        workspace_id,
+    )
+
+    permission = SELECTED_STATUS_PERMISSIONS[payload.action]
+
+    def has_permission(channel_id: str) -> bool:
+        try:
+            require_channel_permission(
+                db,
+                current_account.account_id,
+                workspace_id,
+                channel_id,
+                permission,
+            )
+            return True
+        except PermissionError:
+            return False
+
+    try:
+        result = update_selected_comment_status(
+            db=db,
+            workspace_id=workspace_id,
+            accessible_channel_ids=accessible_channel_ids,
+            comment_ids=payload.comment_ids,
+            action=payload.action,
+            reviewer_account_id=current_account.account_id,
+            can_update_channel=has_permission,
+        )
+
+        changed_comments = result.pop("changed_comments")
+
+        if payload.action in ("flag", "unflag"):
+            log_bulk_comment_flag_change(
+                db,
+                workspace_id=workspace_id,
+                account_id=current_account.account_id,
+                flagged=payload.action == "flag",
+                comments=changed_comments,
+            )
+        else:
+            log_bulk_comment_review_change(
+                db,
+                workspace_id=workspace_id,
+                account_id=current_account.account_id,
+                reviewed=payload.action == "review",
+                comments=changed_comments,
+            )
+
+        db.commit()
+        return result
+
+    except LookupError as exc:
+        db.rollback()
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except PermissionError as exc:
         db.rollback()
         raise HTTPException(status_code=403, detail=str(exc)) from exc

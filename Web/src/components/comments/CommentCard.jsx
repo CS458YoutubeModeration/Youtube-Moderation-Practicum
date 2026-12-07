@@ -15,6 +15,8 @@ function CommentCard({
     hasReplies = false,
     onToggleReviewed,
     onToggleFlag,
+    selected = false,
+    onToggleSelected,
     statusDisabled = false,
     onRefresh,
     onFilterByVideo,
@@ -144,6 +146,7 @@ function CommentCard({
                 isContext ? "comment-card--context" : "",
                 isMatched ? "comment-card--matched" : "",
                 isHidden ? "comment-card--hidden" : "",
+                selected ? "comment-card--selected" : "",
                 hasReplies ? "comment-card--has-replies" : "",
             ]
                 .filter(Boolean)
@@ -152,16 +155,16 @@ function CommentCard({
             <div className="comment-card__review-control">
                 <input
                     type="checkbox"
-                    checked={!!isReviewed}
+                    checked={!!selected}
                     onChange={(event) =>
-                        onToggleReviewed?.(
+                        onToggleSelected?.(
                             comment,
                             event.target.checked
                         )
                     }
-                    disabled={!onToggleReviewed || statusDisabled}
-                    aria-label={`Mark comment by ${author} as reviewed`}
-                    title="Mark as reviewed"
+                    disabled={!onToggleSelected}
+                    aria-label={`Select comment by ${author}`}
+                    title="Select comment"
                 />
             </div>
 
@@ -229,42 +232,69 @@ function CommentCard({
                         </span>
                     )}
 
-                    {isReviewed ? (
-                        <span className="comment-card__status comment-card__status--reviewed">
-                            Reviewed
-                        </span>
-                    ) : (
-                        onToggleFlag && (
-                            <button
-                                type="button"
-                                className={[
-                                    "comment-card__flag-button",
-                                    needsReview
-                                        ? "comment-card__flag-button--active"
-                                        : "",
-                                ]
-                                    .filter(Boolean)
-                                    .join(" ")}
-                                onClick={() =>
-                                    onToggleFlag(comment, !needsReview)
-                                }
-                                disabled={statusDisabled}
-                                aria-label={
-                                    needsReview
-                                        ? "Remove review flag"
-                                        : "Flag comment for review"
-                                }
-                                aria-pressed={!!needsReview}
-                                title={
-                                    needsReview
-                                        ? "Remove review flag"
-                                        : "Flag comment for review"
-                                }
-                            >
-                                <span aria-hidden="true">⚑</span>
-                                {needsReview ? "Flagged" : "Flag"}
-                            </button>
-                        )
+                    {onToggleFlag && (
+                        <button
+                            type="button"
+                            className={[
+                                "comment-card__flag-button",
+                                needsReview
+                                    ? "comment-card__flag-button--active"
+                                    : "",
+                            ]
+                                .filter(Boolean)
+                                .join(" ")}
+                            onClick={() =>
+                                onToggleFlag(comment, !needsReview)
+                            }
+                            disabled={statusDisabled}
+                            aria-label={
+                                needsReview
+                                    ? "Remove review flag"
+                                    : "Flag comment for review"
+                            }
+                            aria-pressed={!!needsReview}
+                            title={
+                                needsReview
+                                    ? "Remove review flag"
+                                    : "Flag comment for review"
+                            }
+                        >
+                            <span aria-hidden="true">⚑</span>
+                            {needsReview ? "Flagged" : "Flag"}
+                        </button>
+                    )}
+
+                    {onToggleReviewed && (
+                        <button
+                            type="button"
+                            className={[
+                                "comment-card__flag-button",
+                                "comment-card__review-button",
+                                isReviewed
+                                    ? "comment-card__review-button--active"
+                                    : "",
+                            ]
+                                .filter(Boolean)
+                                .join(" ")}
+                            onClick={() =>
+                                onToggleReviewed(comment, !isReviewed)
+                            }
+                            disabled={statusDisabled}
+                            aria-label={
+                                isReviewed
+                                    ? "Mark comment as unreviewed"
+                                    : "Mark comment as reviewed"
+                            }
+                            aria-pressed={!!isReviewed}
+                            title={
+                                isReviewed
+                                    ? "Mark as unreviewed"
+                                    : "Mark as reviewed"
+                            }
+                        >
+                            <span aria-hidden="true">✓</span>
+                            {isReviewed ? "Reviewed" : "Review"}
+                        </button>
                     )}
                 </header>
 

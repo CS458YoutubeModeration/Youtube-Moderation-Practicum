@@ -173,6 +173,28 @@ export async function flagComment(
     return normalizeComment(response.data);
 }
 
+/**
+ * Flag, unflag, review or unreview specific comments.
+ * action: "flag" | "unflag" | "review" | "unreview"
+ */
+export async function updateSelectedCommentStatus(
+    workspaceId,
+    commentIds,
+    action
+) {
+    const response = await api.post(
+        "/comments/selected-status",
+        { comment_ids: commentIds, action },
+        {
+            params: {
+                workspace_id: requireWorkspaceId(workspaceId),
+            },
+        }
+    );
+
+    return response.data;
+}
+
 export async function bulkFlagComments({
     workspaceId,
     scope = "comments",

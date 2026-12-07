@@ -1333,3 +1333,123 @@ def get_comment_replies(
             context_count - len(context_rows),
         ),
     }
+
+
+SELECTED_STATUS_PERMISSIONS = {
+    "flag": "mark_comments_flagged",
+    "unflag": "mark_comments_flagged",
+    "review": "mark_comments_reviewed",
+    "unreview": "mark_comments_reviewed",
+}
+
+
+def update_selected_comment_status(
+    db: Session,
+    workspace_id: int,
+    accessible_channel_ids: list[str],
+    comment_ids: list[str],
+    action: str,
+    reviewer_account_id: int,
+    can_update_channel=None,
+) -> dict:
+    """
+    Flag, unflag, review or unreview a specific set of comments.
+
+    Mirrors the single-comment endpoints: flagging clears the reviewed
+    state, and reviewing clears the flag.
+    """
+    if action not in SELECTED_STATUS_PERMISSIONS:
+        raise ValueError(f"Unsupported comment status action: {action}")
+
+    requested_ids = list(dict.fromkeys(comment_ids))
+
+    comments = (
+        _accessible_comment_query(db, accessible_channel_ids)
+        .filter(Comment.id.in_(requested_ids))
+        .all()
+    )
+    comments_by_id = {comment.id: comment for comment in comments}
+
+    if len(comments_by_id) != len(requested_ids):
+        raise LookupError("One or more comments were not found.")
+
+    if can_update_channel is not None and any(
+        not can_update_channel(comment.channel_id)
+        for comment in comments
+    ):
+        raise PermissionError(
+            "You do not have permission to update comments on every "
+            "selected channel."
+        )
+
+    states = {
+        state.comment_id: state
+        for state in (
+            db.query(WorkspaceCommentState)
+            .filter(
+                WorkspaceCommentState.workspace_id == workspace_id,
+                WorkspaceCommentState.comment_id.in_(requested_ids),
+            )
+            .all()
+        )
+    }
+
+    now = datetime.now(timezone.utc)
+    changed_comments: list[Comment] = []
+    results = []
+
+    for comment_id in requested_ids:
+        state = states.get(comment_id)
+
+        if state is None:
+            state = WorkspaceCommentState(
+                workspace_id=workspace_id,
+                comment_id=comment_id,
+                needs_review=False,
+                is_reviewed=False,
+            )
+            db.add(state)
+
+        was_flagged = bool(state.needs_review)
+        was_reviewed = bool(state.is_reviewed)
+
+        if action in ("flag", "unflag"):
+            flagged = action == "flag"
+            changed = was_flagged != flagged
+            state.needs_review = flagged
+
+            if flagged:
+                state.is_reviewed = False
+                state.reviewer_account_id = None
+                state.reviewed_at = None
+        else:
+            reviewed = action == "review"
+            changed = was_reviewed != reviewed
+            state.is_reviewed = reviewed
+            state.reviewer_account_id = (
+                reviewer_account_id if reviewed else None
+            )
+            state.reviewed_at = now if reviewed else None
+
+            if reviewed:
+                state.needs_review = False
+
+        if changed:
+            changed_comments.append(comments_by_id[comment_id])
+
+        results.append({
+            "id": comment_id,
+            "needs_review": bool(state.needs_review),
+            "is_reviewed": bool(state.is_reviewed),
+        })
+
+    return {
+        "action": action,
+        "updated_count": len(changed_comments),
+        "already_in_requested_state": (
+            len(requested_ids) - len(changed_comments)
+        ),
+        "comments": results,
+        # Internal: used by the router for the moderation log.
+        "changed_comments": changed_comments,
+    }

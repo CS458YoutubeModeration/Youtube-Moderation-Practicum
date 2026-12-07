@@ -145,17 +145,16 @@ def log_comment_review_change(
     )
 
 
-def log_bulk_comment_flag_change(
+def _log_bulk_comment_change(
     db: Session,
     *,
+    action: str,
+    verb: str,
     workspace_id: int,
     account_id: int | None,
-    flagged: bool,
     comments: Iterable[Comment],
 ) -> ModLog | None:
-    """
-    Log a bulk flag/unflag as the number of comments changed per video.
-    """
+    """Log a bulk comment change as the number of comments per video."""
     comments = list(comments)
 
     if not comments:
@@ -182,13 +181,12 @@ def log_bulk_comment_flag_change(
     )
 
     total = len(comments)
-    verb = "Flagged" if flagged else "Unflagged"
     noun = "comment" if total == 1 else "comments"
     video_noun = "video" if len(videos) == 1 else "videos"
 
     return log_action(
         db,
-        action=COMMENT_FLAGGED if flagged else COMMENT_UNFLAGGED,
+        action=action,
         content=(
             f"{verb} {total} {noun} across {len(videos)} {video_noun}"
         ),
@@ -199,6 +197,44 @@ def log_bulk_comment_flag_change(
             "comment_ids": [comment.id for comment in comments],
             "videos": videos,
         },
+    )
+
+
+def log_bulk_comment_flag_change(
+    db: Session,
+    *,
+    workspace_id: int,
+    account_id: int | None,
+    flagged: bool,
+    comments: Iterable[Comment],
+) -> ModLog | None:
+    """Log a bulk flag/unflag as the number of comments changed per video."""
+    return _log_bulk_comment_change(
+        db,
+        action=COMMENT_FLAGGED if flagged else COMMENT_UNFLAGGED,
+        verb="Flagged" if flagged else "Unflagged",
+        workspace_id=workspace_id,
+        account_id=account_id,
+        comments=comments,
+    )
+
+
+def log_bulk_comment_review_change(
+    db: Session,
+    *,
+    workspace_id: int,
+    account_id: int | None,
+    reviewed: bool,
+    comments: Iterable[Comment],
+) -> ModLog | None:
+    """Log a bulk review/unreview as the number of comments per video."""
+    return _log_bulk_comment_change(
+        db,
+        action=COMMENT_REVIEWED if reviewed else COMMENT_UNREVIEWED,
+        verb="Marked as reviewed" if reviewed else "Marked as unreviewed",
+        workspace_id=workspace_id,
+        account_id=account_id,
+        comments=comments,
     )
 
 
