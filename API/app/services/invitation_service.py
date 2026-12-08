@@ -1,6 +1,9 @@
+from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 import hashlib
 import secrets
+import threading
+import time
 
 from fastapi import HTTPException, status
 from sqlalchemy import or_, select
@@ -11,12 +14,20 @@ from app.db.models.account import Account
 from app.db.models.workspace import Workspace
 from app.db.models.workspace_channel import WorkspaceChannel
 from app.db.models.workspace_channel_access import WorkspaceChannelAccess
-from app.db.models.workspace_invitation import WorkspaceInvitation
+from app.db.models.workspace_invitation import (
+    WorkspaceInvitation,
+    WorkspaceInvitationAcceptance,
+)
 from app.db.models.workspace_member import WorkspaceMember
 from app.db.models.workspace_permission import WorkspacePermission
 from app.db.models.channel import Channel
 from app.services.permission_catalog import PERMISSIONS_BY_KEY
-from app.services.ModLogService import MODERATOR_ADDED, log_action
+from app.services.ModLogService import (
+    INVITATION_CREATED,
+    INVITATION_REVOKED,
+    MODERATOR_ADDED,
+    log_action,
+)
 from app.services.permission_service import (
     get_member_permissions,
     has_permission,
@@ -30,9 +41,102 @@ from app.services.workspace_access import (
 
 CREATE_INVITES_PERMISSION = "create_invites"
 
+# Invitation codes are typed by people, so leave out characters that look
+# alike (0/O, 1/I/L). 31 symbols ** 8 characters is about 8.5e11 codes.
+CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+CODE_LENGTH = 8
+_CODE_GENERATION_ATTEMPTS = 5
+
+# Limit failed code lookups per account so codes cannot be guessed.
+# This is kept in process memory: each API worker counts separately and the
+# counts reset on restart.
+_FAILED_LOOKUP_LIMIT = 10
+_FAILED_LOOKUP_WINDOW_SECONDS = 15 * 60
+_failed_lookups: dict[int, deque[float]] = defaultdict(deque)
+_failed_lookups_lock = threading.Lock()
+
 
 def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _generate_code() -> str:
+    return "".join(
+        secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH)
+    )
+
+
+def _format_code(code: str) -> str:
+    return f"{code[:4]}-{code[4:]}"
+
+
+def _normalize_code(raw: str) -> str:
+    """Upper-case the code and drop dashes, spaces and other separators."""
+    return "".join(ch for ch in raw.upper() if ch.isalnum())
+
+
+def _candidate_hashes(raw: str) -> list[str]:
+    hashes = {_token_hash(_normalize_code(raw))}
+    stripped = raw.strip()
+    if stripped:
+        # Invitation links created before codes existed hold long
+        # case-sensitive tokens; match those exactly.
+        hashes.add(_token_hash(stripped))
+    return list(hashes)
+
+
+def _check_lookup_rate_limit(account_id: int) -> None:
+    cutoff = time.monotonic() - _FAILED_LOOKUP_WINDOW_SECONDS
+    with _failed_lookups_lock:
+        attempts = _failed_lookups.get(account_id)
+        if not attempts:
+            return
+        while attempts and attempts[0] <= cutoff:
+            attempts.popleft()
+        if not attempts:
+            del _failed_lookups[account_id]
+            return
+        if len(attempts) >= _FAILED_LOOKUP_LIMIT:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many invalid invitation codes. Try again later.",
+            )
+
+
+def _record_failed_lookup(account_id: int) -> None:
+    with _failed_lookups_lock:
+        _failed_lookups[account_id].append(time.monotonic())
+
+
+def _iso(moment: datetime) -> str:
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+
+def _describe_uses(max_uses: int | None) -> str:
+    if max_uses is None:
+        return "unlimited uses"
+    return f"up to {max_uses} uses"
+
+
+def _revocable_invitations_clause(
+    db: Session,
+    account_id: int,
+    workspace_id: int,
+):
+    """Which invitations this account may see and revoke.
+
+    Callers must already have checked _require_invite_creator. The owner
+    may see and revoke every invitation in the workspace; anyone else only
+    the ones they created. Listing and revoking both use this so the two
+    rules cannot drift apart.
+    """
+    if is_workspace_owner(db, account_id, workspace_id):
+        return WorkspaceInvitation.workspace_id == workspace_id
+    return (WorkspaceInvitation.workspace_id == workspace_id) & (
+        WorkspaceInvitation.created_by_account_id == account_id
+    )
 
 
 def _permission_query(workspace_member_id: int, workspace_id: int):
@@ -50,10 +154,23 @@ def _permission_query(workspace_member_id: int, workspace_id: int):
 def _ensure_invitation_is_available(
     invitation: WorkspaceInvitation,
 ) -> None:
-    if invitation.accepted_at is not None:
+    if invitation.revoked_at is not None:
         raise HTTPException(
             status_code=status.HTTP_410_GONE,
-            detail="This invitation has already been used.",
+            detail="This invitation has been revoked.",
+        )
+
+    if (
+        invitation.max_uses is not None
+        and invitation.use_count >= invitation.max_uses
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_410_GONE,
+            detail=(
+                "This invitation has already been used."
+                if invitation.max_uses == 1
+                else "This invitation has reached its use limit."
+            ),
         )
 
     expires_at = invitation.expires_at
@@ -110,17 +227,27 @@ def _require_invite_creator(
     return membership
 
 
-def _get_valid_invitation(db: Session, token: str) -> WorkspaceInvitation:
-    invitation = db.scalar(
-        select(WorkspaceInvitation).where(
-            WorkspaceInvitation.token_hash == _token_hash(token)
-        )
+def _get_valid_invitation(
+    db: Session,
+    code: str,
+    account_id: int,
+    for_update: bool = False,
+) -> WorkspaceInvitation:
+    _check_lookup_rate_limit(account_id)
+
+    query = select(WorkspaceInvitation).where(
+        WorkspaceInvitation.token_hash.in_(_candidate_hashes(code))
     )
+    if for_update:
+        query = query.with_for_update()
+
+    invitation = db.scalar(query)
 
     if invitation is None:
+        _record_failed_lookup(account_id)
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Invitation not found.",
+            detail="Invitation not found. Check the code and try again.",
         )
 
     _ensure_invitation_is_available(invitation)
@@ -250,6 +377,7 @@ def get_workspace_members(
     )
 
     return {
+        "is_owner": owner,
         "can_create_invites": can_create_invites,
         "can_add_channel": can_add_channel,
         "can_manage_invite_permissions": owner,
@@ -284,8 +412,15 @@ def create_invitation(
     workspace_id: int,
     expires_in_days: int,
     permissions: list[dict] | None = None,
+    max_uses: int | None = 1,
 ) -> dict:
     membership = _require_invite_creator(db, account_id, workspace_id)
+
+    if max_uses != 1 and not is_workspace_owner(db, account_id, workspace_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the workspace owner can create reusable invitations.",
+        )
 
     requested_permissions = _normalize_permission_grants(
         db,
@@ -332,37 +467,192 @@ def create_invitation(
             detail="Workspace not found.",
         )
 
-    token = secrets.token_urlsafe(32)
-    created_at = datetime.now(timezone.utc)
-    invitation = WorkspaceInvitation(
-        workspace_id=workspace_id,
-        token_hash=_token_hash(token),
-        created_by_account_id=account_id,
-        channel_ids=get_accessible_channel_ids(
-            db,
-            account_id,
-            workspace_id,
-        ),
-        permissions=requested_permissions,
-        created_at=created_at,
-        expires_at=created_at + timedelta(days=expires_in_days),
-    )
+    workspace_name = workspace.name
+    channel_ids = get_accessible_channel_ids(db, account_id, workspace_id)
 
-    db.add(invitation)
-    db.commit()
+    for attempt in range(_CODE_GENERATION_ATTEMPTS):
+        code = _generate_code()
+        created_at = datetime.now(timezone.utc)
+        invitation = WorkspaceInvitation(
+            workspace_id=workspace_id,
+            token_hash=_token_hash(code),
+            created_by_account_id=account_id,
+            channel_ids=channel_ids,
+            permissions=requested_permissions,
+            created_at=created_at,
+            expires_at=created_at + timedelta(days=expires_in_days),
+            max_uses=max_uses,
+            use_count=0,
+        )
+
+        db.add(invitation)
+        try:
+            # Flush first so a code collision is caught before logging and
+            # the log entry can name the invitation id.
+            db.flush()
+            if max_uses != 1:
+                creator = db.get(Account, account_id)
+                creator_username = creator.username if creator else None
+                log_action(
+                    db,
+                    action=INVITATION_CREATED,
+                    content=(
+                        f"Created reusable invitation #{invitation.id} "
+                        f"({_describe_uses(max_uses)}) at "
+                        f"{_iso(created_at)}; expires at "
+                        f"{_iso(invitation.expires_at)}."
+                    ),
+                    workspace_id=workspace_id,
+                    account_id=account_id,
+                    details={
+                        "invitation_id": invitation.id,
+                        "created_by": {
+                            "account_id": account_id,
+                            "username": creator_username,
+                        },
+                        "created_at": created_at.isoformat(),
+                        "expires_at": invitation.expires_at.isoformat(),
+                        "max_uses": max_uses,
+                    },
+                )
+            db.commit()
+        except IntegrityError:
+            # The code collided with an existing one; try a new code.
+            db.rollback()
+            if attempt == _CODE_GENERATION_ATTEMPTS - 1:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Unable to generate an invitation code. Try again.",
+                )
+            continue
+        break
+
     db.refresh(invitation)
 
     return {
-        "token": token,
+        "id": invitation.id,
+        "code": _format_code(code),
         "workspace_id": workspace_id,
-        "workspace_name": workspace.name,
+        "workspace_name": workspace_name,
         "created_at": invitation.created_at,
         "expires_at": invitation.expires_at,
+        "max_uses": invitation.max_uses,
     }
 
 
-def preview_invitation(db: Session, token: str) -> dict:
-    invitation = _get_valid_invitation(db, token)
+def list_invitations(
+    db: Session,
+    account_id: int,
+    workspace_id: int,
+) -> dict:
+    """List invitations that can still be accepted.
+
+    Only invitations the caller is allowed to revoke are returned.
+    """
+    _require_invite_creator(db, account_id, workspace_id)
+
+    query = (
+        select(WorkspaceInvitation, Account.username)
+        .outerjoin(
+            Account,
+            Account.account_id == WorkspaceInvitation.created_by_account_id,
+        )
+        .where(
+            _revocable_invitations_clause(db, account_id, workspace_id),
+            WorkspaceInvitation.revoked_at.is_(None),
+            WorkspaceInvitation.expires_at > datetime.now(timezone.utc),
+            or_(
+                WorkspaceInvitation.max_uses.is_(None),
+                WorkspaceInvitation.use_count < WorkspaceInvitation.max_uses,
+            ),
+        )
+        .order_by(WorkspaceInvitation.created_at.desc())
+    )
+
+    return {
+        "invitations": [
+            {
+                "id": invitation.id,
+                "created_by_username": username,
+                "created_at": invitation.created_at,
+                "expires_at": invitation.expires_at,
+                "max_uses": invitation.max_uses,
+                "use_count": invitation.use_count,
+                "permission_count": len(invitation.permissions or []),
+            }
+            for invitation, username in db.execute(query).all()
+        ]
+    }
+
+
+def revoke_invitation(
+    db: Session,
+    account_id: int,
+    workspace_id: int,
+    invitation_id: int,
+) -> dict:
+    """Revoke an invitation so it can no longer be accepted.
+
+    The owner can revoke any invitation in the workspace. Other members can
+    revoke invitations they created while they still hold invite permission.
+    Members who already joined through the invitation are not affected.
+    """
+    _require_invite_creator(db, account_id, workspace_id)
+
+    # Invitations the caller may not revoke are reported as not found, so
+    # their existence is not revealed either.
+    invitation = db.scalar(
+        select(WorkspaceInvitation)
+        .where(
+            WorkspaceInvitation.id == invitation_id,
+            _revocable_invitations_clause(db, account_id, workspace_id),
+        )
+        .with_for_update()
+    )
+    if invitation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Invitation not found.",
+        )
+
+    if invitation.revoked_at is None:
+        revoked_at = datetime.now(timezone.utc)
+        invitation.revoked_at = revoked_at
+        invitation.revoked_by_account_id = account_id
+        revoker = db.get(Account, account_id)
+        revoker_username = revoker.username if revoker else None
+        log_action(
+            db,
+            action=INVITATION_REVOKED,
+            content=(
+                f"Revoked invitation #{invitation.id} at "
+                f"{_iso(revoked_at)}."
+            ),
+            workspace_id=workspace_id,
+            account_id=account_id,
+            details={
+                "invitation_id": invitation.id,
+                "revoked_by": {
+                    "account_id": account_id,
+                    "username": revoker_username,
+                },
+                "revoked_at": revoked_at.isoformat(),
+                "created_by_account_id": invitation.created_by_account_id,
+                "max_uses": invitation.max_uses,
+                "use_count": invitation.use_count,
+            },
+        )
+        db.commit()
+        db.refresh(invitation)
+
+    return {
+        "id": invitation.id,
+        "revoked_at": invitation.revoked_at,
+    }
+
+
+def preview_invitation(db: Session, code: str, account_id: int) -> dict:
+    invitation = _get_valid_invitation(db, code, account_id)
     workspace = db.get(Workspace, invitation.workspace_id)
     inviter = db.get(Account, invitation.created_by_account_id)
 
@@ -378,29 +668,24 @@ def preview_invitation(db: Session, token: str) -> dict:
         "inviter_username": inviter.username,
         "channel_count": len(invitation.channel_ids or []),
         "expires_at": invitation.expires_at,
+        "max_uses": invitation.max_uses,
+        "use_count": invitation.use_count,
     }
 
 
 def accept_invitation(
     db: Session,
-    token: str,
+    code: str,
     account_id: int,
 ) -> dict:
-    invitation = db.scalar(
-        select(WorkspaceInvitation)
-        .where(WorkspaceInvitation.token_hash == _token_hash(token))
-        .with_for_update()
+    # Lock the row while checking expiry, revocation and the use count so
+    # concurrent accepts cannot go past max_uses.
+    invitation = _get_valid_invitation(
+        db,
+        code,
+        account_id,
+        for_update=True,
     )
-
-    if invitation is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Invitation not found.",
-        )
-
-    # Recheck expiry and use status while holding the row lock so only one
-    # account can consume this token.
-    _ensure_invitation_is_available(invitation)
 
     existing_member = db.scalar(
         select(WorkspaceMember).where(
@@ -461,23 +746,44 @@ def accept_invitation(
                 )
             )
 
-        invitation.accepted_by_account_id = account_id
-        invitation.accepted_at = datetime.now(timezone.utc)
+        accepted_at = datetime.now(timezone.utc)
+        db.add(
+            WorkspaceInvitationAcceptance(
+                invitation_id=invitation.id,
+                account_id=account_id,
+                accepted_at=accepted_at,
+            )
+        )
+        invitation.use_count += 1
 
         new_moderator = db.get(Account, account_id)
         inviter = db.get(Account, invitation.created_by_account_id)
         new_username = new_moderator.username if new_moderator else None
         inviter_username = inviter.username if inviter else None
+        is_reusable = invitation.max_uses != 1
+
+        content = (
+            f'Added moderator "{new_username or account_id}": accepted '
+            f"invitation #{invitation.id} created by "
+            f"{inviter_username or 'a deleted account'} at "
+            f"{_iso(accepted_at)}"
+        )
+        if is_reusable:
+            limit = (
+                "no limit"
+                if invitation.max_uses is None
+                else f"limit {invitation.max_uses}"
+            )
+            content += (
+                f" (reusable invitation, use {invitation.use_count}, {limit})"
+            )
 
         log_action(
             db,
             action=MODERATOR_ADDED,
-            content=(
-                f'Added moderator "{new_username or account_id}"'
-                + (f" (invited by {inviter_username})" if inviter_username else "")
-            ),
+            content=content + ".",
             workspace_id=invitation.workspace_id,
-            # "By" is whoever created the invite link.
+            # "By" is whoever created the invitation.
             account_id=invitation.created_by_account_id,
             details={
                 "moderator": {
@@ -489,6 +795,10 @@ def accept_invitation(
                     "username": inviter_username,
                 },
                 "invitation_id": invitation.id,
+                "accepted_at": accepted_at.isoformat(),
+                "reusable": is_reusable,
+                "use_count": invitation.use_count,
+                "max_uses": invitation.max_uses,
             },
         )
 

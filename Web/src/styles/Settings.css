@@ -116,6 +116,20 @@
     padding: var(--space-2) var(--space-3);
 }
 
+.settings-api-key-sharing {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-primary);
+    font-size: var(--font-body);
+    cursor: pointer;
+}
+
+.settings-api-key-sharing input:disabled + span {
+    color: var(--text-secondary);
+    cursor: not-allowed;
+}
+
 .settings-api-key-message {
     margin: 0;
     color: var(--text-muted);

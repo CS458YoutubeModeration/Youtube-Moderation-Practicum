@@ -3,6 +3,8 @@
 from datetime import datetime, timedelta, timezone
 
 from googleapiclient.errors import HttpError
+
+from app.integrations.youtube.key_chain import QuotaExhaustedError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -166,6 +168,12 @@ def sync_video_comments(
             page_token = response.get("nextPageToken")
             if not page_token:
                 break
+
+    except QuotaExhaustedError:
+        # Every key is out of quota, so the remaining videos would fail
+        # too. Stop the operation instead of trying each of them.
+        db.rollback()
+        raise
 
     except HttpError as exc:
         db.rollback()

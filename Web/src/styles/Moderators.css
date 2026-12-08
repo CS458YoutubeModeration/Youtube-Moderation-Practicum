@@ -65,6 +65,87 @@
     font-size: var(--font-small);
 }
 
+.invitation-code-display {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 1.25rem !important;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.invitation-code-entry {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+}
+
+.invitation-code-entry input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.invitation-accept-card .invitation-code-entry button {
+    margin-top: 0;
+}
+
+.invitation-accept-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.invitation-options-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+}
+
+.invitations-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-top: var(--space-5);
+}
+
+.invitations-section h2 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: var(--text-h3);
+}
+
+.invitations-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.invitation-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.invitation-row__details {
+    min-width: 0;
+}
+
+.invitation-row__details h3 {
+    margin: 0 0 4px;
+    color: var(--text-primary);
+    font-size: var(--font-body);
+}
+
+.invitation-row__details p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: var(--font-small);
+}
+
+.invitation-row__revoke {
+    flex: 0 0 auto;
+}
+
 .invitation-copy-button {
     flex: 0 0 auto;
     text-transform: none;

@@ -21,9 +21,10 @@ from app.services.workspace_access import (
 )
 from app.services.permission_service import require_permission
 from app.services.ModLogService import log_channel_change
+from app.integrations.youtube.key_chain import QuotaExhaustedError
 from app.services.youtube_key_service import (
     MissingYouTubeApiKeyError,
-    get_workspace_api_key,
+    build_workspace_key_chain,
 )
 from app.integrations.youtube.channels import (
     get_youtube_channel,
@@ -278,7 +279,12 @@ def add_channel(
     )
 
     try:
-        api_key = get_workspace_api_key(db, workspace_id)
+        api_key = build_workspace_key_chain(
+            db,
+            workspace_id,
+            requested_by_account_id=account_id,
+            context="Adding a channel",
+        )
     except MissingYouTubeApiKeyError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -287,6 +293,11 @@ def add_channel(
 
     try:
         youtube_channel = fetch_youtube_channel(channel_input, api_key)
+    except QuotaExhaustedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
     except HttpError as exc:
         if exc.resp.status == 403:
             raise HTTPException(

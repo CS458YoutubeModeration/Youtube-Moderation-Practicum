@@ -39,6 +39,13 @@ class ScanJob(Base):
 
     scans: Mapped[list] = mapped_column(JSON, nullable=False)
 
+    # The account that started the scan. Its shared backup key is tried
+    # before other members' keys.
+    requested_by_account_id: Mapped[int | None] = mapped_column(
+        ForeignKey("accounts.account_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
     status: Mapped[str] = mapped_column(
         String(32),
         nullable=False,

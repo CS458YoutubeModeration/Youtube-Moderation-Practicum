@@ -20,6 +20,9 @@ const ACTION_OPTIONS = [
     { value: "moderator_removed", label: "Moderator removed" },
     { value: "channel_added", label: "Channel added" },
     { value: "channel_removed", label: "Channel removed" },
+    { value: "invitation_created", label: "Invitation created" },
+    { value: "invitation_revoked", label: "Invitation revoked" },
+    { value: "api_key_switched", label: "API key switched" },
 ];
 
 const ACTION_LABELS = {
@@ -33,6 +36,9 @@ const ACTION_LABELS = {
     moderator_removed: "Moderator removed",
     channel_added: "Channel added",
     channel_removed: "Channel removed",
+    invitation_created: "Invitation created",
+    invitation_revoked: "Invitation revoked",
+    api_key_switched: "API key switched",
 };
 
 function formatTime(value) {

@@ -19,6 +19,9 @@ CHANNEL_ADDED = "channel_added"
 CHANNEL_REMOVED = "channel_removed"
 COMMENT_REVIEWED = "comment_reviewed"
 COMMENT_UNREVIEWED = "comment_unreviewed"
+INVITATION_CREATED = "invitation_created"
+INVITATION_REVOKED = "invitation_revoked"
+API_KEY_SWITCHED = "api_key_switched"
 
 LOG_ACTIONS = (
     COMMENT_FLAGGED,
@@ -31,6 +34,9 @@ LOG_ACTIONS = (
     CHANNEL_REMOVED,
     COMMENT_REVIEWED,
     COMMENT_UNREVIEWED,
+    INVITATION_CREATED,
+    INVITATION_REVOKED,
+    API_KEY_SWITCHED,
 )
 
 SNIPPET_LENGTH = 200

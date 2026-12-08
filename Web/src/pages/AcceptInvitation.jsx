@@ -10,22 +10,32 @@ import {
 import "../styles/ManagementPage.css";
 import "../styles/Moderators.css";
 
+// Handles both /invitations/join (type a code) and
+// /invitations/accept/:token (code carried in an invitation link).
 function AcceptInvitation() {
     const { token } = useParams();
     const navigate = useNavigate();
     const { notify } = useNotification();
     const { refreshWorkspaces } = useWorkspace();
+    const [codeInput, setCodeInput] = useState("");
     const [invitation, setInvitation] = useState(null);
     const [error, setError] = useState("");
-    const [isLoading, setIsLoading] = useState(true);
+    const [isLoading, setIsLoading] = useState(Boolean(token));
     const [isAccepting, setIsAccepting] = useState(false);
 
     useEffect(() => {
+        setInvitation(null);
+        setError("");
+
+        if (!token) {
+            setIsLoading(false);
+            return undefined;
+        }
+
         let cancelled = false;
 
         async function loadInvitation() {
             setIsLoading(true);
-            setError("");
 
             try {
                 const result = await getInvitationPreview(token);
@@ -47,6 +57,15 @@ function AcceptInvitation() {
             cancelled = true;
         };
     }, [token]);
+
+    function handleCodeSubmit(event) {
+        event.preventDefault();
+
+        const code = codeInput.trim();
+        if (!code) return;
+
+        navigate(`/invitations/accept/${encodeURIComponent(code)}`);
+    }
 
     async function handleAccept() {
         if (isAccepting || !invitation) return;
@@ -76,19 +95,62 @@ function AcceptInvitation() {
     return (
         <main className="management-page moderators-page">
             <section className="invitation-accept-card card">
-                {isLoading ? (
+                {!token ? (
+                    <form onSubmit={handleCodeSubmit}>
+                        <p className="moderators-stat-card__label">
+                            JOIN A WORKSPACE
+                        </p>
+                        <h1>Enter an invitation code</h1>
+                        <p>
+                            Ask a workspace owner or moderator for an
+                            invitation code, then enter it below.
+                        </p>
+                        <div className="invitation-code-entry">
+                            <input
+                                className="invitation-code-display"
+                                aria-label="Invitation code"
+                                placeholder="XXXX-XXXX"
+                                autoComplete="off"
+                                autoCapitalize="characters"
+                                spellCheck={false}
+                                maxLength={128}
+                                value={codeInput}
+                                onChange={(event) =>
+                                    setCodeInput(event.target.value)
+                                }
+                                autoFocus
+                            />
+                            <button
+                                type="submit"
+                                className="moderators-page__invite-button"
+                                disabled={!codeInput.trim()}
+                            >
+                                Continue
+                            </button>
+                        </div>
+                    </form>
+                ) : isLoading ? (
                     <p>Loading invitation…</p>
                 ) : error ? (
                     <div role="alert">
                         <h1>Invitation unavailable</h1>
                         <p>{error}</p>
-                        <button
-                            type="button"
-                            className="management-button"
-                            onClick={() => navigate("/")}
-                        >
-                            Go to dashboard
-                        </button>
+                        <div className="invitation-accept-actions">
+                            <button
+                                type="button"
+                                className="moderators-page__invite-button"
+                                onClick={() => navigate("/invitations/join")}
+                            >
+                                Enter a different code
+                            </button>
+                            <button
+                                type="button"
+                                className="management-button"
+                                onClick={() => navigate("/")}
+                            >
+                                Go to dashboard
+                            </button>
+                        </div>
                     </div>
                 ) : invitation ? (
                     <>

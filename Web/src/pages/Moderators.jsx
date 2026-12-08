@@ -1,8 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useWorkspace } from "../contexts/WorkspaceContext";
-import { getWorkspaceMembers } from "../api/invitations";
+import { useNotification } from "../hooks/useNotification";
+import {
+    getWorkspaceInvitations,
+    getWorkspaceMembers,
+    revokeWorkspaceInvitation,
+} from "../api/invitations";
 import ContextMenu from "../components/ContextMenu";
+import ConfirmationModal from "../components/modals/ConfirmationModal";
 import CreateInvitationModal from "../components/modals/CreateInvitationModal";
 import ManageModeratorPermissionsModal from "../components/modals/ManageModeratorPermissionsModal";
 
@@ -17,6 +23,11 @@ function Moderators() {
     const [loadError, setLoadError] = useState("");
     const [inviteModalOpen, setInviteModalOpen] = useState(false);
     const [permissionTarget, setPermissionTarget] = useState(null);
+    const { notify } = useNotification();
+    const [invitations, setInvitations] = useState([]);
+    const [invitationsError, setInvitationsError] = useState("");
+    const [revokeTarget, setRevokeTarget] = useState(null);
+    const [isRevoking, setIsRevoking] = useState(false);
 
     useEffect(() => {
         if (!activeWorkspaceId) {
@@ -57,6 +68,58 @@ function Moderators() {
             cancelled = true;
         };
     }, [activeWorkspaceId]);
+
+    const canCreateInvites =
+        membersWorkspaceId === activeWorkspaceId &&
+        Boolean(workspaceMembers?.can_create_invites);
+
+    const loadInvitations = useCallback(async () => {
+        if (!activeWorkspaceId || !canCreateInvites) {
+            setInvitations([]);
+            setInvitationsError("");
+            return;
+        }
+
+        try {
+            const result = await getWorkspaceInvitations(activeWorkspaceId);
+            setInvitations(result.invitations);
+            setInvitationsError("");
+        } catch (error) {
+            setInvitations([]);
+            setInvitationsError(
+                error.response?.data?.detail ||
+                    "Unable to load pending invitations."
+            );
+        }
+    }, [activeWorkspaceId, canCreateInvites]);
+
+    useEffect(() => {
+        loadInvitations();
+    }, [loadInvitations]);
+
+    async function handleRevokeConfirm() {
+        if (!revokeTarget) return;
+
+        setIsRevoking(true);
+        try {
+            await revokeWorkspaceInvitation(
+                activeWorkspaceId,
+                revokeTarget.id
+            );
+            notify("Invitation revoked.", "success");
+            setRevokeTarget(null);
+            await loadInvitations();
+        } catch (error) {
+            notify(
+                error.response?.data?.detail ||
+                    "Unable to revoke the invitation.",
+                "error",
+                6000
+            );
+        } finally {
+            setIsRevoking(false);
+        }
+    }
 
     function handlePermissionsSaved(result) {
         setWorkspaceMembers((current) => {
@@ -191,6 +254,38 @@ function Moderators() {
                             </div>
                         )}
                     </section>
+
+                    {canCreateInvites && (
+                        <section className="invitations-section">
+                            <h2>Pending invitations</h2>
+                            {invitationsError ? (
+                                <div className="moderators-empty card" role="alert">
+                                    <p>{invitationsError}</p>
+                                </div>
+                            ) : invitations.length > 0 ? (
+                                <div className="invitations-list">
+                                    {invitations.map((invitation) => (
+                                        <InvitationRow
+                                            key={invitation.id}
+                                            invitation={invitation}
+                                            showCreator={workspaceMembers.is_owner}
+                                            onRevoke={() =>
+                                                setRevokeTarget(invitation)
+                                            }
+                                        />
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="moderators-empty card">
+                                    <p>
+                                        {workspaceMembers.is_owner
+                                            ? "There are no pending invitations."
+                                            : "You have no pending invitations."}
+                                    </p>
+                                </div>
+                            )}
+                        </section>
+                    )}
                 </>
             ) : (
                 <div className="moderators-empty">
@@ -208,7 +303,19 @@ function Moderators() {
                 grantablePermissions={
                     workspaceMembers?.grantable_permissions ?? []
                 }
+                isOwner={workspaceMembers?.is_owner ?? false}
                 onClose={() => setInviteModalOpen(false)}
+                onCreated={loadInvitations}
+            />
+
+            <ConfirmationModal
+                open={Boolean(revokeTarget)}
+                title="Revoke invitation?"
+                description="Nobody will be able to join with this invitation's code or link. Moderators who already joined keep their access."
+                confirmLabel={isRevoking ? "Revoking…" : "Revoke"}
+                isSubmitting={isRevoking}
+                onConfirm={handleRevokeConfirm}
+                onClose={() => setRevokeTarget(null)}
             />
 
             <ManageModeratorPermissionsModal
@@ -223,6 +330,45 @@ function Moderators() {
                 onSaved={handlePermissionsSaved}
             />
         </main>
+    );
+}
+
+function describeInvitationUses(invitation) {
+    if (invitation.max_uses === 1) return "Single use";
+    if (invitation.max_uses === null) {
+        return `${invitation.use_count} used · unlimited`;
+    }
+    return `${invitation.use_count} of ${invitation.max_uses} used`;
+}
+
+function InvitationRow({ invitation, showCreator, onRevoke }) {
+    return (
+        <article className="invitation-row card">
+            <div className="invitation-row__details">
+                <h3>{describeInvitationUses(invitation)}</h3>
+                <p>
+                    {showCreator && invitation.created_by_username
+                        ? `Created by ${invitation.created_by_username} · `
+                        : ""}
+                    Created{" "}
+                    {new Date(invitation.created_at).toLocaleDateString()}
+                    {" · "}Expires{" "}
+                    {new Date(invitation.expires_at).toLocaleString()}
+                    {invitation.permission_count > 0
+                        ? ` · ${invitation.permission_count} permission${
+                              invitation.permission_count === 1 ? "" : "s"
+                          }`
+                        : ""}
+                </p>
+            </div>
+            <button
+                type="button"
+                className="management-button invitation-row__revoke"
+                onClick={onRevoke}
+            >
+                Revoke
+            </button>
+        </article>
     );
 }
 

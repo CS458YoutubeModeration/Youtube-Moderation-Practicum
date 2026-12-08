@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 
 from sqlalchemy import (
-    Integer, String, DateTime, ForeignKey,
+    Boolean, Integer, String, DateTime, ForeignKey,
     UniqueConstraint, CheckConstraint
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -28,6 +28,12 @@ class WorkspaceMember(Base):
     role: Mapped[str] = mapped_column(String(20), nullable=False)
     status: Mapped[str] = mapped_column(
         String(20), default="active", nullable=False
+    )
+
+    # Whether this member's personal API key may be used as a backup when
+    # the workspace key runs out of quota. Off unless the member opts in.
+    share_api_key: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
     )
 
     joined_at: Mapped[datetime] = mapped_column(

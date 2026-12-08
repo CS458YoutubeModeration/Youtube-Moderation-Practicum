@@ -12,14 +12,23 @@ class PermissionGrant(BaseModel):
 class InvitationCreateRequest(BaseModel):
     expires_in_days: int = Field(default=7, ge=1, le=365)
     permissions: list[PermissionGrant] = Field(default_factory=list)
+    # 1 = single use (default). Any other value, or null for unlimited,
+    # makes a reusable invitation, which only the workspace owner can create.
+    max_uses: int | None = Field(default=1, ge=1, le=1000)
 
 
 class InvitationCreatedResponse(BaseModel):
-    token: str
+    id: int
+    code: str
     workspace_id: int
     workspace_name: str
     created_at: datetime
     expires_at: datetime
+    max_uses: int | None
+
+
+class InvitationCodeRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=128)
 
 
 class InvitationPreviewResponse(BaseModel):
@@ -28,6 +37,27 @@ class InvitationPreviewResponse(BaseModel):
     inviter_username: str
     channel_count: int
     expires_at: datetime
+    max_uses: int | None
+    use_count: int
+
+
+class InvitationSummary(BaseModel):
+    id: int
+    created_by_username: str | None
+    created_at: datetime
+    expires_at: datetime
+    max_uses: int | None
+    use_count: int
+    permission_count: int
+
+
+class InvitationListResponse(BaseModel):
+    invitations: list[InvitationSummary]
+
+
+class InvitationRevokedResponse(BaseModel):
+    id: int
+    revoked_at: datetime
 
 
 class InvitationAcceptedResponse(BaseModel):
@@ -53,6 +83,7 @@ class WorkspaceChannelSummary(BaseModel):
 
 
 class WorkspaceMembersResponse(BaseModel):
+    is_owner: bool
     can_create_invites: bool
     can_add_channel: bool
     can_manage_invite_permissions: bool

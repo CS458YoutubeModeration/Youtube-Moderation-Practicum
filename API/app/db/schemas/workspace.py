@@ -44,6 +44,20 @@ class YouTubeApiKeyStatus(BaseModel):
     has_key: bool
     last4: str | None
     using_fallback: bool
+    # Active members sharing a personal key as a backup for this workspace.
+    backup_key_count: int
+    # About the current account.
+    has_personal_key: bool
+    sharing_personal_key: bool
+
+
+class AccountApiKeyStatus(BaseModel):
+    has_key: bool
+    last4: str | None
+
+
+class ApiKeySharingUpdate(BaseModel):
+    enabled: bool
 
 
 class WorkspaceResponse(BaseModel):

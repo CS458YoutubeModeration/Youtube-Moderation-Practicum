@@ -44,3 +44,11 @@ export async function deleteYoutubeApiKey(workspaceId) {
     );
     return response.data;
 }
+
+export async function setYoutubeApiKeySharing(workspaceId, enabled) {
+    const response = await api.put(
+        `/workspaces/${workspaceId}/youtube-api-key/sharing`,
+        { enabled }
+    );
+    return response.data;
+}

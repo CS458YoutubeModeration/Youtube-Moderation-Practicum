@@ -40,6 +40,10 @@ function App() {
                         <Route path="/test" element={<Navigate to="/moderation-log" replace />} />
                         <Route path="/statistics" element={<Statistics />} />
                         <Route
+                            path="/invitations/join"
+                            element={<AcceptInvitation />}
+                        />
+                        <Route
                             path="/invitations/accept/:token"
                             element={<AcceptInvitation />}
                         />

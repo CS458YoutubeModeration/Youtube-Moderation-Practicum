@@ -527,6 +527,13 @@
             color: var(--brand-red);
         }
 
+.workspace-option--join {
+    margin-top: 4px;
+    border-top: 1px solid var(--border-color);
+    border-radius: 0 0 6px 6px;
+    color: var(--text-muted);
+}
+
 /* Notification inbox */
 .notification-menu {
     position: relative;

@@ -29,28 +29,46 @@ export async function setModeratorPermissions(
     return response.data;
 }
 
+/**
+ * maxUses: 1 for a single-use invitation, a larger number for a limited
+ * reusable one, or null for unlimited uses until it expires. Only the
+ * workspace owner can create reusable invitations.
+ */
 export async function createWorkspaceInvitation(
     workspaceId,
     expiresInDays,
-    permissions = []
+    permissions = [],
+    maxUses = 1
 ) {
     const response = await api.post(
         `/workspaces/${workspaceId}/invitations`,
-        { expires_in_days: expiresInDays, permissions }
+        {
+            expires_in_days: expiresInDays,
+            permissions,
+            max_uses: maxUses,
+        }
     );
     return response.data;
 }
 
-export async function getInvitationPreview(token) {
-    const response = await api.get(
-        `/invitations/${encodeURIComponent(token)}`
+export async function getWorkspaceInvitations(workspaceId) {
+    const response = await api.get(`/workspaces/${workspaceId}/invitations`);
+    return response.data;
+}
+
+export async function revokeWorkspaceInvitation(workspaceId, invitationId) {
+    const response = await api.delete(
+        `/workspaces/${workspaceId}/invitations/${invitationId}`
     );
     return response.data;
 }
 
-export async function acceptWorkspaceInvitation(token) {
-    const response = await api.post(
-        `/invitations/${encodeURIComponent(token)}/accept`
-    );
+export async function getInvitationPreview(code) {
+    const response = await api.post("/invitations/preview", { code });
+    return response.data;
+}
+
+export async function acceptWorkspaceInvitation(code) {
+    const response = await api.post("/invitations/accept", { code });
     return response.data;
 }

@@ -445,6 +445,20 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
                                     </button>
                                 ))
                             )}
+
+                            <button
+                                type="button"
+                                className="workspace-option workspace-option--join"
+                                onClick={() => {
+                                    setWorkspaceMenuOpen(false);
+                                    navigate("/invitations/join");
+                                }}
+                            >
+                                <span className="workspace-option-icon">+</span>
+                                <span className="workspace-option-name">
+                                    Join workspace with code
+                                </span>
+                            </button>
                         </div>
                     )}
                 </div>

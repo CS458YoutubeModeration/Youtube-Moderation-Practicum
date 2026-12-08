@@ -30,7 +30,13 @@ from app.db.schemas.auth import (
     AccountResponse,
 )
 from app.core.config import settings
+from app.db.schemas.workspace import (
+    AccountApiKeyStatus,
+    YouTubeApiKeyUpdate,
+)
 from app.services.youtube_key_service import (
+    get_account_api_key_status,
+    set_account_api_key,
     set_workspace_api_key,
     validate_youtube_api_key,
 )
@@ -391,3 +397,40 @@ def get_me(
     current_account: Account = Depends(get_current_account),
 ):
     return current_account
+
+
+# Personal YouTube API key. It is only used in workspaces where the account
+# has turned on sharing it as a backup.
+@router.get("/me/youtube-api-key", response_model=AccountApiKeyStatus)
+def get_my_youtube_api_key_status(
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    account = db.get(Account, current_account.account_id)
+    return get_account_api_key_status(account)
+
+
+@router.put("/me/youtube-api-key", response_model=AccountApiKeyStatus)
+def set_my_youtube_api_key(
+    data: YouTubeApiKeyUpdate,
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    validate_youtube_api_key(data.api_key)
+    account = db.get(Account, current_account.account_id)
+    set_account_api_key(account, data.api_key)
+    db.commit()
+    return get_account_api_key_status(account)
+
+
+@router.delete("/me/youtube-api-key", response_model=AccountApiKeyStatus)
+def delete_my_youtube_api_key(
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    # Sharing choices are kept, but a member without a key is never used
+    # as a backup.
+    account = db.get(Account, current_account.account_id)
+    account.youtube_api_key_encrypted = None
+    db.commit()
+    return get_account_api_key_status(account)

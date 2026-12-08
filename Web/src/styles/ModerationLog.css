@@ -87,6 +87,7 @@
 .mod-log__badge--comment_flagged,
 .mod-log__badge--video_excluded,
 .mod-log__badge--moderator_removed,
+.mod-log__badge--invitation_revoked,
 .mod-log__badge--channel_removed {
     background: var(--accent-soft);
     color: var(--accent);
