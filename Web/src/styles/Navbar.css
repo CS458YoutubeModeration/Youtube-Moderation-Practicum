@@ -112,6 +112,7 @@
     place-items: center;
     width: 40px;
     height: 40px;
+    padding: 0;
     border: 0;
     border-radius: 50%;
     background: white;
@@ -132,8 +133,8 @@
     display: block;
     width: 30px;
     height: 30px;
+    max-width: none;
     object-fit: contain;
-    transform: translate(-11px, -4px);
 }
 
 /* Sidebar */
