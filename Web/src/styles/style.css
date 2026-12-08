@@ -379,3 +379,31 @@ th {
         border-top-color: var(--brand-red);
     }
 }
+
+/* 14. Mobile basics */
+img,
+video {
+    max-width: 100%;
+    height: auto;
+}
+
+@media (max-width: 760px) {
+    /* iPhone Safari zooms into any text field under 16px when tapped. */
+    input,
+    select,
+    textarea,
+    .MuiInputBase-input,
+    .MuiNativeSelect-select,
+    .MuiSelect-select {
+        /* !important so page rules like ".auth-field input" can't undercut it. */
+        font-size: 16px !important;
+    }
+
+    /* Long names and URLs wrap instead of widening the page. */
+    h1,
+    h2,
+    h3,
+    p {
+        overflow-wrap: anywhere;
+    }
+}

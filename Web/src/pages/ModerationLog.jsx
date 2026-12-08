@@ -232,12 +232,12 @@ function ModerationLog() {
                         <tbody>
                             {logs.map((log) => (
                                 <tr key={log.log_id}>
-                                    <td className="mod-log__time">
+                                    <td className="mod-log__time" data-label="Time">
                                         <time dateTime={log.date_changed}>
                                             {formatTime(log.date_changed)}
                                         </time>
                                     </td>
-                                    <td>
+                                    <td data-label="Action">
                                         <span
                                             className={`mod-log__badge mod-log__badge--${log.action}`}
                                         >
@@ -245,10 +245,10 @@ function ModerationLog() {
                                                 log.action}
                                         </span>
                                     </td>
-                                    <td>
+                                    <td data-label="Details">
                                         <LogDetails log={log} />
                                     </td>
-                                    <td className="mod-log__by">
+                                    <td className="mod-log__by" data-label="By">
                                         {log.account_username || "—"}
                                     </td>
                                 </tr>

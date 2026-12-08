@@ -238,7 +238,9 @@
 
 /* Main page content */
 .page-content {
+    min-width: 0;
     min-height: 100vh;
+    min-height: 100dvh;
     margin-left: 245px;
     padding: 96px 28px 28px;
     transition: margin-left 0.25s ease;
@@ -267,6 +269,40 @@
 
     .page-content {
         padding: 88px var(--space-4) 20px;
+    }
+}
+
+/* Backdrop behind the slide-over menu (phones only) */
+.sidebar-backdrop {
+    display: none;
+}
+
+/* Phones and small tablets: the sidebar slides over the page */
+@media (max-width: 760px) {
+    .page-content,
+    .sidebar-collapsed .page-content {
+        margin-left: 0;
+    }
+
+    .sidebar {
+        width: min(280px, 85vw);
+        box-shadow: 4px 0 18px rgb(0 0 0 / 22%);
+    }
+
+    .sidebar-collapsed .sidebar {
+        box-shadow: none;
+    }
+
+    .sidebar-backdrop {
+        position: fixed;
+        inset: var(--navbar-height) 0 0 0;
+        z-index: calc(var(--navbar-z-index) - 11);
+        display: block;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        background: rgb(0 0 0 / 45%);
+        cursor: pointer;
     }
 }
 
@@ -851,3 +887,26 @@
     }
 }
 
+/* Small phones: keep the top bar on one row.
+   Placed last so it wins over the 700px rules above. */
+@media (max-width: 460px) {
+    .topbar {
+        gap: var(--space-2);
+        padding: 0 var(--space-3);
+    }
+
+    .brand-name {
+        display: none;
+    }
+
+    .topbar-actions {
+        flex-shrink: 1;
+        min-width: 0;
+        gap: 6px;
+    }
+
+    .logout-button {
+        padding: 6px 8px;
+        white-space: nowrap;
+    }
+}

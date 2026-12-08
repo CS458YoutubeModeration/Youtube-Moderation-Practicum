@@ -2,6 +2,7 @@
 
 .auth-page {
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -130,4 +131,19 @@
 
 .auth-footer a:hover {
     text-decoration: underline;
+}
+/* Small phones */
+@media (max-width: 460px) {
+    .auth-page {
+        align-items: flex-start;
+        padding: var(--space-5) var(--space-3);
+    }
+
+    .auth-card {
+        padding: var(--space-4);
+    }
+
+    .auth-header h1 {
+        font-size: 24px;
+    }
 }
