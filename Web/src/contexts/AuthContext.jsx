@@ -12,6 +12,8 @@ import {
     register as registerRequest,
     refreshSession,
     logout as logoutRequest,
+    changeUsername as changeUsernameRequest,
+    changePassword as changePasswordRequest,
 } from "../api/auth";
 
 const AuthContext = createContext(null);
@@ -64,6 +66,24 @@ export function AuthProvider({ children }) {
         }
     }, []);
 
+    const changeUsername = useCallback(async (username) => {
+        const currentAccount = await changeUsernameRequest(username);
+        setAccount(currentAccount);
+        return currentAccount;
+    }, []);
+
+    const changePassword = useCallback(
+        async (currentPassword, newPassword) => {
+            const currentAccount = await changePasswordRequest(
+                currentPassword,
+                newPassword
+            );
+            setAccount(currentAccount);
+            return currentAccount;
+        },
+        []
+    );
+
     const value = {
         account,
         loading,
@@ -71,6 +91,8 @@ export function AuthProvider({ children }) {
         login,
         register,
         logout,
+        changeUsername,
+        changePassword,
     };
 
     return (

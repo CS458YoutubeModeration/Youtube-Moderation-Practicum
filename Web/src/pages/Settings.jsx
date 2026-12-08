@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext";
 import { useWorkspace } from "../contexts/WorkspaceContext";
 import {
@@ -6,12 +7,8 @@ import {
     getYoutubeApiKeyStatus,
     setYoutubeApiKey,
     setYoutubeApiKeySharing,
+    updateWorkspace,
 } from "../api/workspaces";
-import {
-    deletePersonalYoutubeApiKey,
-    getPersonalYoutubeApiKeyStatus,
-    setPersonalYoutubeApiKey,
-} from "../api/auth";
 import "../styles/Settings.css";
 
 const frequencyOptions = [
@@ -120,7 +117,167 @@ function ScanToggle({ checked, onChange, label }) {
     );
 }
 
-function YoutubeApiKeySection({ personalKeyVersion = 0 }) {
+// Only rendered for the workspace owner; the API also rejects renames
+// from anyone else.
+function WorkspaceNameSection() {
+    const { activeWorkspace, activeWorkspaceId, refreshWorkspaces } =
+        useWorkspace();
+    const [name, setName] = useState(activeWorkspace?.name ?? "");
+    const [saving, setSaving] = useState(false);
+    const [message, setMessage] = useState(null);
+
+    useEffect(() => {
+        setName(activeWorkspace?.name ?? "");
+    }, [activeWorkspaceId, activeWorkspace?.name]);
+
+    // Clear the message only when switching workspaces, so the
+    // confirmation stays visible after a rename.
+    useEffect(() => {
+        setMessage(null);
+    }, [activeWorkspaceId]);
+
+    const trimmedName = name.trim();
+    const unchanged = trimmedName === (activeWorkspace?.name ?? "");
+
+    async function handleSave(event) {
+        event.preventDefault();
+        if (!trimmedName || unchanged) return;
+
+        setSaving(true);
+        setMessage(null);
+
+        try {
+            await updateWorkspace(activeWorkspaceId, trimmedName);
+            // Reload so the sidebar switcher shows the new name.
+            await refreshWorkspaces(activeWorkspaceId);
+            setMessage({ error: false, text: "Workspace renamed." });
+        } catch (err) {
+            setMessage({
+                error: true,
+                text:
+                    err.response?.data?.detail?.[0]?.msg ||
+                    err.response?.data?.detail ||
+                    "Could not rename the workspace.",
+            });
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    return (
+        <section className="settings-section">
+            <h2>Workspace</h2>
+            <p className="settings-description">
+                Only you, as the workspace owner, can see and change this.
+            </p>
+
+            <div className="settings-row settings-api-key">
+                <div className="settings-row-info">
+                    <h3>Workspace name</h3>
+                    <p>Shown to everyone in the workspace.</p>
+                </div>
+
+                <form className="settings-api-key-form" onSubmit={handleSave}>
+                    <input
+                        type="text"
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                        maxLength={100}
+                        aria-label="Workspace name"
+                        disabled={saving}
+                        required
+                    />
+                    <button
+                        type="submit"
+                        className="button-primary"
+                        disabled={saving || !trimmedName || unchanged}
+                    >
+                        {saving ? "Saving..." : "Save"}
+                    </button>
+                </form>
+
+                {message && (
+                    <p
+                        className={`settings-api-key-message${message.error ? " is-error" : ""}`}
+                        role={message.error ? "alert" : "status"}
+                    >
+                        {message.text}
+                    </p>
+                )}
+            </div>
+        </section>
+    );
+}
+
+// Two options styled like the scan selection list. The value shown is
+// always the one saved for this workspace, so the choice is kept between
+// visits and devices.
+function BackupKeyChoice({ sharing, hasPersonalKey, disabled, onChange }) {
+    const options = [
+        {
+            value: true,
+            title: "Use my personal API key as a backup for this workspace.",
+            description:
+                "Only used after this workspace's key runs out of daily quota.",
+            // Sharing needs a saved key. If the key was removed while
+            // sharing was on, the saved choice is still shown.
+            disabled: !hasPersonalKey && !sharing,
+        },
+        {
+            value: false,
+            title: "Do not use my personal API key as a backup for this workspace.",
+            description: "Your key's quota is never used here.",
+            disabled: false,
+        },
+    ];
+
+    return (
+        <div
+            className="settings-backup-options"
+            role="radiogroup"
+            aria-label="Personal API key backup"
+        >
+            {options.map((option) => {
+                const selected = sharing === option.value;
+                const isDisabled = disabled || option.disabled;
+
+                return (
+                    <label
+                        key={String(option.value)}
+                        className={[
+                            "card",
+                            "settings-backup-option",
+                            selected && "settings-backup-option--selected",
+                            isDisabled && "settings-backup-option--disabled",
+                        ]
+                            .filter(Boolean)
+                            .join(" ")}
+                    >
+                        <input
+                            type="radio"
+                            name="personal-key-backup"
+                            checked={selected}
+                            disabled={isDisabled}
+                            onChange={() => {
+                                if (!selected) onChange(option.value);
+                            }}
+                        />
+                        <span className="settings-backup-option-label">
+                            <span className="settings-backup-option-title">
+                                {option.title}
+                            </span>
+                            <span className="settings-backup-option-description">
+                                {option.description}
+                            </span>
+                        </span>
+                    </label>
+                );
+            })}
+        </div>
+    );
+}
+
+function YoutubeApiKeySection() {
     const { activeWorkspace, activeWorkspaceId } = useWorkspace();
     const isOwner = activeWorkspace?.role === "owner";
 
@@ -135,8 +292,6 @@ function YoutubeApiKeySection({ personalKeyVersion = 0 }) {
         setNewKey("");
     }, [activeWorkspaceId]);
 
-    // Also reloads when the personal key changes, since that decides
-    // whether it can be shared.
     useEffect(() => {
         if (!activeWorkspaceId) {
             return;
@@ -160,7 +315,7 @@ function YoutubeApiKeySection({ personalKeyVersion = 0 }) {
         return () => {
             cancelled = true;
         };
-    }, [activeWorkspaceId, personalKeyVersion]);
+    }, [activeWorkspaceId]);
 
     async function runAction(action, successText) {
         setSaving(true);
@@ -298,159 +453,18 @@ function YoutubeApiKeySection({ personalKeyVersion = 0 }) {
                 </div>
 
                 {keyStatus && (
-                    <label className="settings-api-key-sharing">
-                        <input
-                            type="checkbox"
-                            checked={keyStatus.sharing_personal_key}
-                            onChange={(event) =>
-                                handleSharingChange(event.target.checked)
-                            }
-                            disabled={
-                                saving ||
-                                (!keyStatus.has_personal_key &&
-                                    !keyStatus.sharing_personal_key)
-                            }
-                        />
-                        <span>
-                            Use my personal key as a backup for this workspace
-                            {!keyStatus.has_personal_key &&
-                                " (save a personal key below first)"}
-                        </span>
-                    </label>
-                )}
-            </div>
-        </section>
-    );
-}
-
-function PersonalApiKeySection({ onChange }) {
-    const [keyStatus, setKeyStatus] = useState(null);
-    const [newKey, setNewKey] = useState("");
-    const [saving, setSaving] = useState(false);
-    const [message, setMessage] = useState(null);
-
-    useEffect(() => {
-        let cancelled = false;
-
-        getPersonalYoutubeApiKeyStatus()
-            .then((status) => {
-                if (!cancelled) setKeyStatus(status);
-            })
-            .catch(() => {
-                if (!cancelled) {
-                    setMessage({
-                        error: true,
-                        text: "Could not load your personal API key status.",
-                    });
-                }
-            });
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
-
-    async function runAction(action, successText) {
-        setSaving(true);
-        setMessage(null);
-
-        try {
-            setKeyStatus(await action());
-            setNewKey("");
-            setMessage({ error: false, text: successText });
-            onChange?.();
-        } catch (err) {
-            setMessage({
-                error: true,
-                text: err.response?.data?.detail || "Something went wrong.",
-            });
-        } finally {
-            setSaving(false);
-        }
-    }
-
-    function handleSave(event) {
-        event.preventDefault();
-        if (!newKey.trim()) return;
-
-        runAction(
-            () => setPersonalYoutubeApiKey(newKey.trim()),
-            "Personal API key saved."
-        );
-    }
-
-    function handleRemove() {
-        runAction(
-            () => deletePersonalYoutubeApiKey(),
-            "Personal API key removed."
-        );
-    }
-
-    let statusText = "Loading...";
-    if (keyStatus?.has_key) {
-        statusText = keyStatus.last4
-            ? `Key set (ends in ${keyStatus.last4})`
-            : "Key set";
-    } else if (keyStatus) {
-        statusText = "No personal key saved.";
-    }
-
-    return (
-        <section className="settings-section">
-            <h2>Personal YouTube API Key</h2>
-            <p className="settings-description">
-                Your own YouTube Data API key. It is never used unless you
-                turn on sharing for a workspace above, and then only after
-                that workspace's key runs out of daily quota. Its quota is
-                used by scans that anyone in that workspace starts.
-            </p>
-
-            <div className="settings-row settings-api-key">
-                <div className="settings-row-info">
-                    <h3>Your key</h3>
-                    <p>{statusText}</p>
-                </div>
-
-                <form className="settings-api-key-form" onSubmit={handleSave}>
-                    <input
-                        type="password"
-                        value={newKey}
-                        onChange={(event) => setNewKey(event.target.value)}
-                        placeholder={
-                            keyStatus?.has_key
-                                ? "Enter a new key to replace it"
-                                : "Paste your YouTube API key"
-                        }
-                        autoComplete="off"
-                        maxLength={200}
-                        aria-label="Personal YouTube API key"
+                    <BackupKeyChoice
+                        sharing={keyStatus.sharing_personal_key}
+                        hasPersonalKey={keyStatus.has_personal_key}
                         disabled={saving}
+                        onChange={handleSharingChange}
                     />
-                    <button
-                        type="submit"
-                        className="button-primary"
-                        disabled={saving || !newKey.trim()}
-                    >
-                        {saving ? "Saving..." : "Save"}
-                    </button>
-                    {keyStatus?.has_key && (
-                        <button
-                            type="button"
-                            className="button-secondary"
-                            onClick={handleRemove}
-                            disabled={saving}
-                        >
-                            Remove
-                        </button>
-                    )}
-                </form>
+                )}
 
-                {message && (
-                    <p
-                        className={`settings-api-key-message${message.error ? " is-error" : ""}`}
-                        role={message.error ? "alert" : "status"}
-                    >
-                        {message.text}
+                {keyStatus && !keyStatus.has_personal_key && (
+                    <p className="settings-api-key-message">
+                        Save a personal API key on your{" "}
+                        <Link to="/profile">profile page</Link> first.
                     </p>
                 )}
             </div>
@@ -460,7 +474,7 @@ function PersonalApiKeySection({ onChange }) {
 
 function Settings() {
     const { theme, setTheme } = useTheme();
-    const [personalKeyVersion, setPersonalKeyVersion] = useState(0);
+    const { activeWorkspace } = useWorkspace();
     const [advancedScanning, setAdvancedScanning] = useState(false);
 
     const [simpleAutoScanning, setSimpleAutoScanning] = useState(true);
@@ -581,10 +595,9 @@ function Settings() {
                 </div>
             </section>
 
-            <YoutubeApiKeySection personalKeyVersion={personalKeyVersion} />
-            <PersonalApiKeySection
-                onChange={() => setPersonalKeyVersion((version) => version + 1)}
-            />
+            {activeWorkspace?.role === "owner" && <WorkspaceNameSection />}
+
+            <YoutubeApiKeySection />
 
             {/* Scanning */}
             <section className="settings-section">

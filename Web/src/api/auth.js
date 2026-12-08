@@ -63,3 +63,20 @@ export async function deletePersonalYoutubeApiKey() {
     const response = await api.delete("/auth/me/youtube-api-key");
     return response.data;
 }
+
+export async function changeUsername(username) {
+    const response = await api.patch("/auth/me/username", { username });
+    return response.data;
+}
+
+// Ends every session, including other devices, and returns a fresh login
+// for this one.
+export async function changePassword(currentPassword, newPassword) {
+    const response = await api.post("/auth/me/password", {
+        current_password: currentPassword,
+        new_password: newPassword,
+    });
+
+    setAccessToken(response.data.access_token);
+    return response.data.account;
+}
