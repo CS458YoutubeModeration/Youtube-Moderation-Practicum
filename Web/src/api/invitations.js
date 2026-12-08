@@ -80,3 +80,9 @@ export async function removeWorkspaceMember(workspaceId, memberId) {
     );
     return response.data;
 }
+
+// Moderators only: the owner cannot leave their own workspace.
+export async function leaveWorkspace(workspaceId) {
+    const response = await api.post(`/workspaces/${workspaceId}/leave`);
+    return response.data;
+}

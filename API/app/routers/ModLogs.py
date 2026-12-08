@@ -24,6 +24,7 @@ def get_mod_logs(
         "video_included",
         "moderator_added",
         "moderator_removed",
+        "moderator_left",
         "channel_added",
         "channel_removed",
         "comment_reviewed",

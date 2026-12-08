@@ -14,6 +14,7 @@ from app.db.schemas.invitation import (
     InvitationRevokedResponse,
     InvitePermissionResponse,
     MemberRemovedResponse,
+    WorkspaceLeftResponse,
     InvitePermissionUpdate,
     ModeratorPermissionsResponse,
     ModeratorPermissionsUpdate,
@@ -23,6 +24,7 @@ from app.services.invitation_service import (
     accept_invitation,
     create_invitation,
     get_workspace_members,
+    leave_workspace,
     list_invitations,
     preview_invitation,
     remove_member,
@@ -49,6 +51,18 @@ def list_workspace_members(
         current_account.account_id,
         workspace_id,
     )
+
+
+@router.post(
+    "/workspaces/{workspace_id}/leave",
+    response_model=WorkspaceLeftResponse,
+)
+def leave_workspace_route(
+    workspace_id: int,
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    return leave_workspace(db, current_account.account_id, workspace_id)
 
 
 @router.delete(

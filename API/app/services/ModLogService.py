@@ -23,6 +23,7 @@ VIDEO_EXCLUDED = "video_excluded"
 VIDEO_INCLUDED = "video_included"
 MODERATOR_ADDED = "moderator_added"
 MODERATOR_REMOVED = "moderator_removed"
+MODERATOR_LEFT = "moderator_left"
 CHANNEL_ADDED = "channel_added"
 CHANNEL_REMOVED = "channel_removed"
 COMMENT_REVIEWED = "comment_reviewed"
@@ -38,6 +39,7 @@ LOG_ACTIONS = (
     VIDEO_INCLUDED,
     MODERATOR_ADDED,
     MODERATOR_REMOVED,
+    MODERATOR_LEFT,
     CHANNEL_ADDED,
     CHANNEL_REMOVED,
     COMMENT_REVIEWED,
@@ -292,6 +294,54 @@ def log_moderator_removed(
     )
 
 
+def log_moderator_left(
+    db: Session,
+    *,
+    workspace_id: int,
+    account_id: int,
+    username: str | None,
+    left_at: datetime,
+    revoked_invitation_ids: list[int] | None = None,
+) -> ModLog:
+    """
+    Log a moderator leaving a workspace by their own choice.
+
+    Call before committing, so leaving and its log entry are saved
+    together.
+    """
+    revoked_invitation_ids = revoked_invitation_ids or []
+    left_at_text = left_at.astimezone(timezone.utc).strftime(
+        "%Y-%m-%d %H:%M:%S UTC"
+    )
+    content = (
+        f'Moderator "{username or account_id}" left the workspace at '
+        f"{left_at_text}"
+    )
+    if revoked_invitation_ids:
+        count = len(revoked_invitation_ids)
+        content += (
+            f"; {count} pending invitation{'' if count == 1 else 's'} "
+            f"they created {'was' if count == 1 else 'were'} revoked"
+        )
+
+    return log_action(
+        db,
+        action=MODERATOR_LEFT,
+        content=content + ".",
+        workspace_id=workspace_id,
+        # "By" is the moderator who left.
+        account_id=account_id,
+        details={
+            "moderator": {
+                "account_id": account_id,
+                "username": username,
+            },
+            "left_at": left_at.isoformat(),
+            "revoked_invitation_ids": revoked_invitation_ids,
+        },
+    )
+
+
 def log_channel_change(
     db: Session,
     *,
@@ -328,6 +378,7 @@ def log_channel_change(
 _ACTIONS_WITH_USERNAMES = (
     MODERATOR_ADDED,
     MODERATOR_REMOVED,
+    MODERATOR_LEFT,
     INVITATION_CREATED,
     INVITATION_REVOKED,
 )
@@ -376,10 +427,11 @@ def _rename_in_content(
         return isinstance(entry, dict) and entry.get("account_id") == account_id
 
     if role_is("moderator"):
-        content = content.replace(
-            f'moderator "{old_username}"',
-            f'moderator "{new_username}"',
-        )
+        for word in ("moderator", "Moderator"):
+            content = content.replace(
+                f'{word} "{old_username}"',
+                f'{word} "{new_username}"',
+            )
     if role_is("invited_by"):
         content = content.replace(
             f"created by {old_username} at",

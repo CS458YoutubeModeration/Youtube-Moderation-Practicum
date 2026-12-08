@@ -27,6 +27,7 @@ from app.services.ModLogService import (
     INVITATION_REVOKED,
     MODERATOR_ADDED,
     log_action,
+    log_moderator_left,
     log_moderator_removed,
 )
 from app.services.permission_service import (
@@ -828,6 +829,112 @@ def accept_invitation(
     }
 
 
+def _deactivate_membership(
+    db: Session,
+    member: WorkspaceMember,
+    acting_account_id: int,
+    now: datetime | None = None,
+) -> list[WorkspaceInvitation]:
+    """End a moderator's membership. Used by both removal and leaving.
+
+    The membership is kept with status "removed" so a new invitation can
+    reactivate it. Permissions and channel access are deleted, and pending
+    invitations the moderator created are revoked so they cannot be used
+    to rejoin or add others. Returns the revoked invitations. Does not
+    commit.
+    """
+    now = now or datetime.now(timezone.utc)
+
+    db.execute(
+        delete(WorkspacePermission).where(
+            WorkspacePermission.workspace_member_id == member.id
+        )
+    )
+    db.execute(
+        delete(WorkspaceChannelAccess).where(
+            WorkspaceChannelAccess.workspace_member_id == member.id
+        )
+    )
+
+    pending_invitations = db.scalars(
+        select(WorkspaceInvitation).where(
+            WorkspaceInvitation.workspace_id == member.workspace_id,
+            WorkspaceInvitation.created_by_account_id == member.account_id,
+            WorkspaceInvitation.revoked_at.is_(None),
+            WorkspaceInvitation.expires_at > now,
+            or_(
+                WorkspaceInvitation.max_uses.is_(None),
+                WorkspaceInvitation.use_count < WorkspaceInvitation.max_uses,
+            ),
+        )
+    ).all()
+    for invitation in pending_invitations:
+        invitation.revoked_at = now
+        invitation.revoked_by_account_id = acting_account_id
+
+    member.status = "removed"
+    return list(pending_invitations)
+
+
+def leave_workspace(
+    db: Session,
+    account_id: int,
+    workspace_id: int,
+) -> dict:
+    """Let a moderator leave a workspace.
+
+    The owner cannot leave, because the workspace would have no owner.
+    """
+    member = db.scalar(
+        select(WorkspaceMember)
+        .where(
+            WorkspaceMember.workspace_id == workspace_id,
+            WorkspaceMember.account_id == account_id,
+            WorkspaceMember.status == "active",
+        )
+        .with_for_update()
+    )
+    if member is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="You are not an active member of this workspace.",
+        )
+
+    if member.role == "owner" or is_workspace_owner(db, account_id, workspace_id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The workspace owner cannot leave their own workspace.",
+        )
+
+    left_at = datetime.now(timezone.utc)
+    pending_invitations = _deactivate_membership(
+        db,
+        member,
+        acting_account_id=account_id,
+        now=left_at,
+    )
+
+    account = db.get(Account, account_id)
+    log_moderator_left(
+        db,
+        workspace_id=workspace_id,
+        account_id=account_id,
+        username=account.username if account else None,
+        left_at=left_at,
+        revoked_invitation_ids=[
+            invitation.id for invitation in pending_invitations
+        ],
+    )
+
+    db.commit()
+
+    return {
+        "workspace_id": workspace_id,
+        "left_at": left_at,
+        "revoked_invitation_count": len(pending_invitations),
+    }
+
+
 def remove_member(
     db: Session,
     account_id: int,
@@ -871,35 +978,11 @@ def remove_member(
             detail="Active moderator not found in this workspace.",
         )
 
-    db.execute(
-        delete(WorkspacePermission).where(
-            WorkspacePermission.workspace_member_id == member.id
-        )
+    pending_invitations = _deactivate_membership(
+        db,
+        member,
+        acting_account_id=account_id,
     )
-    db.execute(
-        delete(WorkspaceChannelAccess).where(
-            WorkspaceChannelAccess.workspace_member_id == member.id
-        )
-    )
-
-    now = datetime.now(timezone.utc)
-    pending_invitations = db.scalars(
-        select(WorkspaceInvitation).where(
-            WorkspaceInvitation.workspace_id == workspace_id,
-            WorkspaceInvitation.created_by_account_id == member.account_id,
-            WorkspaceInvitation.revoked_at.is_(None),
-            WorkspaceInvitation.expires_at > now,
-            or_(
-                WorkspaceInvitation.max_uses.is_(None),
-                WorkspaceInvitation.use_count < WorkspaceInvitation.max_uses,
-            ),
-        )
-    ).all()
-    for invitation in pending_invitations:
-        invitation.revoked_at = now
-        invitation.revoked_by_account_id = account_id
-
-    member.status = "removed"
 
     removed_account = db.get(Account, member.account_id)
     log_moderator_removed(

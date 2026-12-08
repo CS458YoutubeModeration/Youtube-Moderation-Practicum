@@ -287,6 +287,11 @@
     font-size: var(--text-h3);
 }
 
+.moderators-page__leave-button:hover {
+    border-color: var(--brand-red, #c30027);
+    color: var(--brand-red, #c30027);
+}
+
 .moderators-page__invite-button {
     display: inline-flex;
     align-items: center;

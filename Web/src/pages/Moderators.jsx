@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { useWorkspace } from "../contexts/WorkspaceContext";
 import { useNotification } from "../hooks/useNotification";
 import {
     getWorkspaceInvitations,
     getWorkspaceMembers,
+    leaveWorkspace,
     removeWorkspaceMember,
     revokeWorkspaceInvitation,
 } from "../api/invitations";
@@ -17,7 +19,11 @@ import "../styles/ManagementPage.css";
 import "../styles/Moderators.css";
 
 function Moderators() {
-    const { activeWorkspace, activeWorkspaceId } = useWorkspace();
+    const { activeWorkspace, activeWorkspaceId, refreshWorkspaces } =
+        useWorkspace();
+    const navigate = useNavigate();
+    const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+    const [isLeaving, setIsLeaving] = useState(false);
     const [workspaceMembers, setWorkspaceMembers] = useState(null);
     const [membersWorkspaceId, setMembersWorkspaceId] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -124,6 +130,30 @@ function Moderators() {
         }
     }
 
+    async function handleLeaveConfirm() {
+        const workspaceName = activeWorkspace?.name ?? "the workspace";
+
+        setIsLeaving(true);
+        try {
+            await leaveWorkspace(activeWorkspaceId);
+            setLeaveConfirmOpen(false);
+            // The workspace is no longer in the list; another one is
+            // selected automatically.
+            await refreshWorkspaces();
+            notify(`You left ${workspaceName}.`, "success", 6000);
+            navigate("/profile", { replace: true });
+        } catch (error) {
+            notify(
+                error.response?.data?.detail ||
+                    "Unable to leave the workspace.",
+                "error",
+                6000
+            );
+        } finally {
+            setIsLeaving(false);
+        }
+    }
+
     async function handleRemoveConfirm() {
         if (!removeTarget) return;
 
@@ -206,16 +236,27 @@ function Moderators() {
                     </p>
                 </div>
 
-                {!isMembersLoading && workspaceMembers?.can_create_invites && (
+                {!isMembersLoading && workspaceMembers && (
                     <div className="moderators-page__actions">
-                        <button
-                            type="button"
-                            className="moderators-page__invite-button"
-                            onClick={() => setInviteModalOpen(true)}
-                        >
-                            <span aria-hidden="true">+</span>
-                            Invite moderator
-                        </button>
+                        {!workspaceMembers.is_owner && (
+                            <button
+                                type="button"
+                                className="management-button moderators-page__leave-button"
+                                onClick={() => setLeaveConfirmOpen(true)}
+                            >
+                                Leave workspace
+                            </button>
+                        )}
+                        {workspaceMembers.can_create_invites && (
+                            <button
+                                type="button"
+                                className="moderators-page__invite-button"
+                                onClick={() => setInviteModalOpen(true)}
+                            >
+                                <span aria-hidden="true">+</span>
+                                Invite moderator
+                            </button>
+                        )}
                     </div>
                 )}
             </header>
@@ -358,6 +399,16 @@ function Moderators() {
                 isOwner={workspaceMembers?.is_owner ?? false}
                 onClose={() => setInviteModalOpen(false)}
                 onCreated={loadInvitations}
+            />
+
+            <ConfirmationModal
+                open={leaveConfirmOpen}
+                title={`Leave ${activeWorkspace?.name ?? "this workspace"}?`}
+                description="You will lose access to this workspace and its channels straight away, and any pending invitations you created will be revoked. You will need a new invitation to rejoin."
+                confirmLabel={isLeaving ? "Leaving…" : "Leave workspace"}
+                isSubmitting={isLeaving}
+                onConfirm={handleLeaveConfirm}
+                onClose={() => setLeaveConfirmOpen(false)}
             />
 
             <ConfirmationModal

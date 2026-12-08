@@ -94,6 +94,12 @@ class WorkspaceMembersResponse(BaseModel):
     members: list[WorkspaceMemberSummary]
 
 
+class WorkspaceLeftResponse(BaseModel):
+    workspace_id: int
+    left_at: datetime
+    revoked_invitation_count: int
+
+
 class MemberRemovedResponse(BaseModel):
     member_id: int
     account_id: int
