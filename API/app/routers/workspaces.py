@@ -17,7 +17,7 @@ from app.db.schemas.workspace import (
     WorkspaceResponse,
     WorkspaceListResponse,
     WorkspaceDetailResponse,
-    ApiKeySharingUpdate,
+    PersonalKeyUseUpdate,
     YouTubeApiKeyUpdate,
     YouTubeApiKeyStatus,
 )
@@ -281,18 +281,19 @@ def get_youtube_api_key_status(
 
 
 @router.put(
-    "/{workspace_id}/youtube-api-key/sharing",
+    "/{workspace_id}/youtube-api-key/personal-key-use",
     response_model=YouTubeApiKeyStatus,
 )
-def set_youtube_api_key_sharing(
+def set_personal_key_use(
     workspace_id: int,
-    data: ApiKeySharingUpdate,
+    data: PersonalKeyUseUpdate,
     db: Session = Depends(get_db),
     current_account: Account = Depends(get_current_account),
 ):
     """
-    Choose whether the current account's personal key may be used as a
-    backup when this workspace's key runs out of quota.
+    Choose how the current account's personal key may be used in this
+    workspace: "shared" (backup for anyone's scans), "own" (last resort for
+    the account's own scans only) or "never".
     """
     membership = get_active_membership(
         db,
@@ -301,13 +302,13 @@ def set_youtube_api_key_sharing(
     )
     account = db.get(Account, current_account.account_id)
 
-    if data.enabled and not account.youtube_api_key_encrypted:
+    if data.mode == "shared" and not account.youtube_api_key_encrypted:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Save a personal API key before sharing it.",
         )
 
-    membership.share_api_key = data.enabled
+    membership.personal_key_use = data.mode
     db.commit()
 
     workspace = db.get(Workspace, workspace_id)

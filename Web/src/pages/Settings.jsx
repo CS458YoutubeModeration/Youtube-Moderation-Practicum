@@ -6,7 +6,7 @@ import {
     deleteYoutubeApiKey,
     getYoutubeApiKeyStatus,
     setYoutubeApiKey,
-    setYoutubeApiKeySharing,
+    setPersonalKeyUse,
     updateWorkspace,
 } from "../api/workspaces";
 import "../styles/Settings.css";
@@ -212,21 +212,29 @@ function WorkspaceNameSection() {
 // Two options styled like the scan selection list. The value shown is
 // always the one saved for this workspace, so the choice is kept between
 // visits and devices.
-function BackupKeyChoice({ sharing, hasPersonalKey, disabled, onChange }) {
+function BackupKeyChoice({ mode, hasPersonalKey, disabled, onChange }) {
     const options = [
         {
-            value: true,
+            value: "shared",
             title: "Use my personal API key as a backup for this workspace.",
             description:
-                "Only used after this workspace's key runs out of daily quota.",
+                "Used for anyone's scans in this workspace, after the workspace key runs out of daily quota.",
             // Sharing needs a saved key. If the key was removed while
             // sharing was on, the saved choice is still shown.
-            disabled: !hasPersonalKey && !sharing,
+            disabled: !hasPersonalKey && mode !== "shared",
         },
         {
-            value: false,
+            value: "own",
             title: "Do not use my personal API key as a backup for this workspace.",
-            description: "Your key's quota is never used here.",
+            description:
+                "Only your own scans use it, as a last resort after every other key runs out.",
+            disabled: false,
+        },
+        {
+            value: "never",
+            title: "Never use my personal API key in this workspace.",
+            description:
+                "Not even for your own scans. They stop when the other keys run out.",
             disabled: false,
         },
     ];
@@ -238,12 +246,12 @@ function BackupKeyChoice({ sharing, hasPersonalKey, disabled, onChange }) {
             aria-label="Personal API key backup"
         >
             {options.map((option) => {
-                const selected = sharing === option.value;
+                const selected = mode === option.value;
                 const isDisabled = disabled || option.disabled;
 
                 return (
                     <label
-                        key={String(option.value)}
+                        key={option.value}
                         className={[
                             "card",
                             "settings-backup-option",
@@ -352,12 +360,16 @@ function YoutubeApiKeySection() {
         );
     }
 
-    function handleSharingChange(enabled) {
+    const personalKeyUseMessages = {
+        shared: "Your personal key will be used as a backup for this workspace.",
+        own: "Your personal key will only be used for your own scans here, as a last resort.",
+        never: "Your personal key will never be used in this workspace.",
+    };
+
+    function handlePersonalKeyUseChange(mode) {
         runAction(
-            () => setYoutubeApiKeySharing(activeWorkspaceId, enabled),
-            enabled
-                ? "Your personal key will be used as a backup for this workspace."
-                : "Your personal key will no longer be used for this workspace."
+            () => setPersonalKeyUse(activeWorkspaceId, mode),
+            personalKeyUseMessages[mode]
         );
     }
 
@@ -454,10 +466,10 @@ function YoutubeApiKeySection() {
 
                 {keyStatus && (
                     <BackupKeyChoice
-                        sharing={keyStatus.sharing_personal_key}
+                        mode={keyStatus.personal_key_use}
                         hasPersonalKey={keyStatus.has_personal_key}
                         disabled={saving}
-                        onChange={handleSharingChange}
+                        onChange={handlePersonalKeyUseChange}
                     />
                 )}
 

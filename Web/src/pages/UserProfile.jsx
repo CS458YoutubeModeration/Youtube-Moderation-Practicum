@@ -305,11 +305,13 @@ function PersonalApiKeyForm() {
         <form className="dashboard-card profile-form" onSubmit={handleSave}>
             <h3>Personal YouTube API Key</h3>
             <p className="profile-form-hint">
-                Your own YouTube Data API key. It is never used unless you turn
-                on sharing for a workspace in{" "}
-                <Link to="/settings">Settings</Link>, and then only after that
-                workspace&apos;s key runs out of daily quota. Its quota is used
-                by scans that anyone in that workspace starts.
+                Your own YouTube Data API key. For scans and channels you add
+                yourself, it is the last key tried, after the workspace key,
+                any shared backup keys and the server default have all run out
+                of daily quota. In{" "}
+                <Link to="/settings">Settings</Link> you can choose, for each
+                workspace, to share it as a backup for everyone&apos;s scans
+                or to never use it there at all.
             </p>
 
             <p className="profile-key-status">{statusText}</p>

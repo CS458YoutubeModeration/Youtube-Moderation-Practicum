@@ -104,7 +104,7 @@ def _shared_backup_members(
             .where(
                 WorkspaceMember.workspace_id == workspace_id,
                 WorkspaceMember.status == "active",
-                WorkspaceMember.share_api_key.is_(True),
+                WorkspaceMember.personal_key_use == "shared",
                 Account.is_active.is_(True),
                 Account.youtube_api_key_encrypted.is_not(None),
             )
@@ -124,6 +124,10 @@ def get_workspace_key_candidates(
     2. the shared backup key of the account that started the work
     3. other members' shared backup keys, earliest member first
     4. the server-wide default key
+    5. the personal key of the account that started the work, if its
+       setting for this workspace is "own". A key set to "own" is only ever
+       a last resort for that account's own requests; one set to "never"
+       is not used at all.
     """
     candidates: list[ApiKeyCandidate] = []
 
@@ -155,6 +159,37 @@ def get_workspace_key_candidates(
             ApiKeyCandidate(settings.youtube_api_key, "server")
         )
 
+    requester_membership = (
+        db.scalar(
+            select(WorkspaceMember).where(
+                WorkspaceMember.workspace_id == workspace_id,
+                WorkspaceMember.account_id == requested_by_account_id,
+                WorkspaceMember.status == "active",
+            )
+        )
+        if requested_by_account_id is not None
+        else None
+    )
+    if (
+        requester_membership is not None
+        and requester_membership.personal_key_use == "own"
+    ):
+        requester = db.get(Account, requested_by_account_id)
+        personal_key = (
+            _decrypt_or_none(requester.youtube_api_key_encrypted)
+            if requester is not None and requester.is_active
+            else None
+        )
+        if personal_key:
+            candidates.append(
+                ApiKeyCandidate(
+                    personal_key,
+                    "personal",
+                    account_id=requester.account_id,
+                    username=requester.username,
+                )
+            )
+
     return candidates
 
 
@@ -173,7 +208,7 @@ def _log_key_switch(
     Uses its own session so the entry is kept even if the work that
     triggered the switch is rolled back later.
     """
-    if current.source != "member":
+    if current.source not in ("member", "personal"):
         return
 
     # Imported here to avoid a circular import at module load.
@@ -270,8 +305,8 @@ def get_api_key_status(
         "has_personal_key": bool(
             account and account.youtube_api_key_encrypted
         ),
-        "sharing_personal_key": bool(
-            membership and membership.share_api_key
+        "personal_key_use": (
+            membership.personal_key_use if membership else "own"
         ),
     }
 

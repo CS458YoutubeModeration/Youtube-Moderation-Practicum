@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 
 from sqlalchemy import (
-    Boolean, Integer, String, DateTime, ForeignKey,
+    Integer, String, DateTime, ForeignKey,
     UniqueConstraint, CheckConstraint
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -30,10 +30,12 @@ class WorkspaceMember(Base):
         String(20), default="active", nullable=False
     )
 
-    # Whether this member's personal API key may be used as a backup when
-    # the workspace key runs out of quota. Off unless the member opts in.
-    share_api_key: Mapped[bool] = mapped_column(
-        Boolean, default=False, nullable=False
+    # How this member's personal API key may be used in this workspace:
+    #   "shared": as a backup for anyone's scans
+    #   "own":    only for this member's own scans, as the last resort
+    #   "never":  not at all, even for this member's own scans
+    personal_key_use: Mapped[str] = mapped_column(
+        String(10), default="own", nullable=False
     )
 
     joined_at: Mapped[datetime] = mapped_column(
@@ -51,5 +53,9 @@ class WorkspaceMember(Base):
         CheckConstraint(
             "status IN ('active', 'suspended', 'removed')",
             name="ck_workspace_member_status",
+        ),
+        CheckConstraint(
+            "personal_key_use IN ('shared', 'own', 'never')",
+            name="ck_workspace_member_personal_key_use",
         ),
     )

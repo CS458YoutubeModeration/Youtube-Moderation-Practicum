@@ -34,7 +34,8 @@ class QuotaExhaustedError(RuntimeError):
 @dataclass(frozen=True)
 class ApiKeyCandidate:
     value: str
-    # "workspace", "member" or "server"
+    # "workspace", "member" (a member's shared backup key), "server", or
+    # "personal" (the requester's own key when they have not shared it)
     source: str
     account_id: int | None = None
     username: str | None = None
