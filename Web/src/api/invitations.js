@@ -72,3 +72,11 @@ export async function acceptWorkspaceInvitation(code) {
     const response = await api.post("/invitations/accept", { code });
     return response.data;
 }
+
+// Owner only. Also revokes any pending invitations the moderator created.
+export async function removeWorkspaceMember(workspaceId, memberId) {
+    const response = await api.delete(
+        `/workspaces/${workspaceId}/members/${memberId}`
+    );
+    return response.data;
+}

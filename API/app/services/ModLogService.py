@@ -259,19 +259,27 @@ def log_moderator_removed(
     removed_by_account_id: int | None,
     removed_account_id: int,
     removed_username: str | None,
+    revoked_invitation_ids: list[int] | None = None,
 ) -> ModLog:
     """
     Log a moderator being removed from a workspace.
 
-    Not called yet: the app has no way to remove a moderator. Call this
-    before committing when that feature is added.
+    Call before committing, so the removal and its log entry are saved
+    together.
     """
+    revoked_invitation_ids = revoked_invitation_ids or []
+    content = f'Removed moderator "{removed_username or removed_account_id}"'
+    if revoked_invitation_ids:
+        count = len(revoked_invitation_ids)
+        content += (
+            f" and revoked {count} pending invitation"
+            f"{'' if count == 1 else 's'} they created"
+        )
+
     return log_action(
         db,
         action=MODERATOR_REMOVED,
-        content=(
-            f'Removed moderator "{removed_username or removed_account_id}"'
-        ),
+        content=content + ".",
         workspace_id=workspace_id,
         account_id=removed_by_account_id,
         details={
@@ -279,6 +287,7 @@ def log_moderator_removed(
                 "account_id": removed_account_id,
                 "username": removed_username,
             },
+            "revoked_invitation_ids": revoked_invitation_ids,
         },
     )
 

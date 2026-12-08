@@ -6,7 +6,7 @@ import threading
 import time
 
 from fastapi import HTTPException, status
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -27,6 +27,7 @@ from app.services.ModLogService import (
     INVITATION_REVOKED,
     MODERATOR_ADDED,
     log_action,
+    log_moderator_removed,
 )
 from app.services.permission_service import (
     get_member_permissions,
@@ -693,10 +694,10 @@ def accept_invitation(
             WorkspaceMember.account_id == account_id,
         )
     )
-    if existing_member is not None:
+    if existing_member is not None and existing_member.status != "removed":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="This account already has a membership record for the workspace.",
+            detail="You are already a member of this workspace.",
         )
 
     workspace = db.get(Workspace, invitation.workspace_id)
@@ -706,13 +707,23 @@ def accept_invitation(
             detail="Workspace not found.",
         )
 
-    membership = WorkspaceMember(
-        workspace_id=invitation.workspace_id,
-        account_id=account_id,
-        role="moderator",
-        status="active",
-    )
-    db.add(membership)
+    if existing_member is not None:
+        # A moderator who was removed is coming back. Removal deleted their
+        # permissions and channel access, so they start again with only
+        # what this invitation grants.
+        membership = existing_member
+        membership.role = "moderator"
+        membership.status = "active"
+        membership.joined_at = datetime.now(timezone.utc)
+        membership.personal_key_use = "own"
+    else:
+        membership = WorkspaceMember(
+            workspace_id=invitation.workspace_id,
+            account_id=account_id,
+            role="moderator",
+            status="active",
+        )
+        db.add(membership)
 
     try:
         db.flush()
@@ -814,6 +825,102 @@ def accept_invitation(
         "workspace_id": workspace.id,
         "workspace_name": workspace.name,
         "role": membership.role,
+    }
+
+
+def remove_member(
+    db: Session,
+    account_id: int,
+    workspace_id: int,
+    member_id: int,
+) -> dict:
+    """Remove a moderator from a workspace. Only the owner can do this.
+
+    The membership is kept with status "removed" so it can be reactivated
+    by a new invitation. The moderator's permissions and channel access are
+    deleted, and any pending invitations they created are revoked so they
+    cannot be used to rejoin or add others.
+    """
+    try:
+        get_active_membership(db, account_id, workspace_id)
+    except PermissionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from exc
+
+    if not is_workspace_owner(db, account_id, workspace_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the workspace owner can remove moderators.",
+        )
+
+    member = db.scalar(
+        select(WorkspaceMember)
+        .where(
+            WorkspaceMember.id == member_id,
+            WorkspaceMember.workspace_id == workspace_id,
+            WorkspaceMember.status == "active",
+            WorkspaceMember.role == "moderator",
+        )
+        .with_for_update()
+    )
+    if member is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Active moderator not found in this workspace.",
+        )
+
+    db.execute(
+        delete(WorkspacePermission).where(
+            WorkspacePermission.workspace_member_id == member.id
+        )
+    )
+    db.execute(
+        delete(WorkspaceChannelAccess).where(
+            WorkspaceChannelAccess.workspace_member_id == member.id
+        )
+    )
+
+    now = datetime.now(timezone.utc)
+    pending_invitations = db.scalars(
+        select(WorkspaceInvitation).where(
+            WorkspaceInvitation.workspace_id == workspace_id,
+            WorkspaceInvitation.created_by_account_id == member.account_id,
+            WorkspaceInvitation.revoked_at.is_(None),
+            WorkspaceInvitation.expires_at > now,
+            or_(
+                WorkspaceInvitation.max_uses.is_(None),
+                WorkspaceInvitation.use_count < WorkspaceInvitation.max_uses,
+            ),
+        )
+    ).all()
+    for invitation in pending_invitations:
+        invitation.revoked_at = now
+        invitation.revoked_by_account_id = account_id
+
+    member.status = "removed"
+
+    removed_account = db.get(Account, member.account_id)
+    log_moderator_removed(
+        db,
+        workspace_id=workspace_id,
+        removed_by_account_id=account_id,
+        removed_account_id=member.account_id,
+        removed_username=(
+            removed_account.username if removed_account else None
+        ),
+        revoked_invitation_ids=[
+            invitation.id for invitation in pending_invitations
+        ],
+    )
+
+    db.commit()
+
+    return {
+        "member_id": member.id,
+        "account_id": member.account_id,
+        "revoked_invitation_count": len(pending_invitations),
     }
 
 

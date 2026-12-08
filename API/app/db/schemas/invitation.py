@@ -94,6 +94,12 @@ class WorkspaceMembersResponse(BaseModel):
     members: list[WorkspaceMemberSummary]
 
 
+class MemberRemovedResponse(BaseModel):
+    member_id: int
+    account_id: int
+    revoked_invitation_count: int
+
+
 class InvitePermissionUpdate(BaseModel):
     enabled: bool
 

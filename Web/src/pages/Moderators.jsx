@@ -5,6 +5,7 @@ import { useNotification } from "../hooks/useNotification";
 import {
     getWorkspaceInvitations,
     getWorkspaceMembers,
+    removeWorkspaceMember,
     revokeWorkspaceInvitation,
 } from "../api/invitations";
 import ContextMenu from "../components/ContextMenu";
@@ -28,6 +29,8 @@ function Moderators() {
     const [invitationsError, setInvitationsError] = useState("");
     const [revokeTarget, setRevokeTarget] = useState(null);
     const [isRevoking, setIsRevoking] = useState(false);
+    const [removeTarget, setRemoveTarget] = useState(null);
+    const [isRemoving, setIsRemoving] = useState(false);
 
     useEffect(() => {
         if (!activeWorkspaceId) {
@@ -118,6 +121,48 @@ function Moderators() {
             );
         } finally {
             setIsRevoking(false);
+        }
+    }
+
+    async function handleRemoveConfirm() {
+        if (!removeTarget) return;
+
+        setIsRemoving(true);
+        try {
+            const result = await removeWorkspaceMember(
+                activeWorkspaceId,
+                removeTarget.member_id
+            );
+            setWorkspaceMembers((current) =>
+                current
+                    ? {
+                        ...current,
+                        members: current.members.filter(
+                            (member) =>
+                                member.member_id !== removeTarget.member_id
+                        ),
+                    }
+                    : current
+            );
+            notify(
+                result.revoked_invitation_count > 0
+                    ? `${removeTarget.username} was removed and ${result.revoked_invitation_count} of their pending invitations were revoked.`
+                    : `${removeTarget.username} was removed from the workspace.`,
+                "success",
+                6000
+            );
+            setRemoveTarget(null);
+            // Their pending invitations were revoked.
+            await loadInvitations();
+        } catch (error) {
+            notify(
+                error.response?.data?.detail ||
+                    "Unable to remove the moderator.",
+                "error",
+                6000
+            );
+        } finally {
+            setIsRemoving(false);
         }
     }
 
@@ -241,6 +286,13 @@ function Moderators() {
                                                                 onClick: () =>
                                                                     setPermissionTarget(member),
                                                             },
+                                                            {
+                                                                id: "remove",
+                                                                label: "Remove from workspace",
+                                                                variant: "danger",
+                                                                onClick: () =>
+                                                                    setRemoveTarget(member),
+                                                            },
                                                         ]}
                                                     />
                                                 </div>
@@ -306,6 +358,16 @@ function Moderators() {
                 isOwner={workspaceMembers?.is_owner ?? false}
                 onClose={() => setInviteModalOpen(false)}
                 onCreated={loadInvitations}
+            />
+
+            <ConfirmationModal
+                open={Boolean(removeTarget)}
+                title={`Remove ${removeTarget?.username ?? "moderator"}?`}
+                description={`${removeTarget?.username ?? "This moderator"} will lose access to this workspace and its channels straight away, and any pending invitations they created will be revoked. You can invite them again later.`}
+                confirmLabel={isRemoving ? "Removing…" : "Remove"}
+                isSubmitting={isRemoving}
+                onConfirm={handleRemoveConfirm}
+                onClose={() => setRemoveTarget(null)}
             />
 
             <ConfirmationModal

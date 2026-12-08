@@ -13,6 +13,7 @@ from app.db.schemas.invitation import (
     InvitationPreviewResponse,
     InvitationRevokedResponse,
     InvitePermissionResponse,
+    MemberRemovedResponse,
     InvitePermissionUpdate,
     ModeratorPermissionsResponse,
     ModeratorPermissionsUpdate,
@@ -24,6 +25,7 @@ from app.services.invitation_service import (
     get_workspace_members,
     list_invitations,
     preview_invitation,
+    remove_member,
     revoke_invitation,
     set_member_permissions,
     set_invite_permission,
@@ -46,6 +48,24 @@ def list_workspace_members(
         db,
         current_account.account_id,
         workspace_id,
+    )
+
+
+@router.delete(
+    "/workspaces/{workspace_id}/members/{member_id}",
+    response_model=MemberRemovedResponse,
+)
+def remove_workspace_member(
+    workspace_id: int,
+    member_id: int,
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    return remove_member(
+        db,
+        current_account.account_id,
+        workspace_id,
+        member_id,
     )
 
 
