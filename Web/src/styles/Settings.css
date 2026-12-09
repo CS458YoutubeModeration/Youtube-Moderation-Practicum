@@ -116,6 +116,73 @@
     padding: var(--space-2) var(--space-3);
 }
 
+/* Personal key backup choice, styled like the scan selection list. */
+
+.settings-backup-options {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    width: 100%;
+}
+
+.settings-backup-option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    cursor: pointer;
+    transition: border-color var(--transition-speed) ease, background-color var(--transition-speed) ease;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+    .settings-backup-option:hover {
+        border-color: var(--text-muted);
+    }
+
+.settings-backup-option--selected,
+.settings-backup-option--selected:hover {
+    border-color: var(--accent);
+}
+
+.settings-backup-option--disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+    .settings-backup-option--disabled:hover {
+        border-color: var(--border-color);
+    }
+
+.settings-backup-option input[type="radio"] {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: inherit;
+}
+
+.settings-backup-option-label {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.settings-backup-option-title {
+    color: var(--text-primary);
+    font-size: var(--font-body);
+    font-weight: var(--weight-medium);
+    line-height: var(--line-height-heading);
+}
+
+.settings-backup-option-description {
+    color: var(--text-secondary);
+    font-size: var(--font-small);
+    line-height: var(--line-height-body);
+}
+
 .settings-api-key-message {
     margin: 0;
     color: var(--text-muted);

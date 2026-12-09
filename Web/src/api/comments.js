@@ -34,6 +34,8 @@ export function normalizeComment(comment) {
 
         needsReview: comment.needs_review ?? false,
         isReviewed: comment.is_reviewed ?? false,
+        reviewerAccountId: comment.reviewer_account_id ?? null,
+        reviewerUsername: comment.reviewer_username ?? null,
 
         parent_id: comment.parent_id ?? null,
         is_matched: comment.is_matched ?? true,
@@ -171,6 +173,28 @@ export async function flagComment(
     );
 
     return normalizeComment(response.data);
+}
+
+/**
+ * Flag, unflag, review or unreview specific comments.
+ * action: "flag" | "unflag" | "review" | "unreview"
+ */
+export async function updateSelectedCommentStatus(
+    workspaceId,
+    commentIds,
+    action
+) {
+    const response = await api.post(
+        "/comments/selected-status",
+        { comment_ids: commentIds, action },
+        {
+            params: {
+                workspace_id: requireWorkspaceId(workspaceId),
+            },
+        }
+    );
+
+    return response.data;
 }
 
 export async function bulkFlagComments({

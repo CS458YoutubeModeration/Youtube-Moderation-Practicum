@@ -472,6 +472,16 @@
     .management-filters__advanced {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+
+    /* Title above the page buttons instead of beside them */
+    .management-page__header {
+        flex-wrap: wrap;
+    }
+
+    .management-page__header > div:first-child {
+        flex: 1 1 260px;
+        min-width: 0;
+    }
 }
 
 @media (max-width: 460px) {
@@ -502,4 +512,35 @@
     .video-pagination button {
         transition: none;
     }
+}
+
+/* Comment selection bar */
+
+.comment-selection-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: var(--border-width) solid var(--management-border);
+    border-radius: var(--radius-lg);
+    background: var(--management-surface);
+}
+
+.comment-selection-bar__count {
+    color: var(--management-muted);
+    font-size: var(--font-small);
+}
+
+.comment-selection-bar__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.comment-selection-bar__actions .management-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }

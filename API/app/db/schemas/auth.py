@@ -17,6 +17,24 @@ class RegisterRequest(BaseModel):
         return value or None
 
 
+class UsernameUpdate(BaseModel):
+    username: str = Field(min_length=3, max_length=50)
+
+    @field_validator("username")
+    @classmethod
+    def strip_username(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 3:
+            raise ValueError("Username must be at least 3 characters")
+        return value
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    # Same rules as registration.
+    new_password: str = Field(min_length=12, max_length=128)
+
+
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str

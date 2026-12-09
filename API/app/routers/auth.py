@@ -13,7 +13,7 @@ from fastapi import (
 )
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.db.database import get_db
@@ -24,13 +24,22 @@ from app.db.models import (
     UserSession,
 )
 from app.db.schemas.auth import (
+    PasswordChangeRequest,
+    UsernameUpdate,
     RegisterRequest,
     LoginRequest,
     AuthResponse,
     AccountResponse,
 )
 from app.core.config import settings
+from app.db.schemas.workspace import (
+    AccountApiKeyStatus,
+    YouTubeApiKeyUpdate,
+)
+from app.services.ModLogService import rename_account_in_logs
 from app.services.youtube_key_service import (
+    get_account_api_key_status,
+    set_account_api_key,
     set_workspace_api_key,
     validate_youtube_api_key,
 )
@@ -391,3 +400,142 @@ def get_me(
     current_account: Account = Depends(get_current_account),
 ):
     return current_account
+
+
+@router.patch("/me/username", response_model=AccountResponse)
+def change_username(
+    data: UsernameUpdate,
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    account = db.get(Account, current_account.account_id)
+
+    if data.username == account.username:
+        return account
+
+    # Treat names that differ only by case as the same, so two accounts
+    # cannot look identical.
+    taken = db.scalar(
+        select(Account.account_id).where(
+            func.lower(Account.username) == data.username.lower(),
+            Account.account_id != account.account_id,
+        )
+    )
+    if taken is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="That username is already taken.",
+        )
+
+    old_username = account.username
+    account.username = data.username
+    # Update past log entries in the same transaction. No log entry is
+    # written for the rename itself.
+    rename_account_in_logs(
+        db,
+        account.account_id,
+        old_username,
+        data.username,
+    )
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="That username is already taken.",
+        )
+
+    db.refresh(account)
+    return account
+
+
+@router.post("/me/password", response_model=None)
+def change_password(
+    data: PasswordChangeRequest,
+    response: Response,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    """
+    Change the password after checking the current one.
+
+    Every existing session is ended, so other devices have to sign in
+    again. This device gets a new session in the response, as on login.
+    """
+    account = db.get(Account, current_account.account_id)
+
+    # 400 rather than 401: the web client treats 401 as an expired login.
+    if not verify_password(data.current_password, account.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Your current password is incorrect.",
+        )
+
+    if data.new_password == data.current_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Choose a new password that is different from the current one.",
+        )
+
+    account.password_hash = hash_password(data.new_password)
+
+    db.execute(
+        update(UserSession)
+        .where(
+            UserSession.account_id == account.account_id,
+            UserSession.revoked_at.is_(None),
+        )
+        .values(revoked_at=datetime.now(timezone.utc))
+    )
+
+    refresh_token = create_session(db, account.account_id)
+    db.commit()
+
+    auth_response = create_auth_response(account)
+    if is_extension_request(request):
+        return {
+            **auth_response.model_dump(),
+            "refresh_token": refresh_token,
+        }
+
+    set_refresh_cookie(response, refresh_token)
+    return auth_response
+
+
+# Personal YouTube API key. It is only used in workspaces where the account
+# has turned on sharing it as a backup.
+@router.get("/me/youtube-api-key", response_model=AccountApiKeyStatus)
+def get_my_youtube_api_key_status(
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    account = db.get(Account, current_account.account_id)
+    return get_account_api_key_status(account)
+
+
+@router.put("/me/youtube-api-key", response_model=AccountApiKeyStatus)
+def set_my_youtube_api_key(
+    data: YouTubeApiKeyUpdate,
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    validate_youtube_api_key(data.api_key)
+    account = db.get(Account, current_account.account_id)
+    set_account_api_key(account, data.api_key)
+    db.commit()
+    return get_account_api_key_status(account)
+
+
+@router.delete("/me/youtube-api-key", response_model=AccountApiKeyStatus)
+def delete_my_youtube_api_key(
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    # Sharing choices are kept, but a member without a key is never used
+    # as a backup.
+    account = db.get(Account, current_account.account_id)
+    account.youtube_api_key_encrypted = None
+    db.commit()
+    return get_account_api_key_status(account)

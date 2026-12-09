@@ -21,7 +21,15 @@ import {
     markCommentReviewed,
     flagComment,
     bulkFlagComments,
+    updateSelectedCommentStatus,
 } from "../api/comments";
+
+const SELECTION_ACTIONS = {
+    flag: { label: "Flag", past: "flagged" },
+    unflag: { label: "Unflag", past: "unflagged" },
+    review: { label: "Mark reviewed", past: "marked as reviewed" },
+    unreview: { label: "Mark unreviewed", past: "marked as unreviewed" },
+};
 
 const DEFAULT_FILTERS = {
     channel_id: [],
@@ -472,14 +480,102 @@ function Comments() {
         []
     );
 
-    const publishCommentStatusUpdate = useCallback((comment) => {
+    // Tell comment threads about status changes. Accepts one comment or
+    // a list, so a whole selection can be updated at once.
+    const publishCommentStatusUpdate = useCallback((comments) => {
+        const list = Array.isArray(comments) ? comments : [comments];
+        const byId = {};
+
+        for (const comment of list) {
+            byId[comment.id] = {
+                is_reviewed:
+                    comment.is_reviewed ?? comment.isReviewed ?? false,
+                needs_review:
+                    comment.needs_review ?? comment.needsReview ?? false,
+            };
+
+            // Keep "Reviewed By" in sync when the reviewer is known.
+            if ("reviewer_account_id" in comment) {
+                byId[comment.id].reviewer_account_id =
+                    comment.reviewer_account_id;
+                byId[comment.id].reviewer_username =
+                    comment.reviewer_username ?? null;
+            }
+        }
+
         setCommentStatusUpdate({
-            id: comment.id,
-            is_reviewed: comment.is_reviewed ?? comment.isReviewed ?? false,
-            needs_review: comment.needs_review ?? comment.needsReview ?? false,
+            byId,
             revision: Date.now(),
         });
     }, []);
+
+    // Selected comments (by ID) for flag/review actions.
+    const [selectedIds, setSelectedIds] = useState(() => new Set());
+    const [isUpdatingSelection, setIsUpdatingSelection] = useState(false);
+
+    useEffect(() => {
+        setSelectedIds(new Set());
+    }, [page, pageSize, appliedFilters, activeWorkspaceId]);
+
+    const handleToggleSelected = useCallback((comment, checked) => {
+        setSelectedIds((current) => {
+            const next = new Set(current);
+
+            if (checked) {
+                next.add(comment.id);
+            } else {
+                next.delete(comment.id);
+            }
+
+            return next;
+        });
+    }, []);
+
+    const handleSelectPage = () => {
+        setSelectedIds(new Set(result.items.map((comment) => comment.id)));
+    };
+
+    const handleSelectionAction = async (action) => {
+        const commentIds = Array.from(selectedIds);
+
+        if (commentIds.length === 0 || isUpdatingSelection) return;
+
+        setIsUpdatingSelection(true);
+
+        try {
+            const response = await runStatusSave(() =>
+                updateSelectedCommentStatus(
+                    activeWorkspaceId,
+                    commentIds,
+                    action
+                )
+            );
+
+            for (const updated of response.comments) {
+                updateResultComment(updated);
+            }
+            publishCommentStatusUpdate(response.comments);
+
+            const count = response.updated_count;
+            notify(
+                `${count} ${count === 1 ? "comment" : "comments"} ${SELECTION_ACTIONS[action].past}.`,
+                "success",
+                3000
+            );
+
+            setSelectedIds(new Set());
+        } catch (err) {
+            console.error("Failed to update selected comments:", err);
+            notify(
+                err.response?.data?.detail ??
+                    "Failed to update the selected comments.",
+                "error",
+                4000
+            );
+        } finally {
+            setIsUpdatingSelection(false);
+        }
+    };
 
     const runStatusSave = useCallback(async (save) => {
         setPendingStatusSaves((count) => count + 1);
@@ -1149,12 +1245,68 @@ function Comments() {
                     </div>
                 ) : result.items.length > 0 ? (
                     <>
+                        <div
+                            className="comment-selection-bar"
+                            role="toolbar"
+                            aria-label="Selected comment actions"
+                        >
+                            <span className="comment-selection-bar__count">
+                                {selectedIds.size === 0
+                                    ? "Select comments to flag or review them together."
+                                    : `${selectedIds.size} selected`}
+                            </span>
+
+                            <div className="comment-selection-bar__actions">
+                                <button
+                                    type="button"
+                                    className="management-button"
+                                    onClick={handleSelectPage}
+                                    disabled={isUpdatingSelection}
+                                >
+                                    Select page
+                                </button>
+
+                                {Object.entries(SELECTION_ACTIONS).map(
+                                    ([action, { label }]) => (
+                                        <button
+                                            key={action}
+                                            type="button"
+                                            className="management-button"
+                                            onClick={() =>
+                                                handleSelectionAction(action)
+                                            }
+                                            disabled={
+                                                selectedIds.size === 0 ||
+                                                isUpdatingSelection
+                                            }
+                                        >
+                                            {label}
+                                        </button>
+                                    )
+                                )}
+
+                                <button
+                                    type="button"
+                                    className="management-button"
+                                    onClick={() => setSelectedIds(new Set())}
+                                    disabled={
+                                        selectedIds.size === 0 ||
+                                        isUpdatingSelection
+                                    }
+                                >
+                                    Clear
+                                </button>
+                            </div>
+                        </div>
+
                         <CommentList
                             comments={result.items}
                             bulkFlagUpdate={bulkFlagUpdate}
                             commentStatusUpdate={commentStatusUpdate}
                             onToggleReviewed={handleToggleReviewed}
                             onToggleFlag={handleToggleFlag}
+                            selectedIds={selectedIds}
+                            onToggleSelected={handleToggleSelected}
                             onRefresh={handleRefreshComment}
                             onFilterByVideo={handleFilterByVideo}
                             onFilterByAuthor={handleFilterByAuthor}
@@ -1230,7 +1382,7 @@ function Comments() {
             <ConfirmationModal
                 open={!!reviewConfirmation}
                 title="Mark flagged comment as reviewed?"
-                description="This comment is currently flagged for review. Marking it as reviewed will replace the flag button with the Reviewed indicator. Its flag status will remain saved."
+                description="This comment is currently flagged for review. Marking it as reviewed will remove its flag."
                 confirmLabel="Mark as reviewed"
                 checkboxLabel="Don't show again this session"
                 checkboxChecked={skipFlaggedReviewConfirmation}

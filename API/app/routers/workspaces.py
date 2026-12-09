@@ -17,6 +17,7 @@ from app.db.schemas.workspace import (
     WorkspaceResponse,
     WorkspaceListResponse,
     WorkspaceDetailResponse,
+    PersonalKeyUseUpdate,
     YouTubeApiKeyUpdate,
     YouTubeApiKeyStatus,
 )
@@ -276,7 +277,42 @@ def get_youtube_api_key_status(
             detail="Workspace not found",
         )
 
-    return get_api_key_status(workspace)
+    return get_api_key_status(db, workspace, current_account.account_id)
+
+
+@router.put(
+    "/{workspace_id}/youtube-api-key/personal-key-use",
+    response_model=YouTubeApiKeyStatus,
+)
+def set_personal_key_use(
+    workspace_id: int,
+    data: PersonalKeyUseUpdate,
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    """
+    Choose how the current account's personal key may be used in this
+    workspace: "shared" (backup for anyone's scans), "own" (last resort for
+    the account's own scans only) or "never".
+    """
+    membership = get_active_membership(
+        db,
+        workspace_id,
+        current_account.account_id,
+    )
+    account = db.get(Account, current_account.account_id)
+
+    if data.mode == "shared" and not account.youtube_api_key_encrypted:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Save a personal API key before sharing it.",
+        )
+
+    membership.personal_key_use = data.mode
+    db.commit()
+
+    workspace = db.get(Workspace, workspace_id)
+    return get_api_key_status(db, workspace, current_account.account_id)
 
 
 @router.put(
@@ -299,7 +335,7 @@ def set_youtube_api_key(
     set_workspace_api_key(workspace, data.api_key)
     db.commit()
 
-    return get_api_key_status(workspace)
+    return get_api_key_status(db, workspace, current_account.account_id)
 
 
 @router.delete(
@@ -320,4 +356,4 @@ def delete_youtube_api_key(
     workspace.youtube_api_key_encrypted = None
     db.commit()
 
-    return get_api_key_status(workspace)
+    return get_api_key_status(db, workspace, current_account.account_id)

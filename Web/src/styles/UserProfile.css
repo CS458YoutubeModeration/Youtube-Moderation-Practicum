@@ -1,0 +1,237 @@
+/* Profile page. Builds on the dashboard's .dashboard-* styles. */
+
+/* Account card */
+
+.profile-account {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.profile-avatar {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--dashboard-accent);
+    color: #fff;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.profile-account-details {
+    min-width: 0;
+}
+
+.profile-account-details h3 {
+    margin: 0 0 4px;
+    font-size: 17px;
+}
+
+.profile-account-details p {
+    margin: 0;
+    overflow: hidden;
+    color: var(--dashboard-muted);
+    font-family: 'Roboto', sans-serif;
+    font-size: 14px;
+    text-overflow: ellipsis;
+}
+
+/* Workspace list */
+
+.profile .dashboard-section h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.profile-count {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--dashboard-hover);
+    color: var(--dashboard-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.profile-workspaces {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.profile-workspace {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.profile-workspace.is-active {
+    border-color: var(--dashboard-accent);
+}
+
+.profile-workspace-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.profile-workspace-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: var(--dashboard-hover);
+    color: var(--dashboard-text);
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.profile-workspace h3 {
+    margin: 0 0 6px;
+    overflow: hidden;
+    font-size: 15px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.profile-workspace-meta {
+    margin: 0;
+    color: var(--dashboard-muted);
+    font-size: 12px;
+}
+
+.profile-workspace .dashboard-card-link {
+    margin-top: auto;
+    padding-top: 14px;
+}
+
+.profile-role {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+}
+
+.profile-role--owner {
+    background: var(--dashboard-accent);
+    color: #fff;
+}
+
+.profile-role--moderator {
+    border: 1px solid var(--dashboard-border);
+    color: var(--dashboard-muted);
+}
+
+/* Account settings forms */
+
+.profile-forms {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+}
+
+.profile-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.profile-form h3 {
+    margin: 0;
+}
+
+.profile-form-hint {
+    margin: 0;
+    color: var(--dashboard-muted);
+    font-family: 'Roboto', sans-serif;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.profile-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-family: 'Roboto', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.profile-field input {
+    width: 100%;
+}
+
+.profile-form-submit {
+    align-self: flex-start;
+}
+
+.profile-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.profile-form-hint a {
+    color: var(--dashboard-accent);
+    font-weight: 600;
+}
+
+.profile-key-status {
+    margin: 0;
+    font-family: 'Roboto', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.profile-form-message {
+    margin: 0;
+    color: var(--dashboard-muted);
+    font-family: 'Roboto', sans-serif;
+    font-size: 13px;
+}
+
+.profile-form-message.is-error {
+    color: var(--brand-red, #c30027);
+}
+
+/* Loading, error and empty states */
+
+.profile-message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--dashboard-muted);
+    font-family: 'Roboto', sans-serif;
+    font-size: 14px;
+}
+
+.profile-message p {
+    margin: 0;
+}
+
+@media (max-width: 900px) {
+    .profile-forms {
+        grid-template-columns: 1fr;
+    }
+
+    .profile-workspaces {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 560px) {
+    .profile-workspaces {
+        grid-template-columns: 1fr;
+    }
+}

@@ -12,15 +12,35 @@ const ACTION_OPTIONS = [
     { value: "", label: "All actions" },
     { value: "comment_flagged", label: "Flagged" },
     { value: "comment_unflagged", label: "Unflagged" },
+    { value: "comment_reviewed", label: "Reviewed" },
+    { value: "comment_unreviewed", label: "Unreviewed" },
     { value: "video_excluded", label: "Excluded" },
     { value: "video_included", label: "Included" },
+    { value: "moderator_added", label: "Moderator added" },
+    { value: "moderator_removed", label: "Moderator removed" },
+    { value: "moderator_left", label: "Moderator left" },
+    { value: "channel_added", label: "Channel added" },
+    { value: "channel_removed", label: "Channel removed" },
+    { value: "invitation_created", label: "Invitation created" },
+    { value: "invitation_revoked", label: "Invitation revoked" },
+    { value: "api_key_switched", label: "API key switched" },
 ];
 
 const ACTION_LABELS = {
     comment_flagged: "Flagged",
     comment_unflagged: "Unflagged",
+    comment_reviewed: "Reviewed",
+    comment_unreviewed: "Unreviewed",
     video_excluded: "Excluded",
     video_included: "Included",
+    moderator_added: "Moderator added",
+    moderator_removed: "Moderator removed",
+    moderator_left: "Moderator left",
+    channel_added: "Channel added",
+    channel_removed: "Channel removed",
+    invitation_created: "Invitation created",
+    invitation_revoked: "Invitation revoked",
+    api_key_switched: "API key switched",
 };
 
 function formatTime(value) {
@@ -154,8 +174,10 @@ function ModerationLog() {
                 <div>
                     <h1>Moderation Log</h1>
                     <p>
-                        A record of comments flagged or unflagged and videos
-                        excluded or included in this workspace.
+                        A record of comments flagged, unflagged, reviewed or
+                        unreviewed, videos
+                        excluded or included, and moderators or channels added
+                        or removed in this workspace.
                     </p>
                 </div>
 
@@ -210,12 +232,12 @@ function ModerationLog() {
                         <tbody>
                             {logs.map((log) => (
                                 <tr key={log.log_id}>
-                                    <td className="mod-log__time">
+                                    <td className="mod-log__time" data-label="Time">
                                         <time dateTime={log.date_changed}>
                                             {formatTime(log.date_changed)}
                                         </time>
                                     </td>
-                                    <td>
+                                    <td data-label="Action">
                                         <span
                                             className={`mod-log__badge mod-log__badge--${log.action}`}
                                         >
@@ -223,10 +245,10 @@ function ModerationLog() {
                                                 log.action}
                                         </span>
                                     </td>
-                                    <td>
+                                    <td data-label="Details">
                                         <LogDetails log={log} />
                                     </td>
-                                    <td className="mod-log__by">
+                                    <td className="mod-log__by" data-label="By">
                                         {log.account_username || "—"}
                                     </td>
                                 </tr>

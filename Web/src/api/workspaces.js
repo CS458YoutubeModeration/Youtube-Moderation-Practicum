@@ -44,3 +44,13 @@ export async function deleteYoutubeApiKey(workspaceId) {
     );
     return response.data;
 }
+
+// mode: "shared" (backup for anyone's scans), "own" (last resort for your
+// own scans only) or "never".
+export async function setPersonalKeyUse(workspaceId, mode) {
+    const response = await api.put(
+        `/workspaces/${workspaceId}/youtube-api-key/personal-key-use`,
+        { mode }
+    );
+    return response.data;
+}

@@ -31,6 +31,8 @@ function CommentThread({
     depth = 0,
     onToggleReviewed,
     onToggleFlag,
+    selectedIds,
+    onToggleSelected,
     onRefresh,
     onFilterByVideo,
     onFilterByAuthor,
@@ -58,12 +60,15 @@ function CommentThread({
     }, [comment]);
 
     useEffect(() => {
-        if (!commentStatusUpdate || commentStatusUpdate.id !== comment.id) {
+        // Status updates arrive as a batch keyed by comment ID.
+        const update = commentStatusUpdate?.byId?.[comment.id];
+
+        if (!update) {
             return;
         }
 
         setDisplayComment((current) =>
-            mergeCommentUpdate(current, commentStatusUpdate)
+            mergeCommentUpdate(current, { id: comment.id, ...update })
         );
     }, [comment.id, commentStatusUpdate]);
 
@@ -395,6 +400,8 @@ function CommentThread({
                     onToggleFlag={
                         onToggleFlag ? handleToggleFlag : undefined
                     }
+                    selected={selectedIds?.has(comment.id) ?? false}
+                    onToggleSelected={onToggleSelected}
                     statusDisabled={savingStatus}
                     onRefresh={onRefresh}
                     onFilterByVideo={onFilterByVideo}
@@ -434,6 +441,8 @@ function CommentThread({
                             depth={depth + 1}
                             onToggleReviewed={onToggleReviewed}
                             onToggleFlag={onToggleFlag}
+                            selectedIds={selectedIds}
+                            onToggleSelected={onToggleSelected}
                             onRefresh={onRefresh}
                             onFilterByVideo={onFilterByVideo}
                             onFilterByAuthor={onFilterByAuthor}

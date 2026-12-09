@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext";
 import { useWorkspace } from "../contexts/WorkspaceContext";
 import {
     deleteYoutubeApiKey,
     getYoutubeApiKeyStatus,
     setYoutubeApiKey,
+    setPersonalKeyUse,
+    updateWorkspace,
 } from "../api/workspaces";
 import "../styles/Settings.css";
 
@@ -114,6 +117,174 @@ function ScanToggle({ checked, onChange, label }) {
     );
 }
 
+// Only rendered for the workspace owner; the API also rejects renames
+// from anyone else.
+function WorkspaceNameSection() {
+    const { activeWorkspace, activeWorkspaceId, refreshWorkspaces } =
+        useWorkspace();
+    const [name, setName] = useState(activeWorkspace?.name ?? "");
+    const [saving, setSaving] = useState(false);
+    const [message, setMessage] = useState(null);
+
+    useEffect(() => {
+        setName(activeWorkspace?.name ?? "");
+    }, [activeWorkspaceId, activeWorkspace?.name]);
+
+    // Clear the message only when switching workspaces, so the
+    // confirmation stays visible after a rename.
+    useEffect(() => {
+        setMessage(null);
+    }, [activeWorkspaceId]);
+
+    const trimmedName = name.trim();
+    const unchanged = trimmedName === (activeWorkspace?.name ?? "");
+
+    async function handleSave(event) {
+        event.preventDefault();
+        if (!trimmedName || unchanged) return;
+
+        setSaving(true);
+        setMessage(null);
+
+        try {
+            await updateWorkspace(activeWorkspaceId, trimmedName);
+            // Reload so the sidebar switcher shows the new name.
+            await refreshWorkspaces(activeWorkspaceId);
+            setMessage({ error: false, text: "Workspace renamed." });
+        } catch (err) {
+            setMessage({
+                error: true,
+                text:
+                    err.response?.data?.detail?.[0]?.msg ||
+                    err.response?.data?.detail ||
+                    "Could not rename the workspace.",
+            });
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    return (
+        <section className="settings-section">
+            <h2>Workspace</h2>
+            <p className="settings-description">
+                Only you, as the workspace owner, can see and change this.
+            </p>
+
+            <div className="settings-row settings-api-key">
+                <div className="settings-row-info">
+                    <h3>Workspace name</h3>
+                    <p>Shown to everyone in the workspace.</p>
+                </div>
+
+                <form className="settings-api-key-form" onSubmit={handleSave}>
+                    <input
+                        type="text"
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                        maxLength={100}
+                        aria-label="Workspace name"
+                        disabled={saving}
+                        required
+                    />
+                    <button
+                        type="submit"
+                        className="button-primary"
+                        disabled={saving || !trimmedName || unchanged}
+                    >
+                        {saving ? "Saving..." : "Save"}
+                    </button>
+                </form>
+
+                {message && (
+                    <p
+                        className={`settings-api-key-message${message.error ? " is-error" : ""}`}
+                        role={message.error ? "alert" : "status"}
+                    >
+                        {message.text}
+                    </p>
+                )}
+            </div>
+        </section>
+    );
+}
+
+// Two options styled like the scan selection list. The value shown is
+// always the one saved for this workspace, so the choice is kept between
+// visits and devices.
+function BackupKeyChoice({ mode, hasPersonalKey, disabled, onChange }) {
+    const options = [
+        {
+            value: "shared",
+            title: "Use my personal API key as a backup for this workspace.",
+            description:
+                "Used for anyone's scans in this workspace, after the workspace key runs out of daily quota.",
+            // Sharing needs a saved key. If the key was removed while
+            // sharing was on, the saved choice is still shown.
+            disabled: !hasPersonalKey && mode !== "shared",
+        },
+        {
+            value: "own",
+            title: "Do not use my personal API key as a backup for this workspace.",
+            description:
+                "Only your own scans use it, as a last resort after every other key runs out.",
+            disabled: false,
+        },
+        {
+            value: "never",
+            title: "Never use my personal API key in this workspace.",
+            description:
+                "Not even for your own scans. They stop when the other keys run out.",
+            disabled: false,
+        },
+    ];
+
+    return (
+        <div
+            className="settings-backup-options"
+            role="radiogroup"
+            aria-label="Personal API key backup"
+        >
+            {options.map((option) => {
+                const selected = mode === option.value;
+                const isDisabled = disabled || option.disabled;
+
+                return (
+                    <label
+                        key={option.value}
+                        className={[
+                            "card",
+                            "settings-backup-option",
+                            selected && "settings-backup-option--selected",
+                            isDisabled && "settings-backup-option--disabled",
+                        ]
+                            .filter(Boolean)
+                            .join(" ")}
+                    >
+                        <input
+                            type="radio"
+                            name="personal-key-backup"
+                            checked={selected}
+                            disabled={isDisabled}
+                            onChange={() => {
+                                if (!selected) onChange(option.value);
+                            }}
+                        />
+                        <span className="settings-backup-option-label">
+                            <span className="settings-backup-option-title">
+                                {option.title}
+                            </span>
+                            <span className="settings-backup-option-description">
+                                {option.description}
+                            </span>
+                        </span>
+                    </label>
+                );
+            })}
+        </div>
+    );
+}
+
 function YoutubeApiKeySection() {
     const { activeWorkspace, activeWorkspaceId } = useWorkspace();
     const isOwner = activeWorkspace?.role === "owner";
@@ -124,14 +295,17 @@ function YoutubeApiKeySection() {
     const [message, setMessage] = useState(null);
 
     useEffect(() => {
+        setKeyStatus(null);
+        setMessage(null);
+        setNewKey("");
+    }, [activeWorkspaceId]);
+
+    useEffect(() => {
         if (!activeWorkspaceId) {
             return;
         }
 
         let cancelled = false;
-        setKeyStatus(null);
-        setMessage(null);
-        setNewKey("");
 
         getYoutubeApiKeyStatus(activeWorkspaceId)
             .then((status) => {
@@ -185,6 +359,21 @@ function YoutubeApiKeySection() {
             "API key removed."
         );
     }
+
+    const personalKeyUseMessages = {
+        shared: "Your personal key will be used as a backup for this workspace.",
+        own: "Your personal key will only be used for your own scans here, as a last resort.",
+        never: "Your personal key will never be used in this workspace.",
+    };
+
+    function handlePersonalKeyUseChange(mode) {
+        runAction(
+            () => setPersonalKeyUse(activeWorkspaceId, mode),
+            personalKeyUseMessages[mode]
+        );
+    }
+
+    const backupCount = keyStatus?.backup_key_count ?? 0;
 
     let statusText = "Loading...";
     if (keyStatus?.has_key) {
@@ -260,12 +449,44 @@ function YoutubeApiKeySection() {
                     </p>
                 )}
             </div>
+
+            <div className="settings-row settings-api-key">
+                <div className="settings-row-info">
+                    <h3>Backup keys</h3>
+                    <p>
+                        {keyStatus
+                            ? backupCount === 0
+                                ? "No members share a backup key with this workspace."
+                                : `${backupCount} member${backupCount === 1 ? " shares a" : "s share"} backup key${backupCount === 1 ? "" : "s"} with this workspace.`
+                            : "Loading..."}{" "}
+                        Backup keys are used only when the workspace key runs
+                        out of daily quota.
+                    </p>
+                </div>
+
+                {keyStatus && (
+                    <BackupKeyChoice
+                        mode={keyStatus.personal_key_use}
+                        hasPersonalKey={keyStatus.has_personal_key}
+                        disabled={saving}
+                        onChange={handlePersonalKeyUseChange}
+                    />
+                )}
+
+                {keyStatus && !keyStatus.has_personal_key && (
+                    <p className="settings-api-key-message">
+                        Save a personal API key on your{" "}
+                        <Link to="/profile">profile page</Link> first.
+                    </p>
+                )}
+            </div>
         </section>
     );
 }
 
 function Settings() {
     const { theme, setTheme } = useTheme();
+    const { activeWorkspace } = useWorkspace();
     const [advancedScanning, setAdvancedScanning] = useState(false);
 
     const [simpleAutoScanning, setSimpleAutoScanning] = useState(true);
@@ -385,6 +606,8 @@ function Settings() {
                     </select>
                 </div>
             </section>
+
+            {activeWorkspace?.role === "owner" && <WorkspaceNameSection />}
 
             <YoutubeApiKeySection />
 

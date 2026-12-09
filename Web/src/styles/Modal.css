@@ -370,3 +370,39 @@
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
 }
+
+/* =========================================
+   Phones: use almost the full screen
+   ========================================= */
+
+@media (max-width: 600px) {
+    .modal-dialog .MuiDialog-paper {
+        width: calc(100% - 24px);
+        max-width: calc(100% - 24px);
+        max-height: calc(100% - 24px);
+        margin: 12px;
+    }
+
+    .modal-dialog .MuiDialogTitle-root {
+        padding: var(--space-4, 16px) var(--space-4, 16px) var(--space-2, 8px);
+        font-size: 18px;
+    }
+
+    .modal-dialog .MuiDialogContent-root {
+        padding: var(--space-2, 8px) var(--space-4, 16px);
+    }
+
+    .modal-dialog .MuiDialogActions-root {
+        flex-wrap: wrap;
+        padding: var(--space-3, 12px) var(--space-4, 16px) var(--space-4, 16px);
+    }
+
+    /* MUI adds a left margin to every button after the first; gap handles spacing. */
+    .modal-dialog .MuiDialogActions-root > :not(:first-of-type) {
+        margin-left: 0;
+    }
+
+    .scan-selection-dialog .scan-selection-option-control {
+        padding: var(--space-2, 8px) var(--space-3, 12px);
+    }
+}

@@ -34,11 +34,16 @@ function App() {
                         <Route path="/comments" element={<Comments />} />
                         <Route path="/channels" element={<Channels />} />
                         <Route path="/settings" element={<Settings />} />
+                        <Route path="/profile" element={<UserProfile />} />
                         <Route path="/moderators" element={<Moderators />} />
                         <Route path="/videos" element={<Videos />} />
                         <Route path="/moderation-log" element={<ModerationLog />} />
                         <Route path="/test" element={<Navigate to="/moderation-log" replace />} />
                         <Route path="/statistics" element={<Statistics />} />
+                        <Route
+                            path="/invitations/join"
+                            element={<AcceptInvitation />}
+                        />
                         <Route
                             path="/invitations/accept/:token"
                             element={<AcceptInvitation />}

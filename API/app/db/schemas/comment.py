@@ -62,3 +62,8 @@ class BulkCommentFlagRequest(BaseModel):
     include_parent_context: bool = False
     include_reply_context: bool = False
     channel_id: str | None = None
+
+
+class SelectedCommentStatusRequest(BaseModel):
+    comment_ids: list[str] = Field(..., min_length=1, max_length=500)
+    action: Literal["flag", "unflag", "review", "unreview"]

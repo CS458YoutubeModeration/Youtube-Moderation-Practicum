@@ -1,5 +1,6 @@
 # app/db/schemas/workspace.py
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -44,6 +45,22 @@ class YouTubeApiKeyStatus(BaseModel):
     has_key: bool
     last4: str | None
     using_fallback: bool
+    # Active members sharing a personal key as a backup for this workspace.
+    backup_key_count: int
+    # About the current account.
+    has_personal_key: bool
+    # "shared", "own" or "never": how the current account's personal key
+    # may be used in this workspace.
+    personal_key_use: str
+
+
+class AccountApiKeyStatus(BaseModel):
+    has_key: bool
+    last4: str | None
+
+
+class PersonalKeyUseUpdate(BaseModel):
+    mode: Literal["shared", "own", "never"]
 
 
 class WorkspaceResponse(BaseModel):

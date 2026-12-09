@@ -6,10 +6,15 @@ from app.db.database import get_db
 from app.db.models.account import Account
 from app.db.schemas.invitation import (
     InvitationAcceptedResponse,
+    InvitationCodeRequest,
     InvitationCreateRequest,
     InvitationCreatedResponse,
+    InvitationListResponse,
     InvitationPreviewResponse,
+    InvitationRevokedResponse,
     InvitePermissionResponse,
+    MemberRemovedResponse,
+    WorkspaceLeftResponse,
     InvitePermissionUpdate,
     ModeratorPermissionsResponse,
     ModeratorPermissionsUpdate,
@@ -19,7 +24,11 @@ from app.services.invitation_service import (
     accept_invitation,
     create_invitation,
     get_workspace_members,
+    leave_workspace,
+    list_invitations,
     preview_invitation,
+    remove_member,
+    revoke_invitation,
     set_member_permissions,
     set_invite_permission,
 )
@@ -41,6 +50,36 @@ def list_workspace_members(
         db,
         current_account.account_id,
         workspace_id,
+    )
+
+
+@router.post(
+    "/workspaces/{workspace_id}/leave",
+    response_model=WorkspaceLeftResponse,
+)
+def leave_workspace_route(
+    workspace_id: int,
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    return leave_workspace(db, current_account.account_id, workspace_id)
+
+
+@router.delete(
+    "/workspaces/{workspace_id}/members/{member_id}",
+    response_model=MemberRemovedResponse,
+)
+def remove_workspace_member(
+    workspace_id: int,
+    member_id: int,
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    return remove_member(
+        db,
+        current_account.account_id,
+        workspace_id,
+        member_id,
     )
 
 
@@ -101,32 +140,61 @@ def create_workspace_invitation(
         workspace_id,
         request.expires_in_days,
         [permission.model_dump() for permission in request.permissions],
+        request.max_uses,
     )
 
 
 @router.get(
-    "/invitations/{token}",
+    "/workspaces/{workspace_id}/invitations",
+    response_model=InvitationListResponse,
+)
+def list_workspace_invitations(
+    workspace_id: int,
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    return list_invitations(db, current_account.account_id, workspace_id)
+
+
+@router.delete(
+    "/workspaces/{workspace_id}/invitations/{invitation_id}",
+    response_model=InvitationRevokedResponse,
+)
+def revoke_workspace_invitation(
+    workspace_id: int,
+    invitation_id: int,
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    return revoke_invitation(
+        db,
+        current_account.account_id,
+        workspace_id,
+        invitation_id,
+    )
+
+
+# The code travels in the request body rather than the URL so it does not
+# end up in access logs.
+@router.post(
+    "/invitations/preview",
     response_model=InvitationPreviewResponse,
 )
 def get_invitation_preview(
-    token: str,
+    request: InvitationCodeRequest,
     db: Session = Depends(get_db),
     current_account: Account = Depends(get_current_account),
 ):
-    return preview_invitation(db, token)
+    return preview_invitation(db, request.code, current_account.account_id)
 
 
 @router.post(
-    "/invitations/{token}/accept",
+    "/invitations/accept",
     response_model=InvitationAcceptedResponse,
 )
 def accept_workspace_invitation(
-    token: str,
+    request: InvitationCodeRequest,
     db: Session = Depends(get_db),
     current_account: Account = Depends(get_current_account),
 ):
-    return accept_invitation(
-        db,
-        token,
-        current_account.account_id,
-    )
+    return accept_invitation(db, request.code, current_account.account_id)

@@ -1,4 +1,5 @@
 # app/services/ModLogService.py
+import copy
 from datetime import datetime, timezone
 from collections import Counter
 from typing import Any, Iterable
@@ -6,19 +7,46 @@ from typing import Any, Iterable
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Account, Comment, ModLog, Video
+from app.db.models import (
+    Account,
+    Channel,
+    Comment,
+    ModLog,
+    Video,
+    WorkspaceMember,
+)
 
 
 COMMENT_FLAGGED = "comment_flagged"
 COMMENT_UNFLAGGED = "comment_unflagged"
 VIDEO_EXCLUDED = "video_excluded"
 VIDEO_INCLUDED = "video_included"
+MODERATOR_ADDED = "moderator_added"
+MODERATOR_REMOVED = "moderator_removed"
+MODERATOR_LEFT = "moderator_left"
+CHANNEL_ADDED = "channel_added"
+CHANNEL_REMOVED = "channel_removed"
+COMMENT_REVIEWED = "comment_reviewed"
+COMMENT_UNREVIEWED = "comment_unreviewed"
+INVITATION_CREATED = "invitation_created"
+INVITATION_REVOKED = "invitation_revoked"
+API_KEY_SWITCHED = "api_key_switched"
 
 LOG_ACTIONS = (
     COMMENT_FLAGGED,
     COMMENT_UNFLAGGED,
     VIDEO_EXCLUDED,
     VIDEO_INCLUDED,
+    MODERATOR_ADDED,
+    MODERATOR_REMOVED,
+    MODERATOR_LEFT,
+    CHANNEL_ADDED,
+    CHANNEL_REMOVED,
+    COMMENT_REVIEWED,
+    COMMENT_UNREVIEWED,
+    INVITATION_CREATED,
+    INVITATION_REVOKED,
+    API_KEY_SWITCHED,
 )
 
 SNIPPET_LENGTH = 200
@@ -104,17 +132,45 @@ def log_comment_flag_change(
     )
 
 
-def log_bulk_comment_flag_change(
+def log_comment_review_change(
     db: Session,
     *,
     workspace_id: int,
     account_id: int | None,
-    flagged: bool,
+    reviewed: bool,
+    comment: Comment,
+) -> ModLog:
+    """
+    Log a comment being marked reviewed or unreviewed.
+
+    Marking a comment reviewed also clears its flag, but that is part of
+    the review and is not logged as a separate unflag.
+    """
+    return log_action(
+        db,
+        action=COMMENT_REVIEWED if reviewed else COMMENT_UNREVIEWED,
+        content=(
+            f'Marked 1 comment as {"reviewed" if reviewed else "unreviewed"}'
+        ),
+        workspace_id=workspace_id,
+        account_id=account_id,
+        details={
+            "comment_ids": [comment.id],
+            "comments": [comment_summary(comment)],
+        },
+    )
+
+
+def _log_bulk_comment_change(
+    db: Session,
+    *,
+    action: str,
+    verb: str,
+    workspace_id: int,
+    account_id: int | None,
     comments: Iterable[Comment],
 ) -> ModLog | None:
-    """
-    Log a bulk flag/unflag as the number of comments changed per video.
-    """
+    """Log a bulk comment change as the number of comments per video."""
     comments = list(comments)
 
     if not comments:
@@ -141,13 +197,12 @@ def log_bulk_comment_flag_change(
     )
 
     total = len(comments)
-    verb = "Flagged" if flagged else "Unflagged"
     noun = "comment" if total == 1 else "comments"
     video_noun = "video" if len(videos) == 1 else "videos"
 
     return log_action(
         db,
-        action=COMMENT_FLAGGED if flagged else COMMENT_UNFLAGGED,
+        action=action,
         content=(
             f"{verb} {total} {noun} across {len(videos)} {video_noun}"
         ),
@@ -159,6 +214,286 @@ def log_bulk_comment_flag_change(
             "videos": videos,
         },
     )
+
+
+def log_bulk_comment_flag_change(
+    db: Session,
+    *,
+    workspace_id: int,
+    account_id: int | None,
+    flagged: bool,
+    comments: Iterable[Comment],
+) -> ModLog | None:
+    """Log a bulk flag/unflag as the number of comments changed per video."""
+    return _log_bulk_comment_change(
+        db,
+        action=COMMENT_FLAGGED if flagged else COMMENT_UNFLAGGED,
+        verb="Flagged" if flagged else "Unflagged",
+        workspace_id=workspace_id,
+        account_id=account_id,
+        comments=comments,
+    )
+
+
+def log_bulk_comment_review_change(
+    db: Session,
+    *,
+    workspace_id: int,
+    account_id: int | None,
+    reviewed: bool,
+    comments: Iterable[Comment],
+) -> ModLog | None:
+    """Log a bulk review/unreview as the number of comments per video."""
+    return _log_bulk_comment_change(
+        db,
+        action=COMMENT_REVIEWED if reviewed else COMMENT_UNREVIEWED,
+        verb="Marked as reviewed" if reviewed else "Marked as unreviewed",
+        workspace_id=workspace_id,
+        account_id=account_id,
+        comments=comments,
+    )
+
+
+def log_moderator_removed(
+    db: Session,
+    *,
+    workspace_id: int,
+    removed_by_account_id: int | None,
+    removed_account_id: int,
+    removed_username: str | None,
+    revoked_invitation_ids: list[int] | None = None,
+) -> ModLog:
+    """
+    Log a moderator being removed from a workspace.
+
+    Call before committing, so the removal and its log entry are saved
+    together.
+    """
+    revoked_invitation_ids = revoked_invitation_ids or []
+    content = f'Removed moderator "{removed_username or removed_account_id}"'
+    if revoked_invitation_ids:
+        count = len(revoked_invitation_ids)
+        content += (
+            f" and revoked {count} pending invitation"
+            f"{'' if count == 1 else 's'} they created"
+        )
+
+    return log_action(
+        db,
+        action=MODERATOR_REMOVED,
+        content=content + ".",
+        workspace_id=workspace_id,
+        account_id=removed_by_account_id,
+        details={
+            "moderator": {
+                "account_id": removed_account_id,
+                "username": removed_username,
+            },
+            "revoked_invitation_ids": revoked_invitation_ids,
+        },
+    )
+
+
+def log_moderator_left(
+    db: Session,
+    *,
+    workspace_id: int,
+    account_id: int,
+    username: str | None,
+    left_at: datetime,
+    revoked_invitation_ids: list[int] | None = None,
+) -> ModLog:
+    """
+    Log a moderator leaving a workspace by their own choice.
+
+    Call before committing, so leaving and its log entry are saved
+    together.
+    """
+    revoked_invitation_ids = revoked_invitation_ids or []
+    left_at_text = left_at.astimezone(timezone.utc).strftime(
+        "%Y-%m-%d %H:%M:%S UTC"
+    )
+    content = (
+        f'Moderator "{username or account_id}" left the workspace at '
+        f"{left_at_text}"
+    )
+    if revoked_invitation_ids:
+        count = len(revoked_invitation_ids)
+        content += (
+            f"; {count} pending invitation{'' if count == 1 else 's'} "
+            f"they created {'was' if count == 1 else 'were'} revoked"
+        )
+
+    return log_action(
+        db,
+        action=MODERATOR_LEFT,
+        content=content + ".",
+        workspace_id=workspace_id,
+        # "By" is the moderator who left.
+        account_id=account_id,
+        details={
+            "moderator": {
+                "account_id": account_id,
+                "username": username,
+            },
+            "left_at": left_at.isoformat(),
+            "revoked_invitation_ids": revoked_invitation_ids,
+        },
+    )
+
+
+def log_channel_change(
+    db: Session,
+    *,
+    workspace_id: int,
+    account_id: int | None,
+    added: bool,
+    channel_id: str,
+    channel: Channel | None = None,
+) -> ModLog:
+    """Log a channel being added to or removed from a workspace."""
+    channel = channel or db.get(Channel, channel_id)
+    channel_name = channel.channel_name if channel else None
+
+    return log_action(
+        db,
+        action=CHANNEL_ADDED if added else CHANNEL_REMOVED,
+        content=(
+            f'{"Added" if added else "Removed"} channel '
+            f'"{channel_name or channel_id}"'
+        ),
+        workspace_id=workspace_id,
+        account_id=account_id,
+        details={
+            "channel": {
+                "id": channel_id,
+                "name": channel_name,
+                "url": channel.channel_url if channel else None,
+            },
+        },
+    )
+
+
+# Actions whose stored text or details include an account's username.
+_ACTIONS_WITH_USERNAMES = (
+    MODERATOR_ADDED,
+    MODERATOR_REMOVED,
+    MODERATOR_LEFT,
+    INVITATION_CREATED,
+    INVITATION_REVOKED,
+)
+
+
+def _rename_in_details(value: Any, account_id: int, new_username: str) -> bool:
+    """Set "username" on every nested object that belongs to account_id.
+
+    Returns whether anything changed. Edits value in place.
+    """
+    changed = False
+
+    if isinstance(value, dict):
+        if (
+            value.get("account_id") == account_id
+            and "username" in value
+            and value["username"] != new_username
+        ):
+            value["username"] = new_username
+            changed = True
+        for child in value.values():
+            changed = _rename_in_details(child, account_id, new_username) or changed
+
+    elif isinstance(value, list):
+        for child in value:
+            changed = _rename_in_details(child, account_id, new_username) or changed
+
+    return changed
+
+
+def _rename_in_content(
+    content: str,
+    details: dict,
+    account_id: int,
+    old_username: str,
+    new_username: str,
+) -> str:
+    """Replace the account's name in the places the log text puts it.
+
+    Only the exact phrases these entries are written with are replaced,
+    and only for roles the details say belong to this account, so another
+    name that happens to contain the old one is left alone.
+    """
+    def role_is(key: str) -> bool:
+        entry = details.get(key)
+        return isinstance(entry, dict) and entry.get("account_id") == account_id
+
+    if role_is("moderator"):
+        for word in ("moderator", "Moderator"):
+            content = content.replace(
+                f'{word} "{old_username}"',
+                f'{word} "{new_username}"',
+            )
+    if role_is("invited_by"):
+        content = content.replace(
+            f"created by {old_username} at",
+            f"created by {new_username} at",
+        ).replace(
+            f"(invited by {old_username})",
+            f"(invited by {new_username})",
+        )
+    return content
+
+
+def rename_account_in_logs(
+    db: Session,
+    account_id: int,
+    old_username: str,
+    new_username: str,
+) -> int:
+    """Show an account's new username in past moderation log entries.
+
+    Only workspaces the account is still an active member of are updated;
+    entries in workspaces it has left keep the name it had then. Does not
+    add a log entry and does not commit. Returns the number of entries
+    changed.
+    """
+    workspace_ids = select(WorkspaceMember.workspace_id).where(
+        WorkspaceMember.account_id == account_id,
+        WorkspaceMember.status == "active",
+    )
+
+    logs = db.scalars(
+        select(ModLog).where(
+            ModLog.workspace_id.in_(workspace_ids),
+            ModLog.action.in_(_ACTIONS_WITH_USERNAMES),
+            ModLog.details.is_not(None),
+        )
+    ).all()
+
+    changed_count = 0
+    for log in logs:
+        # Copy so SQLAlchemy sees a new value for the JSON column.
+        details = copy.deepcopy(log.details)
+        if not isinstance(details, dict):
+            continue
+
+        details_changed = _rename_in_details(details, account_id, new_username)
+        content = _rename_in_content(
+            log.log_content or "",
+            details,
+            account_id,
+            old_username,
+            new_username,
+        )
+        content_changed = content != (log.log_content or "")
+
+        if details_changed:
+            log.details = details
+        if content_changed:
+            log.log_content = content
+        if details_changed or content_changed:
+            changed_count += 1
+
+    return changed_count
 
 
 def list_logs(
