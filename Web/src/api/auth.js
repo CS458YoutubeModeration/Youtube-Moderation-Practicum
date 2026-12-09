@@ -80,3 +80,8 @@ export async function changePassword(currentPassword, newPassword) {
     setAccessToken(response.data.access_token);
     return response.data.account;
 }
+
+export async function createExtensionSession() {
+    const response = await api.post("/auth/extension-session");
+    return response.data;
+}

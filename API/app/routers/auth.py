@@ -29,6 +29,7 @@ from app.db.schemas.auth import (
     RegisterRequest,
     LoginRequest,
     AuthResponse,
+    ExtensionAuthResponse,
     AccountResponse,
 )
 from app.core.config import settings
@@ -63,7 +64,12 @@ class RefreshTokenPayload(BaseModel):
 
 
 def is_extension_request(request: Request) -> bool:
-    return request.headers.get("origin", "").startswith("chrome-extension://")
+    origin = request.headers.get("origin", "")
+    client = request.headers.get("x-channelside-client", "").lower()
+    return (
+        origin.startswith(("chrome-extension://", "moz-extension://"))
+        or client == "extension"
+    )
 
 
 def set_refresh_cookie(response: Response, token: str):
@@ -393,6 +399,26 @@ def logout_all(
     db.commit()
 
     clear_refresh_cookie(response)
+
+
+@router.post("/extension-session", response_model=ExtensionAuthResponse)
+def create_extension_session(
+    current_account: Account = Depends(get_current_account),
+    db: Session = Depends(get_db),
+):
+    refresh_token = create_session(
+        db,
+        current_account.account_id,
+    )
+    db.commit()
+
+    auth_response = create_auth_response(current_account)
+    return ExtensionAuthResponse(
+        access_token=auth_response.access_token,
+        token_type=auth_response.token_type,
+        account=auth_response.account,
+        refresh_token=refresh_token,
+    )
 
 
 @router.get("/me", response_model=AccountResponse)

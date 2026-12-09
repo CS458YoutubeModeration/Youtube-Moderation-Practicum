@@ -227,6 +227,27 @@ Open the local URL printed in the terminal to access the web application.
 
 The backend API must also be running for the application to retrieve data and perform API operations.
 
+## 3.3. Deploy the web frontend to Render
+
+The frontend uses React Router, so Render must serve `index.html` for client-side routes such as `/login`, `/register`, and `/comments`. The root `render.yaml` defines the Vite static site and includes this rewrite:
+
+```yaml
+source: /*
+destination: /index.html
+```
+
+For a Render Static Site configured directly in the dashboard, add a rule under **Settings > Redirects/Rewrites** with action **Rewrite**, source `/*`, and destination `/index.html`. This keeps the requested URL in the browser while allowing React Router to display the matching page. If you connect the root `render.yaml` as a Blueprint for an existing site, set its `name` to that site's Render service name so Render updates the existing service.
+
+The static site also needs `VITE_API_URL` set to the public base URL of the FastAPI service, for example `https://your-api-service.onrender.com`. Set this in **Render > Static Site > Environment** and rebuild the site after changing it. `VITE_API_URL` is embedded into the generated JavaScript at build time; the Vite configuration fails a Render build when it is missing instead of silently using `localhost:8000`.
+
+For the API service, set `FRONTEND_URL` to the exact public origin of the static site (including `https://`, without a path) so browser requests pass CORS checks. Apply database migrations from the `API/` directory before serving the updated API:
+
+```bash
+uv run alembic upgrade head
+```
+
+The invitation routes require the `workspace_invitations` table and the invitation permissions column from the migrations at the current Alembic head. The root Blueprint configures the frontend static site only; configure these API environment variables and migrations on whichever service hosts FastAPI.
+
 ---
 
 # 4. Browser Extension Setup
@@ -254,7 +275,15 @@ npm install
 
 ## 4.2. Build the extension
 
-Build the extension using Vite:
+Set the hosted API URL in `Extension/.env.production`:
+
+```env
+VITE_API_URL=https://your-api-service.onrender.com
+```
+
+Use the Render URL for the middleware/API service, not the frontend site. The build embeds this URL in the extension and adds its host to the extension's permissions. For local development, omit this file to use `http://localhost:8000`.
+
+Build the extension:
 
 ```bash
 npm run build

@@ -7,6 +7,7 @@ import { NotificationProvider } from "./contexts/NotificationContext";
 import { AuthProvider } from "./contexts/AuthContext";
 import { ThemeProvider } from "./contexts/ThemeContext.jsx";
 import { BackgroundScanProvider } from "./contexts/BackgroundScanContext";
+import ExtensionSyncBridge from "./components/ExtensionSyncBridge";
 
 createRoot(document.getElementById("root")).render(
     <React.StrictMode>
@@ -15,6 +16,7 @@ createRoot(document.getElementById("root")).render(
                 <AuthProvider>
                     <WorkspaceProvider>
                         <BackgroundScanProvider>
+                            <ExtensionSyncBridge />
                             <App />
                         </BackgroundScanProvider>
                     </WorkspaceProvider>

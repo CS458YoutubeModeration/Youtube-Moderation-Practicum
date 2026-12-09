@@ -1,8 +1,44 @@
-const API_BASE_URL = "http://localhost:8000";
+const DEFAULT_API_BASE_URL = (
+    import.meta.env.VITE_API_URL || "http://localhost:8000"
+).replace(/\/+$/, "");
+const API_URL_KEY = "channelsideExtensionApiUrl";
 const AUTH_KEY = "channelsideExtensionAuth";
 const WORKSPACE_KEY_PREFIX = "channelsideExtensionWorkspace";
 const QUEUE_PAGE_SIZE = 100;
 let refreshPromise = null;
+
+export function normalizeApiBaseUrl(value) {
+    const trimmed = String(value || "").trim().replace(/\/+$/, "");
+    if (!trimmed) {
+        throw new Error("Enter a valid Server URL.");
+    }
+
+    let parsed;
+    try {
+        parsed = new URL(trimmed);
+    } catch {
+        throw new Error("Server URL must be a valid http or https URL.");
+    }
+
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        throw new Error("Server URL must start with http:// or https://.");
+    }
+
+    const cleanPath =
+        parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/+$/, "");
+    return `${parsed.origin}${cleanPath}`;
+}
+
+export async function getApiBaseUrl() {
+    const result = await chrome.storage.local.get(API_URL_KEY);
+    return result[API_URL_KEY] || DEFAULT_API_BASE_URL;
+}
+
+export async function setApiBaseUrl(value) {
+    const normalized = normalizeApiBaseUrl(value);
+    await chrome.storage.local.set({ [API_URL_KEY]: normalized });
+    return normalized;
+}
 
 function getWorkspaceStorageKey(accountId) {
     return `${WORKSPACE_KEY_PREFIX}:${accountId}`;
@@ -47,19 +83,31 @@ async function parseResponse(response) {
 }
 
 async function rawRequest(path, options = {}) {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
-        method: options.method || "GET",
-        credentials: "include",
-        headers: {
-            "Content-Type": "application/json",
-            ...(options.token
-                ? { Authorization: `Bearer ${options.token}` }
-                : {})
-        },
-        ...(options.body === undefined
-            ? {}
-            : { body: JSON.stringify(options.body) })
-    });
+    const baseUrl = options.apiBaseUrl
+        ? normalizeApiBaseUrl(options.apiBaseUrl)
+        : await getApiBaseUrl();
+
+    let response;
+    try {
+        response = await fetch(`${baseUrl}${path}`, {
+            method: options.method || "GET",
+            credentials: "omit",
+            headers: {
+                "Content-Type": "application/json",
+                "X-ChannelSide-Client": "extension",
+                ...(options.token
+                    ? { Authorization: `Bearer ${options.token}` }
+                    : {})
+            },
+            ...(options.body === undefined
+                ? {}
+                : { body: JSON.stringify(options.body) })
+        });
+    } catch {
+        throw new Error(
+            `Could not reach ChannelSide API at ${baseUrl}. Check the Server URL or your connection.`
+        );
+    }
 
     const data = await parseResponse(response);
     if (!response.ok) {
@@ -70,11 +118,17 @@ async function rawRequest(path, options = {}) {
     return data;
 }
 
-export async function signIn(email, password) {
+export async function signIn(email, password, apiBaseUrl = null) {
+    const normalizedUrl = apiBaseUrl ? await setApiBaseUrl(apiBaseUrl) : null;
     const data = await rawRequest("/auth/login", {
         method: "POST",
+        apiBaseUrl: normalizedUrl,
         body: { email, password }
     });
+
+    if (!data?.refresh_token) {
+        throw new Error("Server did not return an extension refresh token.");
+    }
 
     await writeAuth({
         account: data.account,
@@ -84,6 +138,35 @@ export async function signIn(email, password) {
     });
 
     return data.account;
+}
+
+export async function saveSyncedSession({
+    apiBaseUrl,
+    account,
+    accessToken,
+    refreshToken,
+    workspaceId
+}) {
+    if (!account || !accessToken || !refreshToken) {
+        throw new Error("Incomplete session payload from website.");
+    }
+
+    if (apiBaseUrl) {
+        await setApiBaseUrl(apiBaseUrl);
+    }
+
+    await writeAuth({
+        account,
+        accessToken,
+        refreshToken,
+        expiresAt: getTokenExpiry(accessToken)
+    });
+
+    if (workspaceId && account.account_id != null) {
+        await saveSelectedWorkspaceId(account.account_id, workspaceId);
+    }
+
+    return account;
 }
 
 export async function signOut() {
