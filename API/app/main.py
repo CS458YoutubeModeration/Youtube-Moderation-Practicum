@@ -19,10 +19,16 @@ app = FastAPI(
     version="0.1.0",
 )
 
+allowed_origins = [
+    origin.strip().rstrip("/")
+    for origin in settings.frontend_url.split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.frontend_url],
-    allow_origin_regex=r"chrome-extension://[a-p]{32}",
+    allow_origins=allowed_origins,
+    allow_origin_regex=r"(?:chrome|moz)-extension://[a-zA-Z0-9-]+",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
