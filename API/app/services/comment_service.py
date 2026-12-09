@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, aliased
 
 from app.db.models.comment import Comment
 from app.db.models.account import Account
+from app.db.models.channel import Channel
 from app.db.models.video import Video
 from app.db.models.workspace_comment_state import WorkspaceCommentState
 
@@ -1345,6 +1346,108 @@ def get_comment_replies(
             0,
             context_count - len(context_rows),
         ),
+    }
+
+
+def _serialize_commenter(row) -> dict:
+    return {
+        "author_channel_id": row.author_channel_id,
+        "author_display_name": row.author_display_name,
+        "author_profile_image_url": row.author_profile_image_url,
+        "comment_count": row.comment_count,
+    }
+
+
+def get_top_commenters(
+    db: Session,
+    accessible_channel_ids: list[str],
+    limit: int = 3,
+) -> dict:
+    """
+    Return the most active commenters across the workspace and per channel.
+
+    Comments are attributed to channels through their video. A channel's
+    own comments on its videos are not counted.
+    """
+    if not accessible_channel_ids:
+        return {"workspace": [], "channels": []}
+
+    channels = (
+        db.query(Channel)
+        .filter(Channel.channel_id.in_(accessible_channel_ids))
+        .order_by(Channel.channel_name.asc())
+        .all()
+    )
+
+    comment_count = func.count(Comment.id)
+    display_name = func.max(Comment.author_display_name)
+    profile_image = func.max(Comment.author_profile_image_url)
+
+    base_filters = (
+        Video.channel_id.in_(accessible_channel_ids),
+        Comment.author_channel_id.isnot(None),
+        Comment.author_channel_id != Video.channel_id,
+    )
+
+    workspace_rows = (
+        db.query(
+            Comment.author_channel_id.label("author_channel_id"),
+            display_name.label("author_display_name"),
+            profile_image.label("author_profile_image_url"),
+            comment_count.label("comment_count"),
+        )
+        .select_from(Comment)
+        .join(Video, Video.id == Comment.video_id)
+        .filter(*base_filters)
+        .group_by(Comment.author_channel_id)
+        .order_by(comment_count.desc(), display_name.asc())
+        .limit(limit)
+        .all()
+    )
+
+    ranked = (
+        db.query(
+            Video.channel_id.label("channel_id"),
+            Comment.author_channel_id.label("author_channel_id"),
+            display_name.label("author_display_name"),
+            profile_image.label("author_profile_image_url"),
+            comment_count.label("comment_count"),
+            func.row_number().over(
+                partition_by=Video.channel_id,
+                order_by=(comment_count.desc(), display_name.asc()),
+            ).label("rank"),
+        )
+        .select_from(Comment)
+        .join(Video, Video.id == Comment.video_id)
+        .filter(*base_filters)
+        .group_by(Video.channel_id, Comment.author_channel_id)
+        .subquery()
+    )
+
+    channel_rows = (
+        db.query(ranked)
+        .filter(ranked.c.rank <= limit)
+        .order_by(ranked.c.channel_id, ranked.c.rank)
+        .all()
+    )
+
+    by_channel: dict[str, list[dict]] = {}
+    for row in channel_rows:
+        by_channel.setdefault(row.channel_id, []).append(
+            _serialize_commenter(row)
+        )
+
+    return {
+        "workspace": [_serialize_commenter(row) for row in workspace_rows],
+        "channels": [
+            {
+                "channel_id": channel.channel_id,
+                "channel_name": channel.channel_name,
+                "profile_pic": channel.profile_pic,
+                "top_commenters": by_channel.get(channel.channel_id, []),
+            }
+            for channel in channels
+        ],
     }
 
 
