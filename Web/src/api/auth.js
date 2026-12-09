@@ -45,3 +45,8 @@ export async function getCurrentAccount() {
     const response = await api.get("/auth/me");
     return response.data;
 }
+
+export async function createExtensionSession() {
+    const response = await api.post("/auth/extension-session");
+    return response.data;
+}
