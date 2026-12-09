@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getComments } from "../api/comments";
+import { getWorkspaceMembers } from "../api/invitations";
 import { useWorkspace } from "../contexts/WorkspaceContext";
 import "../styles/style.css";
 import "../styles/Dashboard.css";
@@ -18,51 +19,93 @@ function Dashboard() {
 
     const [unreviewedCount, setUnreviewedCount] = useState(0);
     const [markedCount, setMarkedCount] = useState(0);
+    const [moderatorCount, setModeratorCount] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [moderatorsLoading, setModeratorsLoading] = useState(true);
+    const [moderatorsError, setModeratorsError] = useState(false);
 
     useEffect(() => {
         let cancelled = false;
 
         async function fetchDashboardCounts() {
             if (!activeWorkspaceId) {
+                setUnreviewedCount(0);
+                setMarkedCount(0);
                 setLoading(false);
+                setModeratorsLoading(false);
+                setModeratorCount(0);
+                setError(null);
+                setModeratorsError(false);
                 return;
             }
 
             setLoading(true);
             setError(null);
+            setModeratorsLoading(true);
+            setModeratorsError(false);
 
-            try {
-                const [unreviewedData, markedData] = await Promise.all([
-                    getComments({
-                        workspace_id: activeWorkspaceId,
-                        status: "unreviewed",
-                        page: 1,
-                        page_size: 1,
-                    }),
-                    getComments({
-                        workspace_id: activeWorkspaceId,
-                        status: "flagged",
-                        page: 1,
-                        page_size: 1,
-                    }),
-                ]);
+            const fetchCommentCounts = async () => {
+                try {
+                    const [unreviewedData, markedData] = await Promise.all([
+                        getComments({
+                            workspace_id: activeWorkspaceId,
+                            status: "unreviewed",
+                            page: 1,
+                            page_size: 1,
+                        }),
+                        getComments({
+                            workspace_id: activeWorkspaceId,
+                            status: "flagged",
+                            page: 1,
+                            page_size: 1,
+                        }),
+                    ]);
 
-                if (!cancelled) {
-                    setUnreviewedCount(unreviewedData.total ?? 0);
-                    setMarkedCount(markedData.total ?? 0);
+                    if (!cancelled) {
+                        setUnreviewedCount(unreviewedData.total ?? 0);
+                        setMarkedCount(markedData.total ?? 0);
+                    }
+                } catch (err) {
+                    if (!cancelled) {
+                        setError("Unable to load dashboard comment counts.");
+                        console.error("Dashboard comments error:", err);
+                    }
+                } finally {
+                    if (!cancelled) {
+                        setLoading(false);
+                    }
                 }
-            } catch (err) {
-                if (!cancelled) {
-                    setError("Unable to load dashboard comment counts.");
-                    console.error("Dashboard comments error:", err);
+            };
+
+            const fetchModeratorCount = async () => {
+                try {
+                    const workspaceMembers = await getWorkspaceMembers(
+                        activeWorkspaceId
+                    );
+
+                    if (!cancelled) {
+                        const moderators = workspaceMembers?.members ?? [];
+                        setModeratorCount(
+                            moderators.filter(
+                                (member) => member.role === "moderator"
+                            ).length
+                        );
+                    }
+                } catch (err) {
+                    if (!cancelled) {
+                        setModeratorsError(true);
+                        console.error("Dashboard moderators error:", err);
+                    }
+                } finally {
+                    if (!cancelled) {
+                        setModeratorsLoading(false);
+                    }
                 }
-            } finally {
-                if (!cancelled) {
-                    setLoading(false);
-                }
-            }
+            };
+
+            fetchCommentCounts();
+            fetchModeratorCount();
         }
 
         fetchDashboardCounts();
@@ -118,7 +161,13 @@ function Dashboard() {
                     onClick={() => navigate("/moderators")}
                 >
                     <h3>Moderators</h3>
-                    <p className="dashboard-stat-number">0</p>
+                    <p className="dashboard-stat-number">
+                        {moderatorsLoading
+                            ? "..."
+                            : moderatorsError
+                              ? "--"
+                              : moderatorCount}
+                    </p>
                     <span className="dashboard-card-link">Manage</span>
                 </button>
             </section>
