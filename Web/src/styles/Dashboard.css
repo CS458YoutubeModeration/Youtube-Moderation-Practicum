@@ -95,18 +95,98 @@
 
 .commenter-rank {
     width: 24px;
+    flex-shrink: 0;
     color: var(--dashboard-muted);
     font-weight: 600;
 }
 
 .commenter-name {
     flex: 1;
+    min-width: 0;
     font-weight: 500;
+    overflow-wrap: anywhere;
 }
 
 .commenter-count {
+    flex-shrink: 0;
     color: var(--dashboard-muted);
     font-size: 12px;
+    white-space: nowrap;
+}
+
+.commenter-avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.dashboard-empty {
+    margin: 0;
+    padding: 14px 0;
+    color: var(--dashboard-muted);
+    font-size: 13px;
+}
+
+/* Per-channel top commenters */
+
+.dashboard-subheading {
+    margin: 24px 0 0;
+    font-family: 'Roboto', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.dashboard-channel-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+    margin-top: 12px;
+}
+
+.dashboard-channel-card {
+    min-width: 0;
+}
+
+.dashboard-channel-card__header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 0 0 14px;
+    border: 0;
+    border-bottom: 1px solid var(--dashboard-border);
+    border-radius: 0;
+    background: transparent;
+    color: var(--dashboard-text);
+    font-family: 'Roboto', sans-serif;
+    text-align: left;
+    cursor: pointer;
+}
+
+.dashboard-channel-card__header:hover {
+    background: transparent;
+}
+
+.dashboard-channel-card__header:hover .dashboard-channel-card__name {
+    color: var(--dashboard-accent);
+}
+
+.dashboard-channel-card__avatar {
+    display: block;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.dashboard-channel-card__name {
+    min-width: 0;
+    font-size: 16px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
 .dashboard-card--clickable {
@@ -137,7 +217,8 @@
         padding: 20px 14px 36px;
     }
 
-    .dashboard-stats {
+    .dashboard-stats,
+    .dashboard-channel-grid {
         grid-template-columns: 1fr;
     }
 }
@@ -145,5 +226,42 @@
 @media (max-width: 460px) {
     .dashboard-header h1 {
         font-size: 23px;
+    }
+
+    .dashboard-section .dashboard-card {
+        padding: 14px;
+    }
+
+    .top-commenter {
+        gap: 10px;
+        padding: 12px 0;
+    }
+
+    .commenter-rank {
+        width: 20px;
+        font-size: 13px;
+    }
+
+    .commenter-name {
+        font-size: 14px;
+    }
+
+    .commenter-avatar {
+        width: 20px;
+        height: 20px;
+    }
+
+    .dashboard-channel-card__header {
+        gap: 10px;
+        padding-bottom: 12px;
+    }
+
+    .dashboard-channel-card__avatar {
+        width: 40px;
+        height: 40px;
+    }
+
+    .dashboard-channel-card__name {
+        font-size: 15px;
     }
 }

@@ -1,16 +1,45 @@
 // src/pages/Dashboard.jsx
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { getComments } from "../api/comments";
+import { getComments, getTopCommenters } from "../api/comments";
+import { getWorkspaceMembers } from "../api/invitations";
 import { useWorkspace } from "../contexts/WorkspaceContext";
 import "../styles/style.css";
 import "../styles/Dashboard.css";
 
-const topCommenters = [
-    { username: "User123", comments: 245 },
-    { username: "GamingFan", comments: 189 },
-    { username: "Alex", comments: 132 },
-];
+const formatCount = (value) =>
+    new Intl.NumberFormat("en-US").format(value ?? 0);
+
+function CommenterList({ commenters, emptyText = "No comments yet." }) {
+    if (commenters.length === 0) {
+        return <p className="dashboard-empty">{emptyText}</p>;
+    }
+
+    return commenters.map((commenter, index) => (
+        <div
+            className="top-commenter"
+            key={commenter.authorChannelId ?? index}
+        >
+            <span className="commenter-rank">#{index + 1}</span>
+            {commenter.avatarUrl && (
+                <img
+                    className="commenter-avatar"
+                    src={commenter.avatarUrl}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    onError={(event) => {
+                        event.currentTarget.style.display = "none";
+                    }}
+                />
+            )}
+            <span className="commenter-name">{commenter.name}</span>
+            <span className="commenter-count">
+                {formatCount(commenter.commentCount)}{" "}
+                {commenter.commentCount === 1 ? "comment" : "comments"}
+            </span>
+        </div>
+    ));
+}
 
 function Dashboard() {
     const navigate = useNavigate();
@@ -18,51 +47,132 @@ function Dashboard() {
 
     const [unreviewedCount, setUnreviewedCount] = useState(0);
     const [markedCount, setMarkedCount] = useState(0);
+    const [moderatorCount, setModeratorCount] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [moderatorsLoading, setModeratorsLoading] = useState(true);
+    const [moderatorsError, setModeratorsError] = useState(false);
+
+    const [topCommenters, setTopCommenters] = useState({
+        workspace: [],
+        channels: [],
+    });
+    const [commentersLoading, setCommentersLoading] = useState(true);
+    const [commentersError, setCommentersError] = useState(null);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        if (!activeWorkspaceId) {
+            setTopCommenters({ workspace: [], channels: [] });
+            setCommentersLoading(false);
+            return undefined;
+        }
+
+        setCommentersLoading(true);
+        setCommentersError(null);
+
+        getTopCommenters(activeWorkspaceId)
+            .then((data) => {
+                if (!cancelled) setTopCommenters(data);
+            })
+            .catch((err) => {
+                if (!cancelled) {
+                    setTopCommenters({ workspace: [], channels: [] });
+                    setCommentersError("Unable to load top commenters.");
+                    console.error("Dashboard top commenters error:", err);
+                }
+            })
+            .finally(() => {
+                if (!cancelled) setCommentersLoading(false);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [activeWorkspaceId]);
 
     useEffect(() => {
         let cancelled = false;
 
         async function fetchDashboardCounts() {
             if (!activeWorkspaceId) {
+                setUnreviewedCount(0);
+                setMarkedCount(0);
                 setLoading(false);
+                setModeratorsLoading(false);
+                setModeratorCount(0);
+                setError(null);
+                setModeratorsError(false);
                 return;
             }
 
             setLoading(true);
             setError(null);
+            setModeratorsLoading(true);
+            setModeratorsError(false);
 
-            try {
-                const [unreviewedData, markedData] = await Promise.all([
-                    getComments({
-                        workspace_id: activeWorkspaceId,
-                        status: "unreviewed",
-                        page: 1,
-                        page_size: 1,
-                    }),
-                    getComments({
-                        workspace_id: activeWorkspaceId,
-                        status: "flagged",
-                        page: 1,
-                        page_size: 1,
-                    }),
-                ]);
+            const fetchCommentCounts = async () => {
+                try {
+                    const [unreviewedData, markedData] = await Promise.all([
+                        getComments({
+                            workspace_id: activeWorkspaceId,
+                            status: "unreviewed",
+                            page: 1,
+                            page_size: 1,
+                        }),
+                        getComments({
+                            workspace_id: activeWorkspaceId,
+                            status: "flagged",
+                            page: 1,
+                            page_size: 1,
+                        }),
+                    ]);
 
-                if (!cancelled) {
-                    setUnreviewedCount(unreviewedData.total ?? 0);
-                    setMarkedCount(markedData.total ?? 0);
+                    if (!cancelled) {
+                        setUnreviewedCount(unreviewedData.total ?? 0);
+                        setMarkedCount(markedData.total ?? 0);
+                    }
+                } catch (err) {
+                    if (!cancelled) {
+                        setError("Unable to load dashboard comment counts.");
+                        console.error("Dashboard comments error:", err);
+                    }
+                } finally {
+                    if (!cancelled) {
+                        setLoading(false);
+                    }
                 }
-            } catch (err) {
-                if (!cancelled) {
-                    setError("Unable to load dashboard comment counts.");
-                    console.error("Dashboard comments error:", err);
+            };
+
+            const fetchModeratorCount = async () => {
+                try {
+                    const workspaceMembers = await getWorkspaceMembers(
+                        activeWorkspaceId
+                    );
+
+                    if (!cancelled) {
+                        const moderators = workspaceMembers?.members ?? [];
+                        setModeratorCount(
+                            moderators.filter(
+                                (member) => member.role === "moderator"
+                            ).length
+                        );
+                    }
+                } catch (err) {
+                    if (!cancelled) {
+                        setModeratorsError(true);
+                        console.error("Dashboard moderators error:", err);
+                    }
+                } finally {
+                    if (!cancelled) {
+                        setModeratorsLoading(false);
+                    }
                 }
-            } finally {
-                if (!cancelled) {
-                    setLoading(false);
-                }
-            }
+            };
+
+            fetchCommentCounts();
+            fetchModeratorCount();
         }
 
         fetchDashboardCounts();
@@ -118,7 +228,13 @@ function Dashboard() {
                     onClick={() => navigate("/moderators")}
                 >
                     <h3>Moderators</h3>
-                    <p className="dashboard-stat-number">0</p>
+                    <p className="dashboard-stat-number">
+                        {moderatorsLoading
+                            ? "..."
+                            : moderatorsError
+                              ? "--"
+                              : moderatorCount}
+                    </p>
                     <span className="dashboard-card-link">Manage</span>
                 </button>
             </section>
@@ -126,20 +242,61 @@ function Dashboard() {
             <section className="dashboard-section">
                 <h2>Top Commenters</h2>
                 <div className="dashboard-card">
-                    {topCommenters.map((user, index) => (
-                        <div className="top-commenter" key={user.username}>
-                            <span className="commenter-rank">
-                                #{index + 1}
-                            </span>
-                            <span className="commenter-name">
-                                {user.username}
-                            </span>
-                            <span className="commenter-count">
-                                {user.comments} comments
-                            </span>
-                        </div>
-                    ))}
+                    {commentersLoading ? (
+                        <p className="dashboard-empty">Loading...</p>
+                    ) : commentersError ? (
+                        <p className="dashboard-empty">{commentersError}</p>
+                    ) : (
+                        <CommenterList
+                            commenters={topCommenters.workspace}
+                        />
+                    )}
                 </div>
+
+                {!commentersLoading &&
+                    !commentersError &&
+                    topCommenters.channels.length > 0 && (
+                        <>
+                            <h3 className="dashboard-subheading">
+                                By channel
+                            </h3>
+                            <div className="dashboard-channel-grid">
+                                {topCommenters.channels.map((channel) => (
+                                    <article
+                                        className="dashboard-card dashboard-channel-card"
+                                        key={channel.id}
+                                    >
+                                        <button
+                                            type="button"
+                                            className="dashboard-channel-card__header"
+                                            onClick={() =>
+                                                navigate(
+                                                    `/videos?channelId=${encodeURIComponent(channel.id)}`
+                                                )
+                                            }
+                                            aria-label={`View videos for ${channel.name}`}
+                                        >
+                                            <img
+                                                className="dashboard-channel-card__avatar"
+                                                src={channel.avatar}
+                                                alt={`${channel.name} avatar`}
+                                                onError={(event) => {
+                                                    event.currentTarget.style.display = "none";
+                                                }}
+                                            />
+                                            <span className="dashboard-channel-card__name">
+                                                {channel.name}
+                                            </span>
+                                        </button>
+
+                                        <CommenterList
+                                            commenters={channel.topCommenters}
+                                        />
+                                    </article>
+                                ))}
+                            </div>
+                        </>
+                    )}
             </section>
         </div>
     );

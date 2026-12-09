@@ -445,6 +445,20 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
                                     </button>
                                 ))
                             )}
+
+                            <button
+                                type="button"
+                                className="workspace-option workspace-option--join"
+                                onClick={() => {
+                                    setWorkspaceMenuOpen(false);
+                                    navigate("/invitations/join");
+                                }}
+                            >
+                                <span className="workspace-option-icon">+</span>
+                                <span className="workspace-option-name">
+                                    Join workspace with code
+                                </span>
+                            </button>
                         </div>
                     )}
                 </div>
@@ -453,11 +467,11 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
             {/* Logout confirmation modal */}
             {logoutConfirmationOpen && (
                 <div
-                    className="confirmation-overlay"
+                    className="logout-confirmation-overlay"
                     onClick={() => setLogoutConfirmationOpen(false)}
                 >
                     <section
-                        className="confirmation-dialog"
+                        className="logout-confirmation-dialog"
                         role="alertdialog"
                         aria-modal="true"
                         aria-labelledby="logout-confirmation-title"
@@ -472,15 +486,15 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
                             You are about to log out of your ChannelSide account.
                         </p>
 
-                        <p className="confirmation-warning">
+                        <p className="logout-confirmation-warning">
                             You will need to sign in again to access your
                             moderation workspace.
                         </p>
 
-                        <div className="confirmation-actions">
+                        <div className="logout-confirmation-actions">
                             <button
                                 type="button"
-                                className="confirmation-cancel"
+                                className="logout-confirmation-cancel"
                                 onClick={() => setLogoutConfirmationOpen(false)}
                             >
                                 Cancel
@@ -488,7 +502,7 @@ function Navbar({ sidebarCollapsed, toggleSidebar }) {
 
                             <button
                                 type="button"
-                                className="confirmation-danger"
+                                className="logout-confirmation-danger"
                                 onClick={handleLogout}
                             >
                                 Log out

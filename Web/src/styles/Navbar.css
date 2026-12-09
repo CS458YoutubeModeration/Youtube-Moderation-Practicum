@@ -112,6 +112,7 @@
     place-items: center;
     width: 40px;
     height: 40px;
+    padding: 0;
     border: 0;
     border-radius: 50%;
     background: white;
@@ -132,8 +133,8 @@
     display: block;
     width: 30px;
     height: 30px;
+    max-width: none;
     object-fit: contain;
-    transform: translate(-11px, -4px);
 }
 
 /* Sidebar */
@@ -238,7 +239,9 @@
 
 /* Main page content */
 .page-content {
+    min-width: 0;
     min-height: 100vh;
+    min-height: 100dvh;
     margin-left: 245px;
     padding: 96px 28px 28px;
     transition: margin-left 0.25s ease;
@@ -267,6 +270,40 @@
 
     .page-content {
         padding: 88px var(--space-4) 20px;
+    }
+}
+
+/* Backdrop behind the slide-over menu (phones only) */
+.sidebar-backdrop {
+    display: none;
+}
+
+/* Phones and small tablets: the sidebar slides over the page */
+@media (max-width: 760px) {
+    .page-content,
+    .sidebar-collapsed .page-content {
+        margin-left: 0;
+    }
+
+    .sidebar {
+        width: min(280px, 85vw);
+        box-shadow: 4px 0 18px rgb(0 0 0 / 22%);
+    }
+
+    .sidebar-collapsed .sidebar {
+        box-shadow: none;
+    }
+
+    .sidebar-backdrop {
+        position: fixed;
+        inset: var(--navbar-height) 0 0 0;
+        z-index: calc(var(--navbar-z-index) - 11);
+        display: block;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        background: rgb(0 0 0 / 45%);
+        cursor: pointer;
     }
 }
 
@@ -527,6 +564,13 @@
             color: var(--brand-red);
         }
 
+.workspace-option--join {
+    margin-top: 4px;
+    border-top: 1px solid var(--border-color);
+    border-radius: 0 0 6px 6px;
+    color: var(--text-muted);
+}
+
 /* Notification inbox */
 .notification-menu {
     position: relative;
@@ -726,7 +770,7 @@
 
 
 /* Confirmation modal overlay */
-.confirmation-overlay {
+.logout-confirmation-overlay {
     position: fixed;
     inset: 0;
     z-index: 10000;
@@ -738,7 +782,7 @@
 }
 
 /* Confirmation dialog */
-.confirmation-dialog {
+.logout-confirmation-dialog {
     width: 100%;
     max-width: 560px;
     padding: var(--space-5);
@@ -750,7 +794,7 @@
 }
 
 /* Dialog heading */
-.confirmation-dialog h2 {
+.logout-confirmation-dialog h2 {
     margin: 0 0 var(--space-4);
     color: var(--text-primary);
     font-size: var(--text-h2);
@@ -759,27 +803,27 @@
 }
 
 /* Dialog paragraphs */
-.confirmation-dialog p {
+.logout-confirmation-dialog p {
     margin: 0 0 var(--space-4);
     color: var(--text-primary);
     font-size: var(--font-body);
     line-height: var(--line-height-body);
 }
 
-.confirmation-dialog .confirmation-warning {
+.logout-confirmation-dialog .logout-confirmation-warning {
     margin-bottom: var(--space-5);
     color: var(--text-muted);
 }
 
 /* Action buttons */
-.confirmation-actions {
+.logout-confirmation-actions {
     display: flex;
     align-items: center;
     justify-content: flex-end;
     gap: var(--space-3);
 }
 
-.confirmation-actions button {
+.logout-confirmation-actions button {
     min-height: 40px;
     padding: var(--space-2) var(--space-4);
     border: var(--border-width) solid transparent;
@@ -795,36 +839,35 @@
 }
 
 /* Cancel button */
-/* Cancel button */
-.confirmation-cancel {
+.logout-confirmation-cancel {
     background: transparent;
     color: var(--text-primary);
     border-color: transparent;
 }
 
-.confirmation-cancel:hover {
+.logout-confirmation-cancel:hover {
     background: var(--bg-tertiary);
 }
 
 /* Log out button */
-.confirmation-danger {
+.logout-confirmation-danger {
     background: var(--accent);
     color: #ffffff;
 }
 
-.confirmation-danger:hover {
+.logout-confirmation-danger:hover {
     background: var(--accent-hover);
 }
 
 /* Keyboard focus */
-.confirmation-actions button:focus-visible {
+.logout-confirmation-actions button:focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
 }
 
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
-    .confirmation-actions button {
+    .logout-confirmation-actions button {
         transition: none;
     }
 }
@@ -845,3 +888,26 @@
     }
 }
 
+/* Small phones: keep the top bar on one row.
+   Placed last so it wins over the 700px rules above. */
+@media (max-width: 460px) {
+    .topbar {
+        gap: var(--space-2);
+        padding: 0 var(--space-3);
+    }
+
+    .brand-name {
+        display: none;
+    }
+
+    .topbar-actions {
+        flex-shrink: 1;
+        min-width: 0;
+        gap: 6px;
+    }
+
+    .logout-button {
+        padding: 6px 8px;
+        white-space: nowrap;
+    }
+}

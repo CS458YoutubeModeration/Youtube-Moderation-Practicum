@@ -87,6 +87,8 @@
 .mod-log__badge--comment_flagged,
 .mod-log__badge--video_excluded,
 .mod-log__badge--moderator_removed,
+.mod-log__badge--moderator_left,
+.mod-log__badge--invitation_revoked,
 .mod-log__badge--channel_removed {
     background: var(--accent-soft);
     color: var(--accent);
@@ -130,4 +132,85 @@
 
 .mod-log__id {
     font-family: monospace;
+}
+
+/* Phones: each log entry becomes a card instead of a wide table row */
+@media (max-width: 600px) {
+    .mod-log__toolbar {
+        flex-wrap: wrap;
+    }
+
+    .mod-log__filter {
+        flex: 1 1 100%;
+    }
+
+    .mod-log__filter select {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .mod-log__table-wrap {
+        overflow-x: visible;
+        border: none;
+        background: transparent;
+    }
+
+    .mod-log__table,
+    .mod-log__table tbody,
+    .mod-log__table tr,
+    .mod-log__table td {
+        display: block;
+        width: 100%;
+    }
+
+    .mod-log__table thead {
+        display: none;
+    }
+
+    .mod-log__table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+    }
+
+    .mod-log__table tr {
+        padding: var(--space-2) 0;
+        border: var(--border-width) solid var(--border-color);
+        border-radius: var(--radius-lg);
+        background: var(--bg-secondary);
+    }
+
+    .mod-log__table td,
+    .mod-log__table tbody tr:last-child td {
+        display: grid;
+        grid-template-columns: 64px minmax(0, 1fr);
+        gap: var(--space-3);
+        align-items: baseline;
+        padding: var(--space-1) var(--space-3);
+        border-bottom: none;
+    }
+
+    .mod-log__table td::before {
+        content: attr(data-label);
+        color: var(--text-muted);
+        font-size: var(--font-small);
+        font-weight: var(--weight-medium);
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+    }
+
+    .mod-log__time,
+    .mod-log__by {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .mod-log__items {
+        padding-left: var(--space-3);
+    }
+
+    /* Keep the badge its natural size instead of filling the grid cell. */
+    .mod-log__badge {
+        justify-self: start;
+    }
 }

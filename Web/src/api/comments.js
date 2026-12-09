@@ -139,6 +139,33 @@ export async function getCommentReplies(
     };
 }
 
+function mapCommenter(commenter) {
+    return {
+        authorChannelId: commenter.author_channel_id,
+        name: commenter.author_display_name || "Unknown",
+        avatarUrl: commenter.author_profile_image_url,
+        commentCount: commenter.comment_count ?? 0,
+    };
+}
+
+export async function getTopCommenters(workspaceId) {
+    const response = await api.get("/comments/top-commenters", {
+        params: {
+            workspace_id: requireWorkspaceId(workspaceId),
+        },
+    });
+
+    return {
+        workspace: (response.data.workspace ?? []).map(mapCommenter),
+        channels: (response.data.channels ?? []).map((channel) => ({
+            id: channel.channel_id,
+            name: channel.channel_name,
+            avatar: channel.profile_pic,
+            topCommenters: (channel.top_commenters ?? []).map(mapCommenter),
+        })),
+    };
+}
+
 export async function markCommentReviewed(
     commentId,
     reviewed,

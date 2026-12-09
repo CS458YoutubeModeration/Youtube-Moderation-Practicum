@@ -9,7 +9,8 @@ from app.db.database import SessionLocal
 from app.db.models.channel import Channel
 from app.db.models.scan_job import ScanJob
 
-from app.services.youtube_key_service import get_workspace_api_key
+from app.integrations.youtube.key_chain import QuotaExhaustedError
+from app.services.youtube_key_service import build_workspace_key_chain
 from app.services.workspace_access import (
     get_accessible_channel_ids,
 )
@@ -59,6 +60,7 @@ def create_channel_scan(
     return create_scan_job(
         db=db,
         workspace_id=workspace_id,
+        requested_by_account_id=account_id,
         resource_type="channel",
         resource_id=channel_id,
         channel_ids=[channel_id],
@@ -86,6 +88,7 @@ def create_all_channels_scan(
     return create_scan_job(
         db=db,
         workspace_id=workspace_id,
+        requested_by_account_id=account_id,
         resource_type="all_channels",
         resource_id=None,
         channel_ids=accessible_channel_ids,
@@ -100,6 +103,7 @@ def create_scan_job(
     resource_id: str | None,
     channel_ids: list[str],
     scans: list,
+    requested_by_account_id: int | None = None,
 ) -> ScanJob:
     scan_values = [
         scan.value if hasattr(scan, "value") else str(scan)
@@ -123,6 +127,7 @@ def create_scan_job(
         resource_id=resource_id,
         channel_ids=channel_ids,
         scans=scan_values,
+        requested_by_account_id=requested_by_account_id,
         status="pending",
     )
 
@@ -170,7 +175,12 @@ def process_scan(scan_id: str) -> None:
             return
 
         try:
-            api_key = get_workspace_api_key(db, job.workspace_id)
+            api_key = build_workspace_key_chain(
+                db,
+                job.workspace_id,
+                requested_by_account_id=job.requested_by_account_id,
+                context=f"Scan {job.scan_id[:8]}",
+            )
         except Exception as exc:
             job.status = "failed"
             job.error = str(exc)
@@ -225,6 +235,16 @@ def process_scan(scan_id: str) -> None:
                             "data": operation_result,
                         }
                         successful_operations += 1
+
+                    except QuotaExhaustedError as exc:
+                        db.rollback()
+
+                        results[channel_id][scan_type] = {
+                            "status": "failed",
+                            "error": str(exc),
+                            "quota_exhausted": True,
+                        }
+                        failed_operations += 1
 
                     except Exception as exc:
                         db.rollback()

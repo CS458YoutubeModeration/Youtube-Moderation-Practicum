@@ -1,4 +1,5 @@
 # app/services/ModLogService.py
+import copy
 from datetime import datetime, timezone
 from collections import Counter
 from typing import Any, Iterable
@@ -6,7 +7,14 @@ from typing import Any, Iterable
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Account, Channel, Comment, ModLog, Video
+from app.db.models import (
+    Account,
+    Channel,
+    Comment,
+    ModLog,
+    Video,
+    WorkspaceMember,
+)
 
 
 COMMENT_FLAGGED = "comment_flagged"
@@ -15,10 +23,14 @@ VIDEO_EXCLUDED = "video_excluded"
 VIDEO_INCLUDED = "video_included"
 MODERATOR_ADDED = "moderator_added"
 MODERATOR_REMOVED = "moderator_removed"
+MODERATOR_LEFT = "moderator_left"
 CHANNEL_ADDED = "channel_added"
 CHANNEL_REMOVED = "channel_removed"
 COMMENT_REVIEWED = "comment_reviewed"
 COMMENT_UNREVIEWED = "comment_unreviewed"
+INVITATION_CREATED = "invitation_created"
+INVITATION_REVOKED = "invitation_revoked"
+API_KEY_SWITCHED = "api_key_switched"
 
 LOG_ACTIONS = (
     COMMENT_FLAGGED,
@@ -27,10 +39,14 @@ LOG_ACTIONS = (
     VIDEO_INCLUDED,
     MODERATOR_ADDED,
     MODERATOR_REMOVED,
+    MODERATOR_LEFT,
     CHANNEL_ADDED,
     CHANNEL_REMOVED,
     COMMENT_REVIEWED,
     COMMENT_UNREVIEWED,
+    INVITATION_CREATED,
+    INVITATION_REVOKED,
+    API_KEY_SWITCHED,
 )
 
 SNIPPET_LENGTH = 200
@@ -245,19 +261,27 @@ def log_moderator_removed(
     removed_by_account_id: int | None,
     removed_account_id: int,
     removed_username: str | None,
+    revoked_invitation_ids: list[int] | None = None,
 ) -> ModLog:
     """
     Log a moderator being removed from a workspace.
 
-    Not called yet: the app has no way to remove a moderator. Call this
-    before committing when that feature is added.
+    Call before committing, so the removal and its log entry are saved
+    together.
     """
+    revoked_invitation_ids = revoked_invitation_ids or []
+    content = f'Removed moderator "{removed_username or removed_account_id}"'
+    if revoked_invitation_ids:
+        count = len(revoked_invitation_ids)
+        content += (
+            f" and revoked {count} pending invitation"
+            f"{'' if count == 1 else 's'} they created"
+        )
+
     return log_action(
         db,
         action=MODERATOR_REMOVED,
-        content=(
-            f'Removed moderator "{removed_username or removed_account_id}"'
-        ),
+        content=content + ".",
         workspace_id=workspace_id,
         account_id=removed_by_account_id,
         details={
@@ -265,6 +289,55 @@ def log_moderator_removed(
                 "account_id": removed_account_id,
                 "username": removed_username,
             },
+            "revoked_invitation_ids": revoked_invitation_ids,
+        },
+    )
+
+
+def log_moderator_left(
+    db: Session,
+    *,
+    workspace_id: int,
+    account_id: int,
+    username: str | None,
+    left_at: datetime,
+    revoked_invitation_ids: list[int] | None = None,
+) -> ModLog:
+    """
+    Log a moderator leaving a workspace by their own choice.
+
+    Call before committing, so leaving and its log entry are saved
+    together.
+    """
+    revoked_invitation_ids = revoked_invitation_ids or []
+    left_at_text = left_at.astimezone(timezone.utc).strftime(
+        "%Y-%m-%d %H:%M:%S UTC"
+    )
+    content = (
+        f'Moderator "{username or account_id}" left the workspace at '
+        f"{left_at_text}"
+    )
+    if revoked_invitation_ids:
+        count = len(revoked_invitation_ids)
+        content += (
+            f"; {count} pending invitation{'' if count == 1 else 's'} "
+            f"they created {'was' if count == 1 else 'were'} revoked"
+        )
+
+    return log_action(
+        db,
+        action=MODERATOR_LEFT,
+        content=content + ".",
+        workspace_id=workspace_id,
+        # "By" is the moderator who left.
+        account_id=account_id,
+        details={
+            "moderator": {
+                "account_id": account_id,
+                "username": username,
+            },
+            "left_at": left_at.isoformat(),
+            "revoked_invitation_ids": revoked_invitation_ids,
         },
     )
 
@@ -299,6 +372,128 @@ def log_channel_change(
             },
         },
     )
+
+
+# Actions whose stored text or details include an account's username.
+_ACTIONS_WITH_USERNAMES = (
+    MODERATOR_ADDED,
+    MODERATOR_REMOVED,
+    MODERATOR_LEFT,
+    INVITATION_CREATED,
+    INVITATION_REVOKED,
+)
+
+
+def _rename_in_details(value: Any, account_id: int, new_username: str) -> bool:
+    """Set "username" on every nested object that belongs to account_id.
+
+    Returns whether anything changed. Edits value in place.
+    """
+    changed = False
+
+    if isinstance(value, dict):
+        if (
+            value.get("account_id") == account_id
+            and "username" in value
+            and value["username"] != new_username
+        ):
+            value["username"] = new_username
+            changed = True
+        for child in value.values():
+            changed = _rename_in_details(child, account_id, new_username) or changed
+
+    elif isinstance(value, list):
+        for child in value:
+            changed = _rename_in_details(child, account_id, new_username) or changed
+
+    return changed
+
+
+def _rename_in_content(
+    content: str,
+    details: dict,
+    account_id: int,
+    old_username: str,
+    new_username: str,
+) -> str:
+    """Replace the account's name in the places the log text puts it.
+
+    Only the exact phrases these entries are written with are replaced,
+    and only for roles the details say belong to this account, so another
+    name that happens to contain the old one is left alone.
+    """
+    def role_is(key: str) -> bool:
+        entry = details.get(key)
+        return isinstance(entry, dict) and entry.get("account_id") == account_id
+
+    if role_is("moderator"):
+        for word in ("moderator", "Moderator"):
+            content = content.replace(
+                f'{word} "{old_username}"',
+                f'{word} "{new_username}"',
+            )
+    if role_is("invited_by"):
+        content = content.replace(
+            f"created by {old_username} at",
+            f"created by {new_username} at",
+        ).replace(
+            f"(invited by {old_username})",
+            f"(invited by {new_username})",
+        )
+    return content
+
+
+def rename_account_in_logs(
+    db: Session,
+    account_id: int,
+    old_username: str,
+    new_username: str,
+) -> int:
+    """Show an account's new username in past moderation log entries.
+
+    Only workspaces the account is still an active member of are updated;
+    entries in workspaces it has left keep the name it had then. Does not
+    add a log entry and does not commit. Returns the number of entries
+    changed.
+    """
+    workspace_ids = select(WorkspaceMember.workspace_id).where(
+        WorkspaceMember.account_id == account_id,
+        WorkspaceMember.status == "active",
+    )
+
+    logs = db.scalars(
+        select(ModLog).where(
+            ModLog.workspace_id.in_(workspace_ids),
+            ModLog.action.in_(_ACTIONS_WITH_USERNAMES),
+            ModLog.details.is_not(None),
+        )
+    ).all()
+
+    changed_count = 0
+    for log in logs:
+        # Copy so SQLAlchemy sees a new value for the JSON column.
+        details = copy.deepcopy(log.details)
+        if not isinstance(details, dict):
+            continue
+
+        details_changed = _rename_in_details(details, account_id, new_username)
+        content = _rename_in_content(
+            log.log_content or "",
+            details,
+            account_id,
+            old_username,
+            new_username,
+        )
+        content_changed = content != (log.log_content or "")
+
+        if details_changed:
+            log.details = details
+        if content_changed:
+            log.log_content = content
+        if details_changed or content_changed:
+            changed_count += 1
+
+    return changed_count
 
 
 def list_logs(
