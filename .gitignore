@@ -12,3 +12,4 @@
 .python-version
 /Extension/node_modules/
 /Extension/dist/
+/Extension/.env.production

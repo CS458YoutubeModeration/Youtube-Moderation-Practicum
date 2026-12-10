@@ -1,17 +1,45 @@
 // src/pages/Dashboard.jsx
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { getComments } from "../api/comments";
+import { getComments, getTopCommenters } from "../api/comments";
 import { getWorkspaceMembers } from "../api/invitations";
 import { useWorkspace } from "../contexts/WorkspaceContext";
 import "../styles/style.css";
 import "../styles/Dashboard.css";
 
-const topCommenters = [
-    { username: "User123", comments: 245 },
-    { username: "GamingFan", comments: 189 },
-    { username: "Alex", comments: 132 },
-];
+const formatCount = (value) =>
+    new Intl.NumberFormat("en-US").format(value ?? 0);
+
+function CommenterList({ commenters, emptyText = "No comments yet." }) {
+    if (commenters.length === 0) {
+        return <p className="dashboard-empty">{emptyText}</p>;
+    }
+
+    return commenters.map((commenter, index) => (
+        <div
+            className="top-commenter"
+            key={commenter.authorChannelId ?? index}
+        >
+            <span className="commenter-rank">#{index + 1}</span>
+            {commenter.avatarUrl && (
+                <img
+                    className="commenter-avatar"
+                    src={commenter.avatarUrl}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    onError={(event) => {
+                        event.currentTarget.style.display = "none";
+                    }}
+                />
+            )}
+            <span className="commenter-name">{commenter.name}</span>
+            <span className="commenter-count">
+                {formatCount(commenter.commentCount)}{" "}
+                {commenter.commentCount === 1 ? "comment" : "comments"}
+            </span>
+        </div>
+    ));
+}
 
 function Dashboard() {
     const navigate = useNavigate();
@@ -24,6 +52,45 @@ function Dashboard() {
     const [error, setError] = useState(null);
     const [moderatorsLoading, setModeratorsLoading] = useState(true);
     const [moderatorsError, setModeratorsError] = useState(false);
+
+    const [topCommenters, setTopCommenters] = useState({
+        workspace: [],
+        channels: [],
+    });
+    const [commentersLoading, setCommentersLoading] = useState(true);
+    const [commentersError, setCommentersError] = useState(null);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        if (!activeWorkspaceId) {
+            setTopCommenters({ workspace: [], channels: [] });
+            setCommentersLoading(false);
+            return undefined;
+        }
+
+        setCommentersLoading(true);
+        setCommentersError(null);
+
+        getTopCommenters(activeWorkspaceId)
+            .then((data) => {
+                if (!cancelled) setTopCommenters(data);
+            })
+            .catch((err) => {
+                if (!cancelled) {
+                    setTopCommenters({ workspace: [], channels: [] });
+                    setCommentersError("Unable to load top commenters.");
+                    console.error("Dashboard top commenters error:", err);
+                }
+            })
+            .finally(() => {
+                if (!cancelled) setCommentersLoading(false);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [activeWorkspaceId]);
 
     useEffect(() => {
         let cancelled = false;
@@ -175,20 +242,61 @@ function Dashboard() {
             <section className="dashboard-section">
                 <h2>Top Commenters</h2>
                 <div className="dashboard-card">
-                    {topCommenters.map((user, index) => (
-                        <div className="top-commenter" key={user.username}>
-                            <span className="commenter-rank">
-                                #{index + 1}
-                            </span>
-                            <span className="commenter-name">
-                                {user.username}
-                            </span>
-                            <span className="commenter-count">
-                                {user.comments} comments
-                            </span>
-                        </div>
-                    ))}
+                    {commentersLoading ? (
+                        <p className="dashboard-empty">Loading...</p>
+                    ) : commentersError ? (
+                        <p className="dashboard-empty">{commentersError}</p>
+                    ) : (
+                        <CommenterList
+                            commenters={topCommenters.workspace}
+                        />
+                    )}
                 </div>
+
+                {!commentersLoading &&
+                    !commentersError &&
+                    topCommenters.channels.length > 0 && (
+                        <>
+                            <h3 className="dashboard-subheading">
+                                By channel
+                            </h3>
+                            <div className="dashboard-channel-grid">
+                                {topCommenters.channels.map((channel) => (
+                                    <article
+                                        className="dashboard-card dashboard-channel-card"
+                                        key={channel.id}
+                                    >
+                                        <button
+                                            type="button"
+                                            className="dashboard-channel-card__header"
+                                            onClick={() =>
+                                                navigate(
+                                                    `/videos?channelId=${encodeURIComponent(channel.id)}`
+                                                )
+                                            }
+                                            aria-label={`View videos for ${channel.name}`}
+                                        >
+                                            <img
+                                                className="dashboard-channel-card__avatar"
+                                                src={channel.avatar}
+                                                alt={`${channel.name} avatar`}
+                                                onError={(event) => {
+                                                    event.currentTarget.style.display = "none";
+                                                }}
+                                            />
+                                            <span className="dashboard-channel-card__name">
+                                                {channel.name}
+                                            </span>
+                                        </button>
+
+                                        <CommenterList
+                                            commenters={channel.topCommenters}
+                                        />
+                                    </article>
+                                ))}
+                            </div>
+                        </>
+                    )}
             </section>
         </div>
     );

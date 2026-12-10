@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+    getApiBaseUrl,
     getExtensionAccount,
     getReviewQueue,
     getSelectedWorkspaceId,
@@ -10,6 +11,7 @@ import {
     signIn,
     signOut
 } from "../api/comments";
+import { findAndSyncWebsite } from "../shared/websiteSync";
 
 const KEYBOARD_SHORTCUTS = [
     ["Alt + Shift + U", "Unflag comment"],
@@ -28,6 +30,7 @@ function SidePanel() {
     const [account, setAccount] = useState(null);
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [apiUrl, setApiUrl] = useState("http://localhost:8000");
     const [workspaces, setWorkspaces] = useState([]);
     const [workspaceId, setWorkspaceId] = useState("");
     const [queueWorkspaceId, setQueueWorkspaceId] = useState("");
@@ -37,13 +40,20 @@ function SidePanel() {
     const [session, setSession] = useState(null);
     const [loading, setLoading] = useState(false);
     const [authLoading, setAuthLoading] = useState(false);
+    const [syncingWebsite, setSyncingWebsite] = useState(false);
     const [error, setError] = useState(null);
     const [notice, setNotice] = useState(null);
 
+    const accountRef = useRef(account);
     const queueRef = useRef(queue);
     const indexRef = useRef(index);
     const workspaceIdRef = useRef(workspaceId);
     const queueRequestRef = useRef(null);
+    const skipAutoSyncRef = useRef(false);
+
+    useEffect(() => {
+        accountRef.current = account;
+    }, [account]);
 
     useEffect(() => {
         queueRef.current = queue;
@@ -144,14 +154,92 @@ function SidePanel() {
         }
     }, []);
 
+    const syncFromWebsite = useCallback(
+        async ({
+            allowLoginSync = true,
+            preferredTabId = null,
+            manual = false
+        } = {}) => {
+            setSyncingWebsite(true);
+            if (manual) {
+                setError(null);
+                setNotice(null);
+            }
+
+            try {
+                const result = await findAndSyncWebsite({
+                    allowLoginSync,
+                    preferredTabId
+                });
+
+                if (result.apiBaseUrl) {
+                    setApiUrl(result.apiBaseUrl);
+                }
+
+                if (result.synced && result.account) {
+                    skipAutoSyncRef.current = false;
+                    setError(null);
+                    setAccount(result.account);
+                    setNotice("Signed in from ChannelSide website.");
+                    await initializeWorkspaces(result.account);
+                    return true;
+                }
+
+                if (manual) {
+                    if (!result.isChannelSideApp) {
+                        setError(
+                            "Open the ChannelSide website in a browser tab, then try syncing again."
+                        );
+                    } else if (!result.isAuthenticated) {
+                        setNotice(
+                            `Connected to ${result.apiBaseUrl}. Sign in on the website or below.`
+                        );
+                    } else if (result.error) {
+                        setError(result.error);
+                    }
+                } else if (result.isChannelSideApp && result.apiBaseUrl) {
+                    if (!result.isAuthenticated) {
+                        setNotice(
+                            `Server synced (${result.apiBaseUrl}). Sign in below or on the website.`
+                        );
+                    } else if (result.error) {
+                        setNotice(result.error);
+                    }
+                }
+            } catch (syncError) {
+                if (manual) {
+                    setError(syncError.message);
+                }
+            } finally {
+                setSyncingWebsite(false);
+            }
+
+            return false;
+        },
+        [initializeWorkspaces]
+    );
+
     useEffect(() => {
         let cancelled = false;
 
+        getApiBaseUrl()
+            .then(storedUrl => {
+                if (!cancelled && storedUrl) setApiUrl(storedUrl);
+            })
+            .catch(() => {});
+
         getExtensionAccount()
             .then(async currentAccount => {
-                if (!currentAccount || cancelled) return;
-                setAccount(currentAccount);
-                await initializeWorkspaces(currentAccount);
+                if (cancelled) return;
+                if (currentAccount) {
+                    setAccount(currentAccount);
+                    await initializeWorkspaces(currentAccount);
+                    return;
+                }
+
+                await syncFromWebsite({
+                    allowLoginSync: !skipAutoSyncRef.current
+                });
             })
             .catch(loadError => {
                 if (!cancelled) {
@@ -169,7 +257,7 @@ function SidePanel() {
         return () => {
             cancelled = true;
         };
-    }, [initializeWorkspaces]);
+    }, [initializeWorkspaces, syncFromWebsite]);
 
     useEffect(() => {
         if (!workspaceId) return;
@@ -249,9 +337,15 @@ function SidePanel() {
         event.preventDefault();
         setAuthLoading(true);
         setError(null);
+        setNotice(null);
 
         try {
-            const signedInAccount = await signIn(email.trim(), password);
+            const signedInAccount = await signIn(
+                email.trim(),
+                password,
+                apiUrl
+            );
+            skipAutoSyncRef.current = false;
             setAccount(signedInAccount);
             setPassword("");
             await initializeWorkspaces(signedInAccount);
@@ -260,7 +354,7 @@ function SidePanel() {
         } finally {
             setAuthLoading(false);
         }
-    }, [email, password, initializeWorkspaces]);
+    }, [email, password, apiUrl, initializeWorkspaces]);
 
     const handleWorkspaceChange = useCallback(async event => {
         const nextWorkspaceId = event.target.value;
@@ -275,6 +369,7 @@ function SidePanel() {
     }, [account, workspaces]);
 
     const handleSignOut = useCallback(async () => {
+        skipAutoSyncRef.current = true;
         try {
             await signOut();
         } catch {
@@ -382,12 +477,22 @@ function SidePanel() {
                 setError(message.error);
             } else if (message.type === "NO_NEXT_COMMENT") {
                 setNotice("You are at the last flagged comment.");
+            } else if (message.type === "WEBSITE_SESSION_CHANGED") {
+                if (!accountRef.current) {
+                    if (message.apiBaseUrl) setApiUrl(message.apiBaseUrl);
+                    if (message.isAuthenticated && !skipAutoSyncRef.current) {
+                        syncFromWebsite({
+                            allowLoginSync: true,
+                            preferredTabId: message.tabId ?? null
+                        });
+                    }
+                }
             }
         };
 
         chrome.runtime.onMessage.addListener(listener);
         return () => chrome.runtime.onMessage.removeListener(listener);
-    }, [loadQueue]);
+    }, [loadQueue, syncFromWebsite]);
 
     if (!account) {
         return (
@@ -417,6 +522,34 @@ function SidePanel() {
                         </div>
                     )}
 
+                    {notice && (
+                        <p className="side-panel-notice" role="status">
+                            {notice}
+                        </p>
+                    )}
+
+                    <div className="extension-sync-card card">
+                        <p>
+                            Already signed in on the ChannelSide website? Sync
+                            your session and server settings from the open tab.
+                        </p>
+                        <button
+                            type="button"
+                            className="button-secondary"
+                            onClick={() =>
+                                syncFromWebsite({
+                                    allowLoginSync: true,
+                                    manual: true
+                                })
+                            }
+                            disabled={syncingWebsite || authLoading}
+                        >
+                            {syncingWebsite
+                                ? "Syncing from website..."
+                                : "Sync from website"}
+                        </button>
+                    </div>
+
                     <form className="extension-sign-in card" onSubmit={handleSignIn}>
                         <label htmlFor="extension-email">Email</label>
                         <input
@@ -438,10 +571,25 @@ function SidePanel() {
                             required
                         />
 
+                        <details className="server-url-details">
+                            <summary>Server URL ({apiUrl})</summary>
+                            <label htmlFor="extension-api-url">
+                                FastAPI Backend URL
+                            </label>
+                            <input
+                                id="extension-api-url"
+                                type="url"
+                                value={apiUrl}
+                                onChange={event => setApiUrl(event.target.value)}
+                                placeholder="https://your-api-service.onrender.com"
+                                required
+                            />
+                        </details>
+
                         <button
                             className="button-primary"
                             type="submit"
-                            disabled={authLoading}
+                            disabled={authLoading || syncingWebsite}
                         >
                             {authLoading ? "Signing in..." : "Sign in"}
                         </button>

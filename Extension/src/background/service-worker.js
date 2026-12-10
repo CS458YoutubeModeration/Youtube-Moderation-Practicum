@@ -3,6 +3,7 @@ import {
     getReviewQueue,
     getSelectedWorkspaceId,
     refreshExtensionToken,
+    setApiBaseUrl,
     setCommentFlag,
     setCommentReviewed
 } from "../api/comments.js";
@@ -309,6 +310,30 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 await handleYouTubeAction(message);
                 sendResponse({ success: true });
                 break;
+
+            case "WEBSITE_SESSION_CHANGED": {
+                if (sender.tab?.id == null || !sender.url?.startsWith("http")) {
+                    sendResponse({ success: false, error: "Invalid sender" });
+                    break;
+                }
+                const existingAccount = await getExtensionAccount();
+                if (!existingAccount && message.apiBaseUrl) {
+                    try {
+                        await setApiBaseUrl(message.apiBaseUrl);
+                    } catch {
+                        // Ignore malformed API URLs.
+                    }
+                }
+                await sendToSidePanel({
+                    type: "WEBSITE_SESSION_CHANGED",
+                    tabId: sender.tab.id,
+                    isAuthenticated: Boolean(message.isAuthenticated),
+                    apiBaseUrl: message.apiBaseUrl || null,
+                    workspaceId: message.workspaceId || null
+                });
+                sendResponse({ success: true });
+                break;
+            }
 
             case "RUN_SHORTCUT":
                 await runCommand(message.command);

@@ -36,6 +36,7 @@ from app.services.comment_service import (
     get_comment_replies,
     bulk_flag_comments,
     update_selected_comment_status,
+    get_top_commenters,
     SELECTED_STATUS_PERMISSIONS,
 )
 from app.services.permission_service import require_channel_permission
@@ -303,6 +304,21 @@ def get_review_queue(
         "page": page,
         "page_size": page_size,
     }
+
+
+@router.get("/top-commenters")
+def get_top_commenters_route(
+    workspace_id: int = Query(..., ge=1),
+    db: Session = Depends(get_db),
+    current_account: Account = Depends(get_current_account),
+):
+    accessible_channel_ids = _get_accessible_channels(
+        db,
+        current_account.account_id,
+        workspace_id,
+    )
+
+    return get_top_commenters(db, accessible_channel_ids)
 
 
 @router.get("/{comment_id}")

@@ -53,3 +53,7 @@ class AuthResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     account: AccountResponse
+
+
+class ExtensionAuthResponse(AuthResponse):
+    refresh_token: str
