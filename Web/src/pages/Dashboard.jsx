@@ -10,35 +10,47 @@ import "../styles/Dashboard.css";
 const formatCount = (value) =>
     new Intl.NumberFormat("en-US").format(value ?? 0);
 
-function CommenterList({ commenters, emptyText = "No comments yet." }) {
+function CommenterList({
+    commenters,
+    emptyText = "No comments yet.",
+    metric = "comments",
+}) {
     if (commenters.length === 0) {
         return <p className="dashboard-empty">{emptyText}</p>;
     }
 
-    return commenters.map((commenter, index) => (
-        <div
-            className="top-commenter"
-            key={commenter.authorChannelId ?? index}
-        >
-            <span className="commenter-rank">#{index + 1}</span>
-            {commenter.avatarUrl && (
-                <img
-                    className="commenter-avatar"
-                    src={commenter.avatarUrl}
-                    alt=""
-                    referrerPolicy="no-referrer"
-                    onError={(event) => {
-                        event.currentTarget.style.display = "none";
-                    }}
-                />
-            )}
-            <span className="commenter-name">{commenter.name}</span>
-            <span className="commenter-count">
-                {formatCount(commenter.commentCount)}{" "}
-                {commenter.commentCount === 1 ? "comment" : "comments"}
-            </span>
-        </div>
-    ));
+    return commenters.map((commenter, index) => {
+        const count = metric === "likes"
+            ? commenter.totalLikeCount
+            : commenter.commentCount;
+        const countLabel = metric === "likes"
+            ? count === 1 ? "like" : "likes"
+            : count === 1 ? "comment" : "comments";
+
+        return (
+            <div
+                className="top-commenter"
+                key={commenter.authorChannelId ?? index}
+            >
+                <span className="commenter-rank">#{index + 1}</span>
+                {commenter.avatarUrl && (
+                    <img
+                        className="commenter-avatar"
+                        src={commenter.avatarUrl}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        onError={(event) => {
+                            event.currentTarget.style.display = "none";
+                        }}
+                    />
+                )}
+                <span className="commenter-name">{commenter.name}</span>
+                <span className="commenter-count">
+                    {formatCount(count)} {countLabel}
+                </span>
+            </div>
+        );
+    });
 }
 
 function Dashboard() {
@@ -55,6 +67,7 @@ function Dashboard() {
 
     const [topCommenters, setTopCommenters] = useState({
         workspace: [],
+        topLikedWorkspace: [],
         channels: [],
     });
     const [commentersLoading, setCommentersLoading] = useState(true);
@@ -64,7 +77,11 @@ function Dashboard() {
         let cancelled = false;
 
         if (!activeWorkspaceId) {
-            setTopCommenters({ workspace: [], channels: [] });
+            setTopCommenters({
+                workspace: [],
+                topLikedWorkspace: [],
+                channels: [],
+            });
             setCommentersLoading(false);
             return undefined;
         }
@@ -78,7 +95,11 @@ function Dashboard() {
             })
             .catch((err) => {
                 if (!cancelled) {
-                    setTopCommenters({ workspace: [], channels: [] });
+                    setTopCommenters({
+                        workspace: [],
+                        topLikedWorkspace: [],
+                        channels: [],
+                    });
                     setCommentersError("Unable to load top commenters.");
                     console.error("Dashboard top commenters error:", err);
                 }
@@ -291,6 +312,73 @@ function Dashboard() {
 
                                         <CommenterList
                                             commenters={channel.topCommenters}
+                                        />
+                                    </article>
+                                ))}
+                            </div>
+                        </>
+                    )}
+            </section>
+
+            <section className="dashboard-section">
+                <h2>Top Commenters by Likes</h2>
+                {!commentersLoading && !commentersError && (
+                    <h3 className="dashboard-subheading">Across all channels</h3>
+                )}
+                <div className="dashboard-card">
+                    {commentersLoading ? (
+                        <p className="dashboard-empty">Loading...</p>
+                    ) : commentersError ? (
+                        <p className="dashboard-empty">{commentersError}</p>
+                    ) : (
+                        <CommenterList
+                            commenters={topCommenters.topLikedWorkspace}
+                            metric="likes"
+                            emptyText="No liked comments yet."
+                        />
+                    )}
+                </div>
+
+                {!commentersLoading &&
+                    !commentersError &&
+                    topCommenters.channels.length > 0 && (
+                        <>
+                            <h3 className="dashboard-subheading">
+                                By channel
+                            </h3>
+                            <div className="dashboard-channel-grid">
+                                {topCommenters.channels.map((channel) => (
+                                    <article
+                                        className="dashboard-card dashboard-channel-card"
+                                        key={channel.id}
+                                    >
+                                        <button
+                                            type="button"
+                                            className="dashboard-channel-card__header"
+                                            onClick={() =>
+                                                navigate(
+                                                    `/videos?channelId=${encodeURIComponent(channel.id)}`
+                                                )
+                                            }
+                                            aria-label={`View videos for ${channel.name}`}
+                                        >
+                                            <img
+                                                className="dashboard-channel-card__avatar"
+                                                src={channel.avatar}
+                                                alt={`${channel.name} avatar`}
+                                                onError={(event) => {
+                                                    event.currentTarget.style.display = "none";
+                                                }}
+                                            />
+                                            <span className="dashboard-channel-card__name">
+                                                {channel.name}
+                                            </span>
+                                        </button>
+
+                                        <CommenterList
+                                            commenters={channel.topLikedCommenters}
+                                            metric="likes"
+                                            emptyText="No liked comments yet."
                                         />
                                     </article>
                                 ))}

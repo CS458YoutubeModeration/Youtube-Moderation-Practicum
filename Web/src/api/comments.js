@@ -145,6 +145,7 @@ function mapCommenter(commenter) {
         name: commenter.author_display_name || "Unknown",
         avatarUrl: commenter.author_profile_image_url,
         commentCount: commenter.comment_count ?? 0,
+        totalLikeCount: commenter.total_like_count ?? 0,
     };
 }
 
@@ -157,11 +158,13 @@ export async function getTopCommenters(workspaceId) {
 
     return {
         workspace: (response.data.workspace ?? []).map(mapCommenter),
+        topLikedWorkspace: (response.data.top_liked_workspace ?? []).map(mapCommenter),
         channels: (response.data.channels ?? []).map((channel) => ({
             id: channel.channel_id,
             name: channel.channel_name,
             avatar: channel.profile_pic,
             topCommenters: (channel.top_commenters ?? []).map(mapCommenter),
+            topLikedCommenters: (channel.top_liked_commenters ?? []).map(mapCommenter),
         })),
     };
 }
