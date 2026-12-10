@@ -164,13 +164,17 @@ function VideoCard({
             0,
             Math.round(video.commentCount) - (video.commentsCollectedCount ?? 0)
         );
+    const hasNoComments = video.commentCount === 0;
     const absoluteScanDate = formatAbsoluteDate(video.lastScannedAt);
     const scanRecency = getScanRecency(video.lastScannedAt);
 
     return (
         <article
-            className={`video-card${video.isHidden ? " video-card--hidden" : ""
-                }`}
+            className={[
+                "video-card",
+                video.isHidden && "video-card--hidden",
+                hasNoComments && "video-card--no-comments",
+            ].filter(Boolean).join(" ")}
         >
             <button
                 type="button"
@@ -261,47 +265,51 @@ function VideoCard({
                         )}
                     </div>
 
-                    <div className="video-card__comment-stats">
-                        <button
-                            type="button"
-                            className="video-card__comment-stat video-card__comment-stat--unscanned"
-                            onClick={() => onViewComments?.(video, {
-                                collectionStatus: "unscanned",
-                                estimatedCount: unscannedEstimate,
-                            })}
-                            aria-label={unscannedEstimate == null
-                                ? `Unknown number of comments not yet collected for ${video.title || "video"}`
-                                : `About ${formatExactCount(unscannedEstimate)} comments not yet collected for ${video.title || "video"}`}
-                            title="Estimate from YouTube's reported comment total minus comments saved in the app. YouTube's total may be rounded or stale."
-                        >
-                            <strong>
-                                {unscannedEstimate == null
-                                    ? "—"
-                                    : `~${formatExactCount(unscannedEstimate)}`}
-                            </strong>
-                            <span>Unscanned (est.)</span>
-                        </button>
+                    {hasNoComments ? (
+                        <p className="video-card__no-comments">No comments</p>
+                    ) : (
+                        <div className="video-card__comment-stats">
+                            <button
+                                type="button"
+                                className="video-card__comment-stat video-card__comment-stat--unscanned"
+                                onClick={() => onViewComments?.(video, {
+                                    collectionStatus: "unscanned",
+                                    estimatedCount: unscannedEstimate,
+                                })}
+                                aria-label={unscannedEstimate == null
+                                    ? `Unknown number of comments not yet collected for ${video.title || "video"}`
+                                    : `About ${formatExactCount(unscannedEstimate)} comments not yet collected for ${video.title || "video"}`}
+                                title="Estimate from YouTube's reported comment total minus comments saved in the app. YouTube's total may be rounded or stale."
+                            >
+                                <strong>
+                                    {unscannedEstimate == null
+                                        ? "—"
+                                        : `~${formatExactCount(unscannedEstimate)}`}
+                                </strong>
+                                <span>Unscanned (est.)</span>
+                            </button>
 
-                        <button
-                            type="button"
-                            className="video-card__comment-stat video-card__comment-stat--unreviewed"
-                            onClick={() => onViewComments?.(video, { status: "unreviewed" })}
-                            aria-label={`${formatExactCount(video.commentsUnreviewedCount)} unreviewed comments for ${video.title || "video"}`}
-                        >
-                            <strong>{formatExactCount(video.commentsUnreviewedCount)}</strong>
-                            <span>Unreviewed</span>
-                        </button>
+                            <button
+                                type="button"
+                                className="video-card__comment-stat video-card__comment-stat--unreviewed"
+                                onClick={() => onViewComments?.(video, { status: "unreviewed" })}
+                                aria-label={`${formatExactCount(video.commentsUnreviewedCount)} unreviewed comments for ${video.title || "video"}`}
+                            >
+                                <strong>{formatExactCount(video.commentsUnreviewedCount)}</strong>
+                                <span>Unreviewed</span>
+                            </button>
 
-                        <button
-                            type="button"
-                            className="video-card__comment-stat video-card__comment-stat--flagged"
-                            onClick={() => onViewComments?.(video, { status: "flagged" })}
-                            aria-label={`${formatExactCount(video.commentsFlaggedCount)} flagged comments for ${video.title || "video"}`}
-                        >
-                            <strong>{formatExactCount(video.commentsFlaggedCount)}</strong>
-                            <span>Flagged</span>
-                        </button>
-                    </div>
+                            <button
+                                type="button"
+                                className="video-card__comment-stat video-card__comment-stat--flagged"
+                                onClick={() => onViewComments?.(video, { status: "flagged" })}
+                                aria-label={`${formatExactCount(video.commentsFlaggedCount)} flagged comments for ${video.title || "video"}`}
+                            >
+                                <strong>{formatExactCount(video.commentsFlaggedCount)}</strong>
+                                <span>Flagged</span>
+                            </button>
+                        </div>
+                    )}
                 </section>
 
             </div>

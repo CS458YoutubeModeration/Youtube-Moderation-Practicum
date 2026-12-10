@@ -69,6 +69,21 @@
     opacity: 0.65;
 }
 
+.video-card--no-comments {
+    filter: grayscale(0.45);
+    opacity: 0.78;
+}
+
+.video-card--hidden.video-card--no-comments {
+    opacity: 0.65;
+}
+
+.video-card__no-comments {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--font-small);
+}
+
 .video-card__content {
     display: flex;
     flex: 1;
